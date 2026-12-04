@@ -2298,5 +2298,27 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   else bad("Watch Party client must: enforce room pause without canControl(), skip applyPlayback confirms over newer local commands, never drift-correct a paused player, cancel _gateT on pause (gate never swallows pause), coalesce scrubs (_seekSendT/_seekQ), and reconcile after playerRecreated");
 }
 
+/* ---------- 180. Watch Party 2.0 presentation contract ---------- */
+{
+  const cssAt = html.indexOf('<style id="party20CSS">');
+  const linkAt = html.indexOf('<link rel="stylesheet" href="tailwind.css">');
+  const styled = cssAt > linkAt && cssAt > 0 && /--p-acc:#00F0B5/.test(html); // Obsidian Glow tokens
+  const dock = /id="partyDock"/.test(html) && /id="dockChatLog"/.test(html) && /id="dockPeople"/.test(html)
+    && /id="syncChip"/.test(html) && /id="partyState"/.test(html) && /id="partyResume"/.test(html);
+  // the honest sync-state machine: "Synced" ONLY with a measured drift sample
+  const honest = /drift != null && Math\.abs\(drift\) < 1500/.test(html)
+    && /Sync status unavailable/.test(html) && /Limited sync/.test(html);
+  // presentation layer composes on the engine - never a second controller
+  const composed = /const PARTYUI = \(function\(\)\{/.test(html) && /PARTY\.state/.test(html)
+    && /PARTY\.sendSettings/.test(html) && /PARTY\.react\(/.test(html)
+    && /PARTYUI\.applyCreatePolicy\(\)/.test(html);
+  // no fabricated progress anywhere in the party states (no percent labels in
+  // the state cards - real progress only, ever)
+  const noFake = !/class="p20-state"[\s\S]{0,300}\d+%/.test(html);
+  if (styled && dock && honest && composed && noFake)
+    ok("Watch Party 2.0: token-driven glass dock beside the video, honest sync states (Synced only with measured drift), presentation composed on the PARTY engine, no fake progress");
+  else bad("Watch Party 2.0 presentation contract: party20CSS after tailwind (Obsidian Glow tokens), #partyDock/#syncChip/#partyState/#partyResume surfaces, sync-state honesty (drift-gated Synced), PARTYUI composed via PARTY.* exports, no fabricated progress");
+}
+
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
 process.exit(fails ? 1 : 0);
