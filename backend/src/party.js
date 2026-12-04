@@ -297,6 +297,17 @@ export class PartyHub {
           m0.id = r.reattached;
           if (l) this.msgLim.set(m0.id, l);
         }
+        if (r.replacedCid) {
+          // Node parity: the replaced ghost socket is CLOSED, not just
+          // ignored - an open ghost keeps answering heartbeats and lingering
+          try {
+            for (const g of this.state.getWebSockets()) {
+              if (g === ws) continue;
+              const meta = g.deserializeAttachment && g.deserializeAttachment();
+              if (meta && meta.cid === r.replacedCid) { try { g.close(1000, "replaced"); } catch (e) {} }
+            }
+          } catch (e) {}
+        }
         ws.serializeAttachment(m0);
         // always hand back the SEAT token (r.token): the connection token
         // rotates on every reconnect and must never become the resume identity
@@ -742,16 +753,18 @@ export class PartyHub {
           // same token = same seat: REATTACH and replace the connection. A
           // half-open ghost socket must never force the same person onto a
           // fresh seat (duplicate "you"s, host loss, full-room bounces).
+          const oldCid = part.cid;
           const replaced = !!(part.cid && p.cid && part.cid !== p.cid);
           part.connected = true; part.lastSeen = now;
           part.cid = p.cid;
           p.id = id;
           if (id === room.hostId) room.hostDisconnectedAt = 0;
+          room.lastActivityAt = now; // Node parity: join/reattach refreshes liveness
           // the SEAT's token is the client's identity across reconnects -
           // never the per-connection token (that rotated every reconnect and
           // stranded the next one on a fresh seat: ghost duplicates, host
           // loss, password lockout)
-          return { room, reattached: id, token: part.token, replaced };
+          return { room, reattached: id, token: part.token, replaced, replacedCid: replaced ? oldCid : "" };
         }
       }
       const saved = room.recentSeats.get(token);
@@ -774,16 +787,18 @@ export class PartyHub {
           room.hostId = saved.id;
           room.hostDisconnectedAt = 0;
         }
+        room.lastActivityAt = now;
         return { room, reattached: saved.id, token, events };
       }
     }
-    if (room.passwordHash && (await hashPassword(password || "", room.passwordSalt)) !== room.passwordHash) return { error: "wrong_password" };
+    if (room.passwordHash && (await hashPassword((password || "").slice(0, 64), room.passwordSalt)) !== room.passwordHash) return { error: "wrong_password" };
     // locked rooms accept no NEW members (invites stop working) - returning
     // participants keep reattaching via their tokens above
     if (room.locked) return { error: "closed" };
     const connected = [...room.participants.values()].filter((x) => x.connected).length;
     if (connected >= room.maxParticipants) return { error: "full" };
     room.participants.set(p.id, this.mkPart(p, now));
+    room.lastActivityAt = now;
     return { room, token: p.token };
   }
 
@@ -1660,6 +1675,7 @@ export class PartyHub {
         // ghost can neither hold a seat "connected" nor fill the room
         if (part.connected && now - part.lastSeen > LIMITS.PARTICIPANT_STALE_MS) {
           part.connected = false;
+          part.pstate = "disconnected"; // Node parity: snapshots must not show stale "loading"
           if (room.hostId === id && !room.hostDisconnectedAt) room.hostDisconnectedAt = now;
         }
         if (!part.connected && now - part.lastSeen > LIMITS.PARTICIPANT_TTL_MS) {
