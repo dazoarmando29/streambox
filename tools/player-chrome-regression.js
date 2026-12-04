@@ -124,15 +124,16 @@ const DRIVER = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
             }
             // lift geometry: bottom captions ride ABOVE the visible chrome
             subFile.pos = "bottom"; pokeHud(); freeze(); paintCaps(true);
-            const bh = Math.round(box.getBoundingClientRect().height);
-            const boxRect = box.getBoundingClientRect();
+            // expected value mirrors the engine's LOCAL layout math (offsetTop):
+            // identical to rect math unrotated, correct under the fs-rotate transform
+            const bh = box.clientHeight;
             let need = 0;
             ["ctlBar", "skipFloat", "upNextCard"].forEach(function(id){
               const el = document.getElementById(id);
-              if (!el || el.classList.contains("hidden")) return;
-              const r = el.getBoundingClientRect();
-              if (!r.height) return;
-              need = Math.max(need, Math.round(boxRect.bottom - r.top) + 18);
+              if (!el || el.classList.contains("hidden") || el.offsetParent === null) return;
+              const h = el.offsetHeight;
+              if (!h) return;
+              need = Math.max(need, bh - el.offsetTop + 18);
             });
             const expect = Math.min(need, Math.round(bh * 0.7));
             const got = ov.style.bottom;
@@ -141,13 +142,13 @@ const DRIVER = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
             const sf = document.getElementById("skipFloat");
             sf.classList.remove("hidden");
             capLiftRefresh();
-            const sfClear = Math.round(boxRect.bottom - sf.getBoundingClientRect().top) + 18;
+            const sfClear = bh - sf.offsetTop + 18;
             t("caps: lift clears the floating Skip pill when it shows", parseInt(ov.style.bottom || "0", 10) >= Math.min(sfClear, Math.round(bh * 0.7)), "bottom=" + ov.style.bottom + " pillClear=" + sfClear);
             sf.classList.add("hidden"); capLiftRefresh();
             // the Up Next card too
             const un = document.getElementById("upNextCard");
             un.classList.remove("hidden"); capLiftRefresh();
-            const unClear = Math.round(boxRect.bottom - un.getBoundingClientRect().top) + 18;
+            const unClear = bh - un.offsetTop + 18;
             t("caps: lift clears the Up Next card when it shows", parseInt(ov.style.bottom || "0", 10) >= Math.min(unClear, Math.round(bh * 0.7)), "bottom=" + ov.style.bottom + " cardClear=" + unClear);
             hideUpNext(); capLiftRefresh();
             t("caps: card gone -> lift settles back to the bar height", ov.style.bottom === expect + "px", "bottom=" + ov.style.bottom);
@@ -168,6 +169,55 @@ const DRIVER = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
             // settle everything
             subFile.pos = "bottom"; hideHud(); freeze();
             t("caps: end state settled (bar down, captions down)", ov.style.bottom === "" && bar.classList.contains("bar-hidden"));
+            // ============ ALWAYS-LANDSCAPE FULLSCREEN (mobile incl. iPhone/iPad) ============
+            // iOS/iPadOS browsers never allow page-initiated rotation locks -
+            // fullscreen must become landscape via the sideways-player fallback
+            document.body.classList.add("touch-capable");
+            document.body.classList.add("video-fs"); // fullscreen active (cinema mode)
+            const so = screen.orientation;
+            const origLock = so ? so.lock : null;
+            const lockCalls = [];
+            if (so) so.lock = function(v){ lockCalls.push(String(v)); return Promise.resolve(); };
+            Object.defineProperty(window, "innerWidth", { value: 600, configurable: true });
+            Object.defineProperty(window, "innerHeight", { value: 1000, configurable: true });
+            fsRotateSync();
+            t("landscape: portrait fullscreen arms the sideways fallback (iOS path)", document.body.classList.contains("fs-rotate"));
+            const bst = box.style;
+            t("landscape: player laid out LANDSCAPE and rotated into the portrait screen", bst.getPropertyValue("transform") === "rotate(-90deg)" && bst.getPropertyValue("width") === "1000px" && bst.getPropertyValue("height") === "600px", "w=" + bst.getPropertyValue("width") + " h=" + bst.getPropertyValue("height") + " tr=" + bst.getPropertyValue("transform"));
+            t("landscape: rotate hint shown only while the player is sideways", getComputedStyle(document.getElementById("fsRotateHint")).display === "block");
+            // seek zones follow the CONTENT under -90deg (content x = H - clientY):
+            // content-LEFT is screen BOTTOM, content-RIGHT is screen TOP
+            ctlSeekRel = function(d){ seeks.push(d); };
+            seeks.length = 0;
+            tl.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: 10, clientY: 950, button: 0 }));
+            tl.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: 10, clientY: 950, button: 0 }));
+            await sleep(450); freeze();
+            t("landscape: rotated double tap on CONTENT-left seeks -10s", seeks.length === 1 && seeks[0] === -10, "seeks=" + seeks.join(","));
+            seeks.length = 0;
+            tl.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: 10, clientY: 30, button: 0 }));
+            tl.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: 10, clientY: 30, button: 0 }));
+            await sleep(450); freeze();
+            t("landscape: rotated double tap on CONTENT-right seeks +30s", seeks.length === 1 && seeks[0] === 30, "seeks=" + seeks.join(","));
+            ctlSeekRel = origSeek;
+            // caption lift uses offset geometry - correct UNDER the rotation too
+            subFile.pos = "bottom"; pokeHud(); freeze(); paintCaps(true);
+            const rotLift = parseInt(ov.style.bottom || "0", 10);
+            t("landscape: caption lift survives the rotation (transform-safe geometry)", rotLift > 0 && rotLift <= Math.round(1000 * 0.7), "bottom=" + ov.style.bottom);
+            // device turned to real landscape -> the fallback stands down
+            Object.defineProperty(window, "innerWidth", { value: 1000, configurable: true });
+            Object.defineProperty(window, "innerHeight", { value: 600, configurable: true });
+            fsRotateSync();
+            t("landscape: real landscape viewport stands the fallback down", !document.body.classList.contains("fs-rotate") && bst.getPropertyValue("transform") === "" && getComputedStyle(document.getElementById("fsRotateHint")).display === "none");
+            // Android/WebView channel: the real orientation lock is requested on entry
+            Object.defineProperty(window, "innerWidth", { value: 600, configurable: true });
+            Object.defineProperty(window, "innerHeight", { value: 1000, configurable: true });
+            enterVideoFs(); freeze();
+            t("landscape: fullscreen entry requests the landscape lock (Android/WebView)", lockCalls.indexOf("landscape") >= 0, "calls=" + lockCalls.join(","));
+            t("landscape: fullscreen entry arms the fallback too (iOS covers)", document.body.classList.contains("fs-rotate"));
+            exitVideoFs(); freeze();
+            t("landscape: leaving fullscreen clears the rotation completely", !document.body.classList.contains("fs-rotate") && bst.getPropertyValue("transform") === "");
+            if (so && origLock) so.lock = origLock;
+            document.body.classList.remove("touch-capable");
             return JSON.stringify(R);
           } catch(e) {
             R.push('FAIL harness :: ' + (e && e.message));

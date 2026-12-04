@@ -1831,11 +1831,13 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   if (sync && /tap-catch/.test(sync[0]) && wired >= 4)
     ok("tapLayerSync engages the layer for our driven bar only and is wired into the player lifecycle (" + wired + " call sites)");
   else bad("tapLayerSync must exist and be called from updateMirrorUI/loadPlayer/goHome (per-mirror engagement)");
-  // tap toggles the bar DOWN again and double tap seeks by side
-  const tp = html.match(/getElementById\("tapLayer"\)[\s\S]{0,420}addEventListener\((?:"click"|"pointerup")[\s\S]{0,1600}/);
-  if (tp && /hideHud\(\)/.test(tp[0]) && /ctlSeekRel\(d\)/.test(tp[0]) && /zone/.test(tp[0]))
-    ok("the tap layer toggles the bar (second tap hides it) and double-tap seeks left -10s / right +30s");
-  else bad("the tap layer handler must toggle hideHud on second tap and seek by side on double tap");
+  // tap toggles the bar DOWN again and double tap seeks by side (the zones
+  // follow the CONTENT when the player is rotated for portrait fullscreen)
+  const tp = html.match(/getElementById\("tapLayer"\)[\s\S]{0,420}addEventListener\((?:"click"|"pointerup")[\s\S]{0,2600}/);
+  if (tp && /hideHud\(\)/.test(tp[0]) && /ctlSeekRel\(d\)/.test(tp[0]) && /zone/.test(tp[0])
+      && /fs-rotate/.test(tp[0]) && /w - \(e\.clientY \|\| 0\)/.test(tp[0]))
+    ok("the tap layer toggles the bar (second tap hides it) and double-tap seeks left -10s / right +30s, with content-following zones under the rotated portrait fallback");
+  else bad("the tap layer handler must toggle hideHud on second tap, seek by side on double tap, and remap the seek zones to content coordinates under fs-rotate");
 }
 
 /* ---------- 154. real fullscreen with the CSS cinema fallback ---------- */
@@ -2368,6 +2370,29 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   if (hoverCatch && taps && bottom && lift)
     ok("player chrome 2.0: hover/click wakes the bar over the picture (fullscreen), tap grammar (show/minimize + double-tap seek) race-free, captions bottom by default with one-time mobile migration, and a position-aware clamped bar lift that re-measures on resize");
   else bad("player chrome contract broken: hoverCatch=" + hoverCatch + " taps=" + taps + " bottom=" + bottom + " lift=" + lift);
+}
+
+/* ---------- 182. always-landscape fullscreen (mobile incl. iPhone/iPad) ---------- */
+{
+  // iOS/iPadOS browsers never implement screen.orientation.lock - fullscreen
+  // must NEVER be a portrait strip there: the player turns sideways itself
+  // (landscape layout rotated into the portrait screen), with seek zones and
+  // the caption lift following the CONTENT, and it all stands down the moment
+  // the viewport really is landscape. Android/WebView keep the real lock +
+  // the APK sb:landscape title marker.
+  const rot = /function fsRotateSync\(\)/.test(html)
+    && /rotate\(-90deg\)/.test(html)
+    && /body\.fs-rotate #fsRotateHint \{ display: block; \}/.test(html);
+  const wired = /fsRotateSync\(\); \/\/ iOS\/iPadOS/.test(html)
+    && /fsRotateSync\(\); \/\/ drop the sideways presentation/.test(html)
+    && /fsRotateSync\(\); \/\/ fullscreen state changed/.test(html)
+    && /fsRotateSync\(\); \/\/ portrait<->landscape/.test(html);
+  const taps = /classList\.contains\("fs-rotate"\)/.test(html) && /w - \(e\.clientY \|\| 0\)/.test(html);
+  const liftSafe = /bh - el\.offsetTop/.test(html); // transform-safe geometry
+  const lock = /so\.lock\("landscape"\)/.test(html) && /sbTitlePing\("sb:landscape"\)/.test(html);
+  if (rot && wired && taps && liftSafe && lock)
+    ok("fullscreen is ALWAYS landscape on touch: real orientation lock (Android/WebView + APK title marker) plus the iOS/iPadOS sideways-player fallback with content-following seek zones and transform-safe caption lift");
+  else bad("always-landscape contract broken: rot=" + rot + " wired=" + wired + " taps=" + taps + " liftSafe=" + liftSafe + " lock=" + lock);
 }
 
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
