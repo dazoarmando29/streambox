@@ -820,6 +820,24 @@
     width: 100% !important; height: 100% !important; margin: 0 !important;
     aspect-ratio: auto; border-radius: 0 !important; border: 0 !important; background: #000;
   }
+  /* ALWAYS-LANDSCAPE fullscreen (mobile incl. iPhone/iPad): iOS/iPadOS
+     browsers do not implement screen.orientation.lock AT ALL - no page can
+     rotation-lock them - so fullscreen there used to be a portrait strip
+     until the OS felt like rotating. While fullscreen is active on a PORTRAIT
+     touch screen the player now turns SIDEWAYS itself (laid out landscape and
+     rotated into the portrait screen - fsRotateSync): the picture is always
+     the landscape frame, and turning the phone shows it upright instantly
+     with no OS rotation needed. The fallback stands down by itself the moment
+     the viewport really is landscape (device turned / Android lock landed). */
+  body.fs-rotate { overflow: hidden !important; }
+  #fsRotateHint {
+    position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+    z-index: 88; display: none;
+    background: rgba(9, 15, 30, .85); border: 1px solid rgba(255, 255, 255, .18);
+    color: #fff; font-size: 13px; font-weight: 700; padding: 10px 16px;
+    border-radius: 999px; pointer-events: none; white-space: nowrap;
+  }
+  body.fs-rotate #fsRotateHint { display: block; }
   /* cinema shows ONLY video + bar: everything else would peek through */
   body.video-fs .no-cinema { display: none !important; }
   /* popups float above cinema mode so settings/episodes/search/sheets open in
@@ -1311,6 +1329,11 @@ body.calm .p20-spin{ animation-duration:1.8s; }
   <button onclick="document.getElementById('updateBar').classList.add('hidden')" aria-label="Dismiss" class="shrink-0 w-8 h-8 rounded-full bg-black/20 font-black">&#x2715;</button>
 </div>
 
+<!-- ROTATE HINT (always-landscape fallback): shown while the player turns
+     sideways for a portrait-held phone/tablet (iOS/iPadOS browsers can never
+     be rotation-locked from a page - the player rotates itself instead) -->
+<div id="fsRotateHint" aria-hidden="true">&#x1F504; Turn your phone — landscape view</div>
+
 <!-- REMOTE CURSOR: TV-box fallback pointer for players that ignore arrows -->
 <button id="cursorBtn" onclick="cursorToggle()" aria-label="Remote cursor" title="Remote cursor: arrows move a pointer, OK clicks - tap again to exit"
   class="fixed bottom-40 right-4 md:bottom-4 md:right-4 z-[96] w-11 h-11 rounded-full bg-white/10 border border-white/25 text-lg backdrop-blur hover:bg-white/25"><svg viewBox="0 0 24 24" width="18" height="18" fill="#fff" aria-hidden="true"><path d="M6 3l12 8.2-5.3 1.1L15 19l-2.6 1-2.4-6.4L6 17V3z"/></svg></button>
@@ -1333,7 +1356,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 256; // bump every release alongside version.txt
+  const BUILD_NUM = 257; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -3620,8 +3643,15 @@ function purgeRetiredCaches(){
     tl.addEventListener("click", (e) => {
       if (e.button != null && e.button !== 0) return;
       const now = Date.now();
-      const w = window.innerWidth || 1;
-      const x = e.clientX || 0;
+      let w = window.innerWidth || 1;
+      let x = e.clientX || 0;
+      if (document.body.classList.contains("fs-rotate")) {
+        // the player is rotated -90deg: content-x runs DOWN the screen
+        // (content x = H - clientY), so the seek zones must follow the
+        // CONTENT's left/right, not the raw screen axes
+        w = window.innerHeight || 1;
+        x = w - (e.clientY || 0);
+      }
       const zone = x < w * 0.38 ? "left" : (x > w * 0.62 ? "right" : "mid");
       const bar = document.getElementById("ctlBar");
       const hiddenNow = !bar || bar.classList.contains("bar-hidden");
@@ -3662,6 +3692,7 @@ function purgeRetiredCaches(){
   // wrong height after the bar reflowed
   ["resize", "orientationchange"].forEach((ev) => window.addEventListener(ev, () => {
     try {
+      fsRotateSync(); // portrait<->landscape changes re-evaluate the sideways fallback
       const bar = document.getElementById("ctlBar");
       capFloat(!!(bar && !bar.classList.contains("bar-hidden")));
     } catch(e){}
@@ -7110,6 +7141,7 @@ try {
     clearTimeout(window._fsSyncT);
     window._fsSyncT = setTimeout(() => {
       try {
+        fsRotateSync(); // fullscreen state changed: re-evaluate the sideways fallback
         if (window._fsNative && !(document.fullscreenElement || document.webkitFullscreenElement)) {
           window._fsNative = false;
           if (document.body.classList.contains("video-fs")) exitVideoFs();
@@ -7130,6 +7162,7 @@ try {
 function enterVideoFs(){
   document.body.classList.add("video-fs");
   lockLandscape(); // phones/tablets: the 16:9 picture fills the screen in landscape
+  fsRotateSync(); // iOS/iPadOS (no lock API): the player turns sideways instead
   pokeHud();
   const b = document.getElementById("ctlPlay");
   if (b && b.offsetParent) { try { b.focus({ preventScroll: true }); } catch(e){} return; }
@@ -7141,10 +7174,59 @@ function enterVideoFs(){
 function exitVideoFs(){
   document.body.classList.remove("video-fs");
   unlockOrientation();
+  fsRotateSync(); // drop the sideways presentation (and its inline geometry)
   // re-arm the auto-minimize: the old code cleared the idle timer and left
   // the bar up FOREVER after leaving fullscreen (the "it never minimizes
   // automatically anymore" bug)
   try { pokeHud(); } catch(e){}
+}
+function fsRotateSync(){
+  // ALWAYS-LANDSCAPE fullscreen on touch devices (phones + iPads alike).
+  // lockLandscape() owns the real Screen Orientation lock - but iOS/iPadOS
+  // browsers do not implement it AT ALL (no page can rotation-lock them), so
+  // fullscreen there used to be a portrait strip until the OS rotated. While
+  // fullscreen is active on a PORTRAIT touch screen the player now turns
+  // SIDEWAYS itself: laid out landscape (width = the screen's long edge) and
+  // rotated -90deg about its top-left into the portrait viewport - the
+  // picture is always the landscape frame and turning the phone shows it
+  // upright instantly, with no OS rotation involved. The fallback stands
+  // down by itself the moment the viewport really IS landscape (device
+  // turned / the Android lock landed). Desktops/TVs never see it.
+  try {
+    const box = document.getElementById("playerBox");
+    if (!box) return;
+    const fsOn = document.body.classList.contains("video-fs")
+      || !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const touch = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches)
+      || document.body.classList.contains("touch-capable");
+    const tv = (typeof IS_TV_DEVICE !== "undefined" && IS_TV_DEVICE)
+      || document.body.classList.contains("tv-mode") || document.body.classList.contains("tv-app");
+    const portrait = (window.innerHeight || 0) > (window.innerWidth || 0);
+    const want = !!(fsOn && touch && !tv && portrait);
+    document.body.classList.toggle("fs-rotate", want);
+    const st = box.style;
+    if (want) {
+      // geometry: landscape box (width H x height W) at top:H,left:0 rotated
+      // -90deg about top-left -> (u,v) lands at (v, H-u): covers [0,W]x[0,H]
+      // exactly, content top edge on screen LEFT (the natural clockwise phone
+      // turn shows it upright). Inline styles are !important - the cinema CSS
+      // pins width/height/margin with !important too.
+      const W = window.innerWidth, H = window.innerHeight;
+      st.setProperty("position", "fixed", "important");
+      st.setProperty("top", H + "px", "important");
+      st.setProperty("left", "0px", "important");
+      st.setProperty("right", "auto", "important");
+      st.setProperty("bottom", "auto", "important");
+      st.setProperty("width", H + "px", "important");
+      st.setProperty("height", W + "px", "important");
+      st.setProperty("margin", "0px", "important");
+      st.setProperty("transform-origin", "top left", "important");
+      st.setProperty("transform", "rotate(-90deg)", "important");
+    } else {
+      ["position", "top", "left", "right", "bottom", "width", "height", "margin", "transform-origin", "transform"]
+        .forEach((p) => st.removeProperty(p));
+    }
+  } catch(e){}
 }
 function lockLandscape(){
   // phones/tablets: fullscreen should BE landscape so the 16:9 video fills
@@ -9104,15 +9186,17 @@ function capFloat(barUp){
     ov.classList.toggle("bar-lift", !!barUp);
     if (barUp && pos === "bottom") {
       const box = document.getElementById("playerBox");
-      const boxRect = box ? box.getBoundingClientRect() : null;
-      const bh = boxRect ? Math.round(boxRect.height) : 0;
+      const bh = box ? box.clientHeight : 0;
       let need = 0;
       ["ctlBar", "skipFloat", "upNextCard"].forEach((id) => {
         const el = document.getElementById(id);
-        if (!el || el.classList.contains("hidden")) return;
-        const r = el.getBoundingClientRect();
-        if (!r.height) return;
-        need = Math.max(need, boxRect ? Math.round(boxRect.bottom - r.top) + 18 : Math.round(r.height) + 18);
+        if (!el || el.classList.contains("hidden") || el.offsetParent === null) return;
+        const h = el.offsetHeight;
+        if (!h) return;
+        // LOCAL layout geometry (offsetTop): getBoundingClientRect lies when
+        // the player is rotated into a portrait screen (fs-rotate fallback) -
+        // offsets are element-space and correct under any transform
+        need = Math.max(need, (box ? bh - el.offsetTop : h) + 18);
       });
       const lift = bh > 0 ? Math.min(need, Math.round(bh * 0.7)) : need;
       ov.style.bottom = need > 0 ? lift + "px" : "";

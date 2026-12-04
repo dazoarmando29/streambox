@@ -47,8 +47,14 @@ const DRIVER = (mode) => `<!DOCTYPE html><html><head><meta charset="utf-8"></hea
         win.eval('subFile = ' + payload + ';');
         win.eval('SUB.sync = ' + JSON.stringify({ offset: 0, scale: 1, segments: [], verifiedBy: "none", label: "Timing Unverified", fileId: "", fp: "", anchors: [], evidence: 0 }) + ';');
         win.eval('pState.cur = 24; pState.paused = false; pState.dur = 120; window._capClock = null;');
-        if (mode.indexOf("bar") >= 0) win.eval('pokeHud(); clearTimeout(window._idleT);');
-        else win.eval('hideHud(); clearTimeout(window._idleT);');
+        if (mode.indexOf("rot") === 0) {
+          // emulated touch device entering FULLSCREEN from a portrait window:
+          // the player must present landscape (sideways fallback on iOS path)
+          doc.body.classList.add("touch-capable");
+          win.eval('enterVideoFs(); clearTimeout(window._idleT);');
+        }
+        else if (mode.indexOf("bar") >= 0) { win.eval('pokeHud(); clearTimeout(window._idleT);'); }
+        else { win.eval('hideHud(); clearTimeout(window._idleT);'); }
         win.eval('paintCaps(true);');
         st = "ok";
         // OFFLINE harness note: the catalog feed can't load in headless (no
@@ -64,7 +70,8 @@ const DRIVER = (mode) => `<!DOCTYPE html><html><head><meta charset="utf-8"></hea
             // would drift PAST the fixture cue window before capture (the cue
             // is 23.5-28s, the screenshot lands at ~6s of virtual time)
             w2.eval('pState.cur = 24; window._capClock = null;');
-            if (mode.indexOf("bar") >= 0) w2.eval('pokeHud(); clearTimeout(window._idleT);');
+            if (mode.indexOf("rot") === 0) { w2.document.body.classList.add("touch-capable"); w2.eval('enterVideoFs(); clearTimeout(window._idleT); fsRotateSync();'); }
+            else if (mode.indexOf("bar") >= 0) w2.eval('pokeHud(); clearTimeout(window._idleT);');
             else w2.eval('hideHud(); clearTimeout(window._idleT);');
             w2.eval('paintCaps(true);');
           } catch(e) {}
@@ -88,6 +95,8 @@ const DRIVER = (mode) => `<!DOCTYPE html><html><head><meta charset="utf-8"></hea
           line('ov-display=' + win.getComputedStyle(ov).display);
           line('ov-bottom=' + ov.style.bottom);
           line('ov-text=' + (ov.textContent || '').slice(0, 40));
+          line('fs-rotate=' + (fr.contentWindow.document.body.classList.contains('fs-rotate') ? 'ON' : 'off'));
+          line('box-transform=' + (doc2.getElementById('playerBox').style.getPropertyValue('transform') || 'none'));
           line('subFile=' + win.eval('(subFile && subFile.cues) ? subFile.cues.length + " cues pos=" + subFile.pos : "NULL"'));
           line('ourSubs=' + win.eval('(function(){ try { return String(ourSubsActive()); } catch(e){ return "ERR " + e.message; } })()'));
           line('mirror=' + win.eval('mirror'));
@@ -153,6 +162,8 @@ function shot(name, mode, w, h) {
     ["19-captions-desktop-bar-up", "bar", 1920, 1080],
     ["20-captions-mobile-minimized", "min", 390, 844],
     ["21-captions-mobile-bar-up", "bar", 390, 844],
+    ["22-fullscreen-portrait-sideways", "rotbar", 390, 844],
+    ["23-fullscreen-portrait-landscape-view", "rotbar", 844, 390],
   ];
   let ok = 0;
   for (const [name, mode, w, h] of jobs) {
