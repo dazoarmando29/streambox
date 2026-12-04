@@ -1,6 +1,7 @@
 The StreamBox Watch Party 2.0 - a cinematic social viewing experience, redesigned from the ground up.
 
 What's fixed
+- "I click Watch Party and just get a spinner - I can't even create a room" - FIXED. Two stacked bugs: a failed or rate-limited create/join used to leave the app stuck on "Connecting" forever (the error toast never cleared the connecting state), and the join door opened a lobby with no visible form. Now every attempt ends in a usable form: a failed attempt shows WHY with a "Back to lobby" button, every loading state has a Cancel, a hung connection converts to a clear error after 15 seconds (never an indefinite spinner), and each door (Create/Join) always shows its own form
 - "The party panel is so full I can't see the buttons at the bottom and the top" - FIXED. The panel now sizes itself to your screen with its own scroll bar and a pinned header (the old sizing relied on a style the built stylesheet didn't contain, so the panel could grow past the window and clip both ends), the connecting/reconnecting notice replaces the form instead of stacking above it, and the lobby shows ONE card at a time - Create or Join - so every button is always reachable. Verified by test: the dialog provably fits the viewport at every size
 
 What's new

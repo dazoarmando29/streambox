@@ -49,7 +49,8 @@ const DRIVER = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
   }
   var fr = document.getElementById('app');
   var ran = false;
-  function run(){
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function run(){
     if (ran) return; ran = true;
     var win = fr.contentWindow, doc = win.document;
     var log = [];
@@ -143,7 +144,31 @@ const DRIVER = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
       say(doc.getElementById('partyDock').classList.contains('hidden'), 'dock closes');
       say(!doc.getElementById('watchGrid').classList.contains('party-layout'), 'grid restored after dock close');
 
-      // ============ 10. Panel close returns to the door ============
+      // ============ 10. DEAD-SPINNER TRAP (this bug's regression) ============
+      // a failed or hung attempt must ALWAYS end in a usable form
+      win.eval('partyOpen("create");');
+      win.eval('try { PARTY.abandon(); } catch(e){}');
+      var stBox = doc.getElementById('partyState');
+      win.eval('partyCreate()'); // no party-server in this harness -> fails/hangs
+      await sleep(1500);
+      var joiningShown = stBox && !stBox.classList.contains('hidden');
+      say(joiningShown, 'failed attempt shows the connecting state card');
+      say(!!doc.querySelector('#partyState button'), 'connecting state card offers a way out (Cancel)');
+      win.eval('PARTYUI.cancelJoin()');
+      await sleep(300);
+      say(!doc.getElementById('partyLobby').classList.contains('hidden'), 'Cancel lands back on the usable lobby',
+        'state=' + (stBox.classList.contains('hidden') ? 'hidden' : 'shown') + ' status=' + win.eval('PARTY.status()') + ' err=' + win.eval('PARTY.lastError() || "none"') + ' createBox=' + (doc.getElementById('partyCreateBox').classList.contains('hidden') ? 'hidden' : 'shown'));
+      win.eval('partyOpen("create"); partyCreate();');
+      await sleep(17000); // the 15s watchdog must fire under the virtual clock
+      var errShown = stBox && !stBox.classList.contains('hidden') && /Couldn/.test(stBox.textContent);
+      say(errShown, 'hung connect converts to an actionable error (no indefinite spinner)');
+      say(/Back to lobby/.test(stBox.textContent), 'error card offers Back to lobby');
+      win.eval('PARTYUI.clearError()');
+      await sleep(300);
+      say(!doc.getElementById('partyLobby').classList.contains('hidden'), 'Back to lobby restores the form',
+        'state=' + (stBox.classList.contains('hidden') ? 'hidden' : 'shown') + ' status=' + win.eval('PARTY.status()') + ' err=' + win.eval('PARTY.lastError() || "none"'));
+
+      // ============ 11. Panel close returns to the door ============
       win.eval('partyClose();');
       say(doc.getElementById('partyPanel').classList.contains('hidden'), 'panel closes cleanly');
 
@@ -175,7 +200,7 @@ http.createServer((req, res) => {
 }).listen(PORT, "0.0.0.0");
 
 const ud = path.join(os.tmpdir(), "sb-party-ui-" + Date.now());
-const args = ["--headless=new", "--disable-gpu", "--no-first-run", "--user-data-dir=" + ud, "--virtual-time-budget=15000", "--dump-dom", "http://127.0.0.1:" + PORT + "/__driver"];
+const args = ["--headless=new", "--disable-gpu", "--no-first-run", "--user-data-dir=" + ud, "--virtual-time-budget=45000", "--dump-dom", "http://127.0.0.1:" + PORT + "/__driver"];
 const out = spawn(EDGE, args, { windowsHide: true });
 let dom = "";
 out.stdout.on("data", (d) => { dom += d; });
