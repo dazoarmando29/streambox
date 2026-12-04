@@ -2205,5 +2205,35 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
   else bad("the timing panel must offer Sync This Line (cue-start vs clock) persisted per title");
 }
 
+/* ---------- 98. Watch Party protocol parity (session, readiness, gate) ---------- */
+{
+  const rd = (p) => {
+    try { return require("fs").readFileSync(require("path").join(__dirname, "..", p), "utf8"); }
+    catch (e) { return ""; }
+  };
+  const pk = rd("android-native/app/src/main/java/com/streambox/nativeapp/party/Party.kt");
+  const pj = rd("backend/src/party.js");
+  // the double-increment bug: the hub emits TWO content events per
+  // coordinated transition - client-side `sessionVersion + 1` ran ahead of
+  // the server and every outgoing playback was rejected as stale
+  const svAdopt = /val sv = \(st\?\.optInt\("sessionVersion", -1\)/.test(pk) && /sessionVersion = sv,/.test(pk) && !/sessionVersion = r\.sessionVersion \+ 1/.test(pk);
+  // Nov-23 gap closed: readiness + buffering reporting on the v2 channel
+  const readiness = /fun reportState\(/.test(pk) && /"pstate"/.test(pk) && /"sync_report"/.test(pk) && /hubProto/.test(pk);
+  // pause authority: a delayed scheduled start never overrides a newer pause
+  const gateCancel = /if \(action == "pause"\)/.test(pk) && /gateRunnable/.test(pk);
+  const staleHeal = /"stale_playback"/.test(pk) && /"resync"/.test(pk);
+  // drift guards: never yank a paused player, never seek into credits
+  const driftGuards = /if \(ops\.isPaused\(\)\)/.test(pk) && /end-zone guard/.test(pk);
+  // Worker parity fixes
+  const workerFixes = /pstate = "disconnected"/.test(pj) && /\.slice\(0, 64\)/.test(pj)
+    && /replacedCid/.test(pj) && /room\.lastActivityAt = now/.test(pj);
+  // the stale Nov-5 dist bundle (wrong DO handler names) must stay gone
+  let distGone = false;
+  try { distGone = !require("fs").existsSync(require("path").join(__dirname, "..", "backend", "dist", "index.js")); } catch (e) {}
+  if (svAdopt && readiness && gateCancel && staleHeal && driftGuards && workerFixes && distGone)
+    ok("Watch Party parity: sessionVersion adopted from the server, readiness/buffering reported, pause cancels gates, stale notices self-heal, drift never yanks paused players, Worker matches Node, stale dist bundle gone");
+  else bad("Watch Party parity regressions: svAdopt=" + svAdopt + " readiness=" + readiness + " gateCancel=" + gateCancel + " staleHeal=" + staleHeal + " driftGuards=" + driftGuards + " workerFixes=" + workerFixes + " distGone=" + distGone);
+}
+
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
 process.exit(fails ? 1 : 0);

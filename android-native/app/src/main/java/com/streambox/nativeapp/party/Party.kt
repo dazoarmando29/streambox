@@ -323,6 +323,10 @@ object Party {
     private fun suppressLocal(): Boolean = System.currentTimeMillis() < suppressUntil
     private var localSentAt = 0L
 
+    /** Hub protocol generation from welcome (2 = readiness-gated channel:
+        pstate/schedule/gate fields exist). Proto-1 hubs never hear pstate. */
+    private var hubProto = 1
+
     fun onLocalPlayPause(paused: Boolean) {
         val r = room.value ?: return
         // a DELIBERATE press always reaches the room - the echo window guards
@@ -415,33 +419,105 @@ object Party {
         detectContentChange()
         val ops = PartyPlayer.ops ?: return
         val r = room.value ?: return
-        if (r.status != "playing") return
+        if (r.status != "playing") {
+            reportPeerState()
+            return
+        }
         val nowS = serverNow()
         if (r.updatedAt > nowS) return // scheduled start: hold the gate
+        // a locally PAUSED player is a deliberate action - correcting drift
+        // there force-resumes a paused viewer (web parity). Explicit room
+        // commands still reach it through applyPlayback.
+        if (ops.isPaused()) { reportPeerState(); return }
         // fresh load / episode switch: syncToRoom lands it - correcting
         // against the PREVIOUS episode's room timeline used to seek the new
         // player to the old episode's end (clamped -> ended -> the room
         // lurched a whole step)
         if (min(ops.sinceLoadMs(), System.currentTimeMillis() - lastLoadAtMs) < 8000) return
-        val drift = ops.position() - expectedPos()
+        // ---- buffering detection (stalled clock while the room plays) ----
+        val cur = ops.position()
+        val nowWall = System.currentTimeMillis()
+        if (lastCur == cur) {
+            if (stallAt == 0L) stallAt = nowWall
+        } else {
+            if (stallAt != 0L) {
+                stallAt = 0
+                reportState("recovered")
+            }
+            lastCur = cur
+        }
+        if (stallAt != 0L) {
+            // NEVER fight a stalled player - no seeks into unavailable data
+            reportState("buffering")
+            return
+        }
+        val drift = cur - expectedPos()
         val mag = abs(drift)
-        if (mag < SYNC_NUDGE) return
-        val now = System.currentTimeMillis()
+        if (mag < SYNC_NUDGE) { reportPeerState(); return }
+        val now = nowWall
         if (now - lastCorrect < SYNC_MIN_GAP) return // never a correction loop
+        // end-zone guard (shared planner parity): never hard-seek into credits
+        val dur = ops.duration()
+        if (mag >= SYNC_SEEK && dur > 0 && cur > dur - 20f) { reportPeerState(); return }
         lastCorrect = now
         suppressUntil = now + 1500
         try {
             if (mag >= SYNC_SEEK) {
                 ops.seek(expectedPos() + 0.25f) // big drift: one clean seek
             } else {
-                // subtle 4% nudge in the right direction - the old code
-                // hard-SEEKED both branches and the player stuttered on
-                // every drift over 0.35s (the reported constant seeking)
+                // subtle 4% nudge in the right direction - bounded and always
+                // restored to 1.0 below (one owner for rate: FluidMotion only
+                // interpolates frames and never touches playback rate)
                 ops.rate(if (drift > 0) 0.96f else 1.04f)
-                main.postDelayed({ try { PartyPlayer.ops?.rate(1f) } catch (e: Exception) {} },
-                    min(8000L, (mag / 0.04f * 1000).toLong()))
+                val genAt = now
+                main.postDelayed({
+                    try {
+                        if (genAt >= lastLoadAtMs) PartyPlayer.ops?.rate(1f) // never a stale restore
+                    } catch (e: Exception) {}
+                }, min(8000L, (mag / 0.04f * 1000).toLong()))
             }
         } catch (e: Exception) {}
+        reportPeerState()
+    }
+
+    // ---------- readiness + buffering reporting (protocol parity) ----------
+    private var lastReportedSt = ""
+    private var lastReportAt = 0L
+    private var lastSyncReportAt = 0L
+    private var lastCur = Float.MIN_VALUE
+    private var stallAt = 0L
+
+    /** Per-participant player state on the v2 channel (loading/ready/playing/
+        paused/buffering/recovered) - without it this client's players never
+        enter the readiness gate and coordinated starts fall back to the
+        deadline path ("participants start at different times"). */
+    private fun reportState(st: String, force: Boolean = false) {
+        if (room.value == null) return
+        val now = System.currentTimeMillis()
+        val changed = st != lastReportedSt
+        if (!changed && !force && now - lastReportAt < 4000) return
+        lastReportedSt = st
+        lastReportAt = now
+        if (hubProto >= 2) {
+            val ops = PartyPlayer.ops
+            send(JSONObject().put("t", "pstate").put("st", st)
+                .put("position", (ops?.position() ?: 0f).toDouble())
+                .put("dur", (ops?.duration() ?: 0f).toDouble())
+                .put("source", room.value?.source ?: ""))
+        }
+    }
+
+    /** Peer observability (sync_report: position + dur + source, web parity). */
+    private fun reportPeerState() {
+        if (room.value == null) return
+        val now = System.currentTimeMillis()
+        if (now - lastSyncReportAt < 4000) return
+        lastSyncReportAt = now
+        val ops = PartyPlayer.ops ?: return
+        send(JSONObject().put("t", "sync_report")
+            .put("position", ops.position().toDouble())
+            .put("dur", ops.duration().toDouble())
+            .put("source", room.value?.source ?: ""))
     }
 
     // ---------- server events ----------
@@ -452,6 +528,7 @@ object Party {
                 // identity with it (that rotation broke every second reconnect)
                 if (selfId.isEmpty() && m.has("participantId")) selfId = m.optString("participantId")
                 if (token.isEmpty() && m.has("token")) token = m.optString("token")
+                if (m.has("proto")) hubProto = m.optInt("proto", 1)
             }
             "heartbeat" -> {
                 val t1 = System.currentTimeMillis()
@@ -527,7 +604,23 @@ object Party {
                     c.optString("type", "movie"), c.optInt("tmdbId"),
                     max(1, c.optInt("season", 1)), max(1, c.optInt("episode", 1)),
                 ) else null
-                room.value = r.copy(content = content, sessionVersion = r.sessionVersion + 1, position = 0f, status = "loading")
+                // ADOPT the server's sessionVersion (web parity). The hub
+                // emits TWO content events per coordinated transition - the
+                // old `+1` here ran one AHEAD of the server and every
+                // outgoing playback command was then rejected as stale
+                // ("host pause does not reach the native app" class).
+                val st = m.optJSONObject("state")
+                val sv = (st?.optInt("sessionVersion", -1) ?: -1).takeIf { it >= 1 }
+                    ?: m.optInt("sessionVersion", -1).takeIf { it >= 1 }
+                    ?: r.sessionVersion
+                room.value = r.copy(
+                    content = content,
+                    sessionVersion = sv,
+                    position = st?.optDouble("position", 0.0)?.toFloat() ?: 0f,
+                    status = st?.optString("status", "loading") ?: "loading",
+                    updatedAt = st?.optLong("updatedAt", r.updatedAt) ?: r.updatedAt,
+                    seq = seq.takeIf { it != 0 } ?: r.seq,
+                )
                 if (content != null) openContent(content)
             }
             "source" -> {
@@ -587,9 +680,19 @@ object Party {
                 lastError.value = "The Watch Party ended"
             }
             "notice" -> {
-                if (m.optString("notice") == "room_gone") {
-                    disconnect()
-                    lastError.value = "The Watch Party is no longer available"
+                when (m.optString("notice")) {
+                    "room_gone" -> {
+                        disconnect()
+                        lastError.value = "The Watch Party is no longer available"
+                    }
+                    "stale_playback" -> {
+                        // our session stamp was behind the room (episode race):
+                        // re-sync from the authoritative snapshot instead of
+                        // guessing - the self-heal path for every stale notice
+                        try { send(JSONObject().put("t", "resync")) } catch (e: Exception) {}
+                    }
+                    // "hold_released" is informational; the room's playback
+                    // events carry the actual state
                 }
             }
             "error" -> {
@@ -688,6 +791,7 @@ object Party {
         val r = room.value ?: return
         if (r.status == "playing" && r.updatedAt > serverNow()) {
             try { if (!ops.isPaused()) ops.pause() } catch (e: Exception) {}
+            reportState("ready", true) // we are loaded and waiting at the gate
             scheduleGate()
             return
         }
@@ -702,12 +806,20 @@ object Party {
                 if (abs(ops.position() - target) > 0.6f) ops.seek(target)
             }
         } catch (e: Exception) {}
+        reportState(if (r.status == "playing") "playing" else "paused", true)
     }
 
     private fun applyPlayback(action: String) {
         val ops = PartyPlayer.ops ?: return
         val pb = room.value ?: return
-        if (pb.status == "playing" && pb.updatedAt > serverNow() + 300) {
+        // an explicit PAUSE always lands and cancels any pending scheduled
+        // start (web parity: "a delayed scheduled-start must not override a
+        // more recent host pause")
+        if (action == "pause") {
+            gateRunnable?.let { main.removeCallbacks(it) }
+            gateRunnable = null
+        }
+        if (action != "pause" && pb.status == "playing" && pb.updatedAt > serverNow() + 300) {
             scheduleGate() // scheduled start - hold everyone at the gate
             return
         }
@@ -729,12 +841,17 @@ object Party {
                 "seek" -> ops.seek(target)
             }
         } catch (e: Exception) {}
+        if (action == "play" || action == "pause") {
+            reportState(if (action == "play") "playing" else "paused", true)
+        }
     }
 
     private fun openContent(c: PartyContent) {
         lastContentKey = c.key
         lastLoadAtMs = System.currentTimeMillis() // drift grace starts here
         suppressUntil = System.currentTimeMillis() + 4000
+        stallAt = 0; lastCur = Float.MIN_VALUE
+        reportState("loading", true) // readiness channel: we are opening
         try { main.post { PartyPlayer.open?.invoke(c) } } catch (e: Exception) {}
         // joiners used to open the video and sit at 00:00 - sync to the room
         // timeline the moment THIS player reports ready
