@@ -2337,5 +2337,38 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   else bad("Watch Party 2.0 presentation contract: party20CSS after tailwind (Obsidian Glow tokens), #partyDock/#syncChip/#partyState/#partyResume surfaces, sync-state honesty (drift-gated Synced), PARTYUI composed via PARTY.* exports, no fabricated progress, self-sufficient dialog sizing (max-height+scroll+sticky head) with collapsed-by-default join card");
 }
 
+/* ---------- 181. player chrome: hover wake + tap grammar + caption placement ---------- */
+{
+  // desktop fullscreen hover fix: with the bar hidden the tap layer CATCHES
+  // the mouse again (a cross-origin iframe swallows mousemove - no catch, no
+  // wake: "there is no player to be found"); once the bar is up the layer is
+  // transparent so the provider's own buttons stay reachable
+  const hoverCatch = /tap-catch\.hud-off #tapLayer \{ pointer-events: auto; \}/.test(html)
+    && /playerBox"\)\.classList\.add\("hud-off"\)/.test(html)
+    && /playerBox"\)\.classList\.remove\("hud-off"\)/.test(html);
+  // tap grammar intact: one tap toggles (show/minimize), double tap seeks,
+  // and the dismiss grace OUTLIVES the 320ms double-tap window (the old 300ms
+  // timer fired inside it and hid the bar mid-seek)
+  const taps = /tapTimer = setTimeout\(\(\) => \{ hideHud\(\); \}, 380\)/.test(html)
+    && /zone !== "mid"/.test(html) && /ctlSeekRel\(d\)/.test(html);
+  // captions: BOTTOM default on every device (mobile used to default to top)
+  // + one-time migration of the old stored default, user choices always win
+  const bottom = /const DEF_SUBPOS = "bottom"/.test(html)
+    && /function migrateSubPos\(o\)/.test(html) && /subFile\.posv = 2/.test(html);
+  // the lift rides the visible chrome's real geometry (bar AND the Skip pill /
+  // Up Next card that share the caption band), is position-aware (top/center
+  // never get a stretched second anchor that paints text at the top), clamped
+  // so tall chrome on a short player cannot push captions off the picture, and
+  // re-measured on resize/orientation instead of stranding a stale offset
+  const lift = /barUp && pos === "bottom"/.test(html)
+    && /\["ctlBar", "skipFloat", "upNextCard"\]/.test(html)
+    && /Math\.min\(need, Math\.round\(bh \* 0\.7\)\)/.test(html)
+    && /\["resize", "orientationchange"\]/.test(html)
+    && /function capLiftRefresh\(\)/.test(html);
+  if (hoverCatch && taps && bottom && lift)
+    ok("player chrome 2.0: hover/click wakes the bar over the picture (fullscreen), tap grammar (show/minimize + double-tap seek) race-free, captions bottom by default with one-time mobile migration, and a position-aware clamped bar lift that re-measures on resize");
+  else bad("player chrome contract broken: hoverCatch=" + hoverCatch + " taps=" + taps + " bottom=" + bottom + " lift=" + lift);
+}
+
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
 process.exit(fails ? 1 : 0);

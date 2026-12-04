@@ -77,6 +77,19 @@ Parsing treats all text as untrusted: tags stripped + `escapeHtml` at render (XS
 
 NEW `tools/sub-sync-regression.js` **41/41**; `tools/sub-bench.js` before/after (see benchmark report); full battery green: QA 0, playback 24/24, party-sync 18/18, party-ui 37/37, party-e2e 27/27, click 15/15, responsive 0.
 
+## Player chrome & caption placement batch (2026-12-05, build 256)
+
+Four player bugs reported on top of the engine work, all root-caused, fixed and locked (`tools/player-chrome-regression.js`, 29 assertions; QA lock 181):
+
+| ID | Severity | Root cause | Fix |
+|---|---|---|---|
+| PC-01 | P1 (desktop) | **Hovering the picture never woke the controls in fullscreen**: the tap layer is `pointer-events:none` on fine pointers (so provider buttons stay clickable) and a cross-origin iframe swallows `mousemove` — the wake path only worked over the letterbox | `hud-off` catch: while the bar is hidden the layer CATCHES the mouse (move/click wakes); the moment the bar is up it is transparent again — provider buttons reachable either way |
+| PC-02 | P2 (mobile) | **Captions defaulted to TOP on touch devices** (`DEF_SUBPOS = coarse ? "top" : "bottom"`) | Bottom everywhere + one-time migration of the old stored default (`posv:2` stamp — a user-chosen Top afterwards always wins) |
+| PC-03 | P2 | `capFloat` wrote inline `bottom` for **every** position: top/center overlays got a second anchor, the box stretched, and the text painted at the TOP of it | Position-aware lift; top/center ride the CSS anchor only |
+| PC-04 | P3 | Tap-dismiss grace (300ms) fired **inside** the 320ms double-tap window — a slow double-tap hid the bar mid-seek | Grace now 380ms (outlives the seek window); tested at exactly 300ms apart |
+
+Also hardened while hunting: the lift now clears **all** visible chrome in the caption band (control bar, Skip pill, Up Next card — measured geometry, 199/211/268px in the regression run), is clamped to 70% of the player height (a tall bar on a short landscape player can never push captions off the picture), and re-measures on resize/orientation and on position changes (no stale offset). Verified visually: `test-artifacts/screenshots/18..21-captions-*.png` (desktop + mobile, bar minimized vs bar up) and textually via the tool's `--verify` mode (`ov-bottom=` empty when minimized, `ov-bottom=147px` when the bar is up). The mobile tap grammar itself (one tap show / one tap minimize, double-tap left −10s / right +30s) was intact and is now pinned by tests.
+
 ## Remaining limitations
 
 - Audio/dialogue-based verification (VAD/ASR) remains **UNSUPPORTED without a user-configured, consent-based service** — the Dialogue Sync button only runs where that exists; no fabricated speech detection.

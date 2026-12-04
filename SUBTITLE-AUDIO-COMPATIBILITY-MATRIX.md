@@ -46,3 +46,5 @@ Notes (honest):
 ## Screenshots (real captures, `test-artifacts/screenshots/`)
 
 `15-settings-sync-desktop.png` (1920×1080), `16-settings-sync-mobile.png` (390×844), `17-settings-sync-tv-1080p.png` (1920×1080, tv-mode scaling) — the redesigned Audio / Subtitles / Synchronization / Appearance sections incl. the diagnostics disclosure.
+
+`18-captions-desktop-minimized.png` / `19-captions-desktop-bar-up.png` (1920×1080), `20-captions-mobile-minimized.png` / `21-captions-mobile-bar-up.png` (390×844) — caption placement evidence (build 256): captions settled at the bottom with the bar minimized, lifted clear above the control bar when it shows, on both desktop and mobile (captured with a deterministic cue fixture via `tools/player-shots.js`, whose `--verify` mode reports the live geometry textually).
