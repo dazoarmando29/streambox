@@ -947,6 +947,18 @@
   .shadow-\[0_0_18px_rgba\(0\,240\,181\,0\.5\)\] { box-shadow: 0 0 18px rgba(0,240,181,0.5); }
   .shadow-\[0_0_18px_rgba\(0\,240\,181\,0\.45\)\] { box-shadow: 0 0 18px rgba(0,240,181,0.45); }
   .shadow-\[0_0_14px_rgba\(0\,240\,181\,0\.4\)\] { box-shadow: 0 0 14px rgba(0,240,181,0.4); }
+  /* 2026-12-04 visual-diff sweep (tools/visual-diff.js, baseline drift 9
+     tokens / 5 pages - PRE-EXISTING, caught up here): the same stale build
+     also lacks these core utilities. Without them the More-sheet grabber
+     collapses (h-1), section paddings vanish (pt-1/pt-3), tiny icons blow up
+     to flex defaults (h-3/w-3) and hover chips + the 18+ icon lose color. */
+  .pt-1 { padding-top: 0.25rem; }
+  .pt-3 { padding-top: 0.75rem; }
+  .h-1 { height: 0.25rem; }
+  .h-3 { height: 0.75rem; }
+  .w-3 { width: 0.75rem; }
+  .bg-white\/20 { background-color: rgba(255,255,255,0.2); }
+  .bg-amber-400 { background-color: rgb(245,166,35); }
   /* --- end stale-tailwind repairs --- */
   /* ===== StreamBox FluidMotion Engine (see the FLUIDMOTION script section)
      playback-active: decorative motion pauses while video plays - real
@@ -1007,6 +1019,25 @@
 #setPanel .set-modal::-webkit-scrollbar{ width:10px }
 #setPanel .set-modal::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.20); border-radius:999px; border:3px solid transparent; background-clip:padding-box }
 #setPanel .set-modal::-webkit-scrollbar-track{ background:transparent }
+/* ---- P0 blank-player dead card (honest error state over the frame) ---- */
+#playerDead{ position:absolute; inset:0; z-index:7; display:flex; align-items:center; justify-content:center;
+  background:rgba(4,8,16,.62); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); padding:16px; }
+#playerDead.hidden{ display:none; }
+#playerDead .pd-card{ width:min(420px, 100%); text-align:center; padding:26px 22px 22px; border-radius:22px;
+  background:linear-gradient(180deg, rgba(28,39,60,.88), rgba(13,20,34,.94));
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:0 30px 70px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.10); }
+#playerDead .pd-icon{ font-size:42px; line-height:1; margin-bottom:8px; filter:grayscale(.2); }
+#playerDead h3{ color:#fff; font-size:18px; font-weight:800; letter-spacing:-.01em; margin:0 0 6px; }
+#playerDead p{ color:#b9c6da; font-size:13px; line-height:1.5; margin:0 0 16px; }
+#playerDead .pd-actions{ display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+#playerDead .pd-btn{ min-height:42px; padding:0 18px; border-radius:999px; font-weight:700; font-size:13px; cursor:pointer;
+  color:#e8eefb; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.14);
+  transition:transform .15s ease, background-color .15s ease; }
+#playerDead .pd-btn:hover{ transform:translateY(-1px); background:rgba(255,255,255,.16); }
+#playerDead .pd-primary{ background-image:linear-gradient(135deg,#00F0B5,#22d3ee); background-color:transparent;
+  color:#04272b; border-color:transparent; box-shadow:0 10px 26px rgba(0,240,181,.26); }
+#playerDead .pd-btn:focus-visible{ outline:2px solid rgba(0,240,181,.75); outline-offset:2px; }
 #setPanel .set-sheen{ position:absolute; inset:0 0 auto 0; height:130px; border-radius:26px 26px 0 0;
   background:linear-gradient(180deg, rgba(0,240,181,.10), transparent); pointer-events:none; }
 #setPanel .set-head{ position:relative; display:flex; align-items:center; justify-content:space-between; gap:12px; }
@@ -1097,7 +1128,7 @@
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 248; // bump every release alongside version.txt
+  const BUILD_NUM = 249; // bump every release alongside version.txt
 /* every catalog call goes through our own Worker (streambox-api) — the TMDB
    key lives server-side there, so page source carries NO keys at all. */
 const TMDB_BASE = "https://streambox-api.dazoarmando.workers.dev/api/tmdb/3";
@@ -1378,6 +1409,23 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
              on coordinated mirrors (their own player needs the touches) and
              never covers the bar (z below it). -->
         <div id="tapLayer" aria-hidden="true"></div>
+        <!-- P0 blank-player fix: an honest, actionable dead state. A provider
+             that dies behind the frame (its CDN error page, a dead host, a
+             hung connection) used to leave a blank page staring at the viewer
+             forever. This card appears on the dead-man timeout and always
+             offers Retry / another server / Back. -->
+        <div id="playerDead" class="hidden" role="alert">
+          <div class="pd-card">
+            <div class="pd-icon" aria-hidden="true">&#x2601;</div>
+            <h3 id="pdTitle">This server isn't responding</h3>
+            <p id="pdMsg">The video never started. The server may be down, or your connection interrupted it.</p>
+            <div class="pd-actions">
+              <button id="pdRetry" onclick="playerDeadRetry()" class="pd-btn pd-primary">Retry</button>
+              <button id="pdSwitch" onclick="openAV()" class="pd-btn">Try another server</button>
+              <button onclick="goHome(event)" class="pd-btn">Back</button>
+            </div>
+          </div>
+        </div>
         <!-- dormant HLS shell: OUR OWN <video> — the one place an AI upscaler
              can legally and technically attach. Dormant until a lawful source
              feeds window._hlsSource (nothing does today). -->
@@ -4440,6 +4488,10 @@ async function openWatch(type, id, s=1, e=1, t=0){
   // Watch Party: report the episode/room change the MOMENT navigation
   // happens (the 5s poll is only a backstop) - host-driven, never echoes
   try { PARTY.onLocalOpenWatch(type, id, s, e); } catch(e){}
+  // P0: a NEW title always starts wanting playback - pause intent survives
+  // reloads of the SAME content (PBC.bump in loadPlayer) but never blocks a
+  // fresh openWatch
+  try { PBC.resetForNewContent(); } catch(e){}
   // stale-load guard: every openWatch supersedes the previous one, and a
   // Back out of the watch view kills any load still in flight
   const owKey = window._owSeq = (window._owSeq || 0) + 1;
@@ -5520,6 +5572,8 @@ function armTapHint(){
    the Source button); auto mode TAKES it once (heal-once guard, no
    ping-pong) and resumes where playback died. */
 function midPlayRescue(reason){
+  // P0: a hop is a reload with autoplay - never while the viewer paused
+  if (!PBC.mayResume()) return;
   try { FLUID.onStall("rescue"); } catch(e){} // FluidMotion watchdog: real playback signal
   try {
     if (document.getElementById("watchView").classList.contains("hidden")) return;
@@ -5543,6 +5597,10 @@ function midPlayRescue(reason){
   } catch(e){}
 }
 function armStuckWatchdogs(){
+  // P0 blank-player: every load also arms the dead-man timer (see
+  // playerDeadArm) - a frame whose provider never signals gets an honest
+  // error card instead of a blank page or an endless spinner
+  try { playerDeadArm(); } catch(e){}
   clearTimeout(window._watchdog); clearTimeout(window._watchdog2);
   const hasPlayback = () => mirror === "anipm" ? !!window._anipmStarted
     : mirror === "vidbolt" ? !!window._boltProgress
@@ -5578,6 +5636,7 @@ function armStuckWatchdogs(){
       // heal-once: this hop shares the one-auto-hop budget with every other
       // auto path, or AniPM<->VidBolt ping-pong loops forever on a dead title
       if (!autoSwitchOn() || window._autoHopped) { stuckRecommend("AniPM isn't starting here", nmA); return; }
+      if (!PBC.mayResume()) return; // P0: never hop (reload+autoplay) over a pause
       window._autoHopped = true;
       const wsa = document.getElementById("watchStatus");
       if (wsa) wsa.textContent = `AniPM isn't starting here — moved you to ${nmA}. \u{21C4} Source anytime to hop again`;
@@ -5596,6 +5655,7 @@ function armStuckWatchdogs(){
       const nm3 = stuckFallbackName(fb3);
       // heal-once (same shared budget): no VidRift<->YapGrid loops
       if (!autoSwitchOn() || window._autoHopped) { stuckRecommend("VidRift is showing a check this remote can't complete", nm3); return; }
+      if (!PBC.mayResume()) return; // P0: never hop (reload+autoplay) over a pause
       window._autoHopped = true;
       const ws3 = document.getElementById("watchStatus");
       if (ws3) ws3.textContent = `VidRift is showing a check this remote can't complete — moved you to ${nm3}. \u{21C4} Source anytime to hop again`;
@@ -5619,6 +5679,7 @@ function armStuckWatchdogs(){
     window._watchdog2 = setTimeout(() => {
       if (pairStarted() || (mirror !== "vidbolt" && mirror !== "vidzen" && mirror !== "vidcore")) return;
       if (window._autoHopped || !autoSwitchOn()) { stuckRecommend(`${nm} stayed stuck`, fbn); return; }
+      if (!PBC.mayResume()) return; // P0: never hop (reload+autoplay) over a pause
       window._autoHopped = true;
       const wsb = document.getElementById("watchStatus");
       if (wsb) wsb.textContent = `${nm} stayed stuck \u{2014} moved you to ${fbn}. \u{21C4} Source anytime to go back.`;
@@ -5699,7 +5760,15 @@ function loadPlayer(){
   window._loadTarget = { s: watchState.s, e: watchState.e, t: watchState.type }; // captured at CALL time
   window._endedHandled = false; // one auto-advance per load
   window._cineErrBurst = []; window._pauseBurst = []; window._lastProgAt = 0; // fresh frame, fresh strikes
-  window._unexpectedPauseAt = 0; window._userPauseHold = false; window._anipmFocusAfterLoad = false; window._anipmKickHintShown = false; window._anipmGestureBlocked = false;
+  window._unexpectedPauseAt = 0;
+  // P0: user intent SURVIVES a reload (settings change, quality drop, heal) -
+  // only openWatch resets it. A reload that caught the viewer paused must
+  // keep the new frame paused too (one bounded re-assert on first signal).
+  window._userPauseHold = !PBC.mayResume();
+  window._userPauseAt = window._userPauseHold ? Date.now() : 0;
+  window._reassertPause = window._userPauseHold;
+  PBC.bump();
+  window._anipmFocusAfterLoad = false; window._anipmKickHintShown = false; window._anipmGestureBlocked = false;
   preconnectCinesrc();  // TV-safe lineup may have shrunk since this mirror was picked (or saved):
   // never strand playback on a hidden server.
   closeVrSheet(); // fresh frame = fresh panel state (options may belong to another episode)
@@ -6450,7 +6519,129 @@ function ctlReset(){
   pState.cur = 0; pState.dur = 0; pState.seeking = false;
   ctlPaint();
 }
+/* ============ PLAYBACK COORDINATOR (P0 auto-resume / stale-session fix) ============
+   ONE place owns the split between USER INTENT (what the viewer asked for)
+   and OBSERVED STATE (what the provider reports). Rules:
+   - intent is recorded on EVERY provider path (the early-return mirrors used
+     to skip this bookkeeping and left _userPauseHold false - every watchdog
+     then read an intentional pause as a stall and silently resumed playback)
+   - a pause we did not command is ADOPTED as user intent (the viewer paused
+     inside the provider's own UI) and stays authoritative until the user
+     explicitly resumes
+   - a play event that was already in flight when the user paused (stale
+     echo) never resurrects playback state
+   - every recovery path must pass PBC.mayResume() before ANY play / reload
+   - gen (session generation) guards delayed callbacks: a timer scheduled by
+     a previous player must never drive the current one */
+const PBC = {
+  gen: 0,
+  userWantsPlay: true,
+  intentSrc: "fresh",        // "cmd" = the viewer commanded it, "adopt" = observed from the frame
+  ourCmdAt: 0, ourCmdPlay: null,
+  kickWindowUntil: 0,
+  rogueCount: 0,
+  flapBurst: [],
+  bump(){ // new player session: keep intent, drop stale session truth
+    this.gen++;
+    this.ourCmdAt = 0; this.ourCmdPlay = null; this.kickWindowUntil = 0;
+    this.rogueCount = 0; this.flapBurst = [];
+  },
+  resetForNewContent(){ // a NEW title always starts wanting playback
+    this.bump(); this.userWantsPlay = true; this.intentSrc = "fresh";
+    window._userPauseHold = false; window._userPauseAt = 0;
+  },
+  noteIntent(play){ // the viewer (or an authorized party command) spoke
+    this.userWantsPlay = play;
+    this.intentSrc = "cmd";
+    this.ourCmdAt = Date.now(); this.ourCmdPlay = play;
+    this.rogueCount = 0;
+    window._userPauseHold = !play;
+    if (!play) {
+      window._userPauseAt = Date.now();
+      // a pending "tap anywhere to start" gesture must never fire on a
+      // deliberate pause (it used to resume playback on the next tap)
+      try {
+        if (window._autoGo) {
+          ["pointerdown", "touchstart", "mousedown", "keydown"].forEach(ev => document.removeEventListener(ev, window._autoGo, true));
+          window._autoGo = null;
+        }
+      } catch(e){}
+    } else {
+      window._userPauseAt = 0;
+      window._unexpectedPauseAt = 0;
+    }
+  },
+  ourCmdRecent(ms){ return (Date.now() - this.ourCmdAt) < (ms || 1500); },
+  adoptPause(){
+    // observed pause. Ours? (a pause we just commanded, a recovery kick's
+    // pause/play pair, or a seek-in-flight where providers blink paused)
+    try {
+      if (pState.seeking) return;
+      if (Date.now() - (window._lastSeekCmdAt || 0) < 2000) return;
+    } catch(e){}
+    const ours = (this.ourCmdPlay === false && this.ourCmdRecent(1500)) || Date.now() < this.kickWindowUntil;
+    if (!ours && this.userWantsPlay) {
+      // pause we did not command = intentional pause from inside the frame
+      // (their own controls) - authoritative until the user resumes
+      this.userWantsPlay = false;
+      this.intentSrc = "adopt";
+      window._userPauseHold = true;
+      window._userPauseAt = Date.now();
+    }
+  },
+  adoptPlay(){
+    const sincePause = Date.now() - (window._userPauseAt || 0);
+    if (this.userWantsPlay === false && this.intentSrc === "cmd") {
+      if (!this.ourCmdRecent(1500)) {
+        // ROGUE RESUME: playback restarted after the VIEWER paused and we did
+        // not command it. Keep the pause authoritative - bounded re-assert,
+        // never an unbounded fight (the old code simply let it play).
+        this.rogueCount++;
+        try { pState.paused = true; } catch(e){} // observed state must not lie
+        if (this.rogueCount <= 2) {
+          try { sendPlayPause(false); } catch(e){}
+          try {
+            const ws = document.getElementById("watchStatus");
+            if (ws) ws.textContent = "\u{23F8} This source tried to resume itself \u{2014} kept your pause.";
+          } catch(e){}
+        }
+        return;
+      }
+      if (sincePause < 1500) {
+        // stale echo in flight before OUR pause: swallow it
+        try { pState.paused = true; } catch(e){}
+        return;
+      }
+    }
+    if (this.userWantsPlay === false && this.intentSrc === "adopt") {
+      // FLAP: the source paused ITSELF and resumed ITSELF while the viewer
+      // wanted playback - that is the source struggling, not a user action.
+      // Restore playing intent and count the loop for bounded recovery
+      // (the "this source keeps pausing itself" fix lives here now).
+      this.userWantsPlay = true; this.intentSrc = "fresh";
+      window._userPauseHold = false;
+      const now = Date.now();
+      this.flapBurst = this.flapBurst.filter((t) => now - t < 120000);
+      this.flapBurst.push(now);
+      if (this.flapBurst.length >= 3) {
+        this.flapBurst = [];
+        try { recoverMidPlayStall("This source keeps pausing itself"); } catch(e){}
+      }
+    } else if (this.userWantsPlay === false) {
+      // paused intent with no known source: a real resume in the frame -
+      // the viewer started playback from the provider's own controls
+      this.userWantsPlay = true; this.intentSrc = "fresh";
+      window._userPauseHold = false;
+    }
+    window._unexpectedPauseAt = 0;
+  },
+  mayResume(){ // the ONLY gate recovery code may use before play/reload
+    return this.userWantsPlay !== false && !window._userPauseHold;
+  }
+};
 function sendPlayPause(play){
+  // P0: intent first, for EVERY provider path (incl. the early returns)
+  PBC.noteIntent(play);
   if (mirror === "anipm") {
     anipmSend(play ? "play" : "pause");
     pState.paused = !play; ctlPaint(); // optimistic; provider events correct
@@ -6554,6 +6745,12 @@ function ctlRateCycle(){
   ctlPaint();
 }
 function ctlFullscreen(){
+  // P0: ONE intentional transition per press. Rapid double-taps (common on
+  // phones) used to flap cinema instantly: expand, shrink, gone. 450ms
+  // coalescing window swallows the second tap of a double-tap.
+  const nowFsT = Date.now();
+  if (window._fsLastToggle && nowFsT - window._fsLastToggle < 450) return;
+  window._fsLastToggle = nowFsT;
   // REAL fullscreen everywhere the platform has it (laptops, desktops,
   // Android phones/tablets, iPads, the APK WebView): element fullscreen on
   // #playerBox keeps OUR bar inside the frame - it is not the old "video-only
@@ -6594,17 +6791,25 @@ function ctlFullscreen(){
 // also leave OUR cinema mode - otherwise a fixed overlay is left hanging
 try {
   const _fsSync = () => {
-    if (window._fsNative && !(document.fullscreenElement || document.webkitFullscreenElement)) {
-      window._fsNative = false;
-      if (document.body.classList.contains("video-fs")) exitVideoFs();
-      try { nudgePlayerSize(); } catch(e){}
-      return;
-    }
-    // fullscreen ENGAGED: this is the first moment the orientation lock is
-    // allowed to work - run it here too (the pre-fullscreen attempt rejects)
-    if (document.fullscreenElement || document.webkitFullscreenElement) {
-      try { lockLandscape(); } catch(e){}
-    }
+    // P0: collapse duplicate events (webkit + standard both fire on some
+    // engines) into ONE transition - a flapping fullscreenchange pair used
+    // to enter and immediately exit cinema
+    clearTimeout(window._fsSyncT);
+    window._fsSyncT = setTimeout(() => {
+      try {
+        if (window._fsNative && !(document.fullscreenElement || document.webkitFullscreenElement)) {
+          window._fsNative = false;
+          if (document.body.classList.contains("video-fs")) exitVideoFs();
+          try { nudgePlayerSize(); } catch(e){}
+          return;
+        }
+        // fullscreen ENGAGED: this is the first moment the orientation lock is
+        // allowed to work - run it here too (the pre-fullscreen attempt rejects)
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          try { lockLandscape(); } catch(e){}
+        }
+      } catch(e){}
+    }, 120);
   };
   document.addEventListener("fullscreenchange", _fsSync);
   document.addEventListener("webkitfullscreenchange", _fsSync);
@@ -6648,16 +6853,20 @@ function lockLandscape(){
     sbTitlePing("sb:landscape"); // APK shell rotates in onReceivedTitle
     const so = screen.orientation;
     if (so && typeof so.lock === "function") {
+      let orientTries = 0;
       const attempt = () => {
         try {
           const p = so.lock("landscape");
           if (p && typeof p.then === "function") {
             p.then(() => { window._sbOrient = "landscape-ok"; })
              .catch(() => {
-               // not in fullscreen yet (or the platform refuses): try again
-               // shortly - the fullscreen usually lands within a beat
+               // not in fullscreen yet (or the platform refuses): BOUNDED
+               // retries only. iOS Safari always refuses, and the old
+               // unbounded 500ms loop re-attempted for the whole session -
+               // pure viewport churn + battery (the P0 expand/shrink class)
                window._sbOrient = "landscape-retry";
                clearTimeout(window._sbOrientT);
+               if (++orientTries >= 3) return;
                window._sbOrientT = setTimeout(() => {
                  if (document.body.classList.contains("video-fs") || document.fullscreenElement) attempt();
                }, 500);
@@ -6750,6 +6959,8 @@ function hideSubTip(forever){
 /* Shared mid-playback recovery: first lower quality and resume in-place;
    after the 480p floor, retire the stalled source and offer/hop to a mirror. */
 function recoverMidPlayStall(reason){
+  // P0: recovery never overrides an intentional pause
+  if (!PBC.mayResume()) return;
   try { FLUID.onStall("stall"); } catch(e){} // FluidMotion watchdog: real playback signal
   window._stallCount = (window._stallCount || 0) + 1;
   perfRecordStall(mirror);
@@ -6794,6 +7005,7 @@ function recoverMidPlayStall(reason){
 setInterval(() => {
   try {
     if (document.getElementById("watchView").classList.contains("hidden")) return;
+    if (!PBC.mayResume()) return; // P0: an intentional pause freezes every watchdog
     if (mirror === "trailer") return;
     if (!(pState.dur > 0) || (pState.cur || 0) < 5) return;
     if (pState.cur > pState.dur - 15) return; // tail/credits: frozen is normal
@@ -9334,7 +9546,7 @@ window.addEventListener("message", (event)=>{
     autoSkipIntro();
     try { sleepTick(); } catch(e){} // sleep timer runs on every drivable mirror
   }
-  if (d.type === "vidrift:paused") { pState.paused = true; ctlPaint(); try { PARTY.onProviderPlayState(); } catch(e){} }
+  if (d.type === "vidrift:paused") { pState.paused = true; PBC.adoptPause(); ctlPaint(); try { PARTY.onProviderPlayState(); } catch(e){} }
   if (d.type === "vidrift:unpaused") { pState.paused = false; window._cinePlaying = true; ctlPaint(); try { PARTY.onProviderPlayState(); } catch(e){} }
   if (d.type === "vidrift:episode") {
     // provider episode events enter state ONLY through adoptProviderEpisode
@@ -9419,8 +9631,8 @@ window.addEventListener("message", (event)=>{
     autoSkipIntro();
     try { sleepTick(); } catch(e){} // sleep timer runs on every drivable mirror
   }
-  if (evn === "play" || evn === "playing" || evn === "unpaused") { pState.paused = false; window._cinePlaying = true; window._zenStarted = true; ctlPaint(); }
-  if (evn === "pause" || evn === "paused") { pState.paused = true; ctlPaint(); try { PARTY.onProviderPlayState(); } catch(e){} }
+  if (evn === "play" || evn === "playing" || evn === "unpaused") { pState.paused = false; PBC.adoptPlay(); window._cinePlaying = true; window._zenStarted = true; ctlPaint(); }
+  if (evn === "pause" || evn === "paused") { pState.paused = true; PBC.adoptPause(); ctlPaint(); try { PARTY.onProviderPlayState(); } catch(e){} }
   if (evn === "status") { hideSpin(); ctlPaint(); }
   if (evn === "ended" || evn === "complete") {
     try { markWatched(); } catch(e){}
@@ -9633,8 +9845,8 @@ window.addEventListener("message", (event)=>{
     try { sleepTick(); } catch(e){} // sleep timer runs on every drivable mirror
     return;
   }
-  if (d.type === "play" || d.type === "playing") { pState.paused = false; window._cinePlaying = true; window._boltStarted = true; ctlPaint(); }
-  if (d.type === "pause" || d.type === "paused") { pState.paused = true; ctlPaint(); try { PARTY.onProviderPlayState(); } catch(e){} }
+  if (d.type === "play" || d.type === "playing") { pState.paused = false; PBC.adoptPlay(); window._cinePlaying = true; window._boltStarted = true; ctlPaint(); }
+  if (d.type === "pause" || d.type === "paused") { pState.paused = true; PBC.adoptPause(); ctlPaint(); try { PARTY.onProviderPlayState(); } catch(e){} }
   if (d.type === "ended") {
     try { markWatched(); } catch(e){}
     if (sleepOnEnd) applySleepOnEnd();
@@ -9690,8 +9902,8 @@ window.addEventListener("message", (event)=>{
     try { sleepTick(); } catch(e){} // sleep timer runs on every drivable mirror
     return;
   }
-  if (evn === "play") { pState.paused = false; window._cinePlaying = true; window._coreStarted = true; ctlPaint(); return; }
-  if (evn === "pause") { pState.paused = true; ctlPaint(); try { PARTY.onProviderPlayState(); } catch(e){} return; }
+  if (evn === "play") { pState.paused = false; PBC.adoptPlay(); window._cinePlaying = true; window._coreStarted = true; ctlPaint(); return; }
+  if (evn === "pause") { pState.paused = true; PBC.adoptPause(); ctlPaint(); try { PARTY.onProviderPlayState(); } catch(e){} return; }
   if (evn === "ended") {
     try { markWatched(); } catch(e){}
     if (sleepOnEnd) applySleepOnEnd();
@@ -9734,6 +9946,8 @@ function anipmHello(){
   window._anipmHelloTo = setTimeout(anipmHello, 1000);
 }
 function anipmPlayKick(){
+  // P0: an autoplay kick is a play command - never against the viewer's pause
+  if (!PBC.mayResume()) return;
   // auto-mute retired (house rule): never start a video silent. Try a plain
   // play; if THIS browser blocks audible autoplay, say so - OK starts it
   // with sound (a real gesture).
@@ -10262,10 +10476,10 @@ window.addEventListener("message", (event)=>{
       ctlPaint();
       break;
     case "play": case "playing":
-      pState.paused = false; window._cinePlaying = true;
+      pState.paused = false; PBC.adoptPlay(); window._cinePlaying = true;
       window._anipmGestureBlocked = false;
       clearTimeout(window._anipmKickT); ctlPaint(); break;
-    case "pause": pState.paused = true; ctlPaint(); try { PARTY.onProviderPlayState(); } catch(e){} break;
+    case "pause": pState.paused = true; PBC.adoptPause(); ctlPaint(); try { PARTY.onProviderPlayState(); } catch(e){} break;
     case "seeking": pState.seeking = true; break;
     case "seeked":
       pState.seeking = false;
@@ -10316,12 +10530,15 @@ window.addEventListener("message", (event)=>{
       } catch(e){}
       try {
         const go = () => {
+          // single-shot: disarm FIRST so a swallowed tap cannot linger
+          ["pointerdown", "touchstart", "mousedown", "keydown"].forEach(ev => document.removeEventListener(ev, go, true));
           try {
+            // P0: a deliberate pause must never be overridden by this hook
+            if (!PBC.mayResume()) return;
             // the gesture is the key: one tap starts playback with sound
             if (typeof pState !== "undefined" && pState.paused) ctlToggle();
             else anipmPlayKick();
           } catch(e){}
-          ["pointerdown", "touchstart", "mousedown", "keydown"].forEach(ev => document.removeEventListener(ev, go, true));
         };
         if (window._autoGo) ["pointerdown", "touchstart", "mousedown", "keydown"].forEach(ev => document.removeEventListener(ev, window._autoGo, true));
         window._autoGo = go;
@@ -10597,7 +10814,88 @@ function showTitleCard(paired){
     }).catch(() => {});
   } catch(e){}
 }
-function hideSpin(){ const s = document.getElementById("playerSpin"); if (s) s.style.display = "none"; }
+/* ---------- P0 blank-player: dead-man timer + honest error card ----------
+   A provider that dies behind the frame (its CDN error page - the reported
+   "blank screen with a cloud icon" - a dead host, a hung connection) used to
+   leave the viewer staring at nothing forever. Every load arms ONE timer;
+   the first real signal from the provider cancels it. If nothing arrives,
+   the viewer gets an accurate "isn't responding" card with Retry / another
+   server / Back - never an infinite spinner, never a silent blank. */
+function playerDeadArm(){
+  clearTimeout(window._deadT);
+  try { playerDeadHide(); } catch(e){}
+  if (mirror === "trailer") return;
+  // only PROTOCOL mirrors can prove life by signal. An unpaired "own player"
+  // mirror (VidFast, VidSrc, ...) never talks to us - its frame LOADING is
+  // the only proof we get, and covering a fine player with an error card
+  // would be a false alarm (the click-tap suite caught exactly that).
+  const proto = ["cinesrc", "anipm", "vidbolt", "vidzen", "vidcore", "vidrift"].indexOf(mirror) >= 0;
+  window._deadNeedsSignal = proto;
+  if (!proto) {
+    const f0 = document.getElementById("player");
+    if (f0) {
+      const onDeadLoad = () => { try { playerDeadSignal(); } catch(e){} };
+      f0.addEventListener("load", onDeadLoad, { once: true });
+    }
+  }
+  const tv = document.body.classList.contains("tv-mode");
+  window._deadT = setTimeout(() => {
+    try {
+      if (document.getElementById("watchView").classList.contains("hidden")) return;
+      if (mirror === "trailer") return;
+      if (!window._deadNeedsSignal) return; // unpaired: its load event is the proof
+      if (window._cinePlaying || window._boltProgress || window._zenStarted || window._coreStarted || window._anipmStarted) return;
+      if ((pState.dur || 0) > 0) return;
+      playerDeadShow();
+    } catch(e){}
+  }, tv ? 60000 : 30000);
+}
+function playerDeadSignal(){
+  clearTimeout(window._deadT);
+  playerDeadHide();
+}
+function playerDeadShow(msg, altName){
+  try {
+    const el = document.getElementById("playerDead");
+    if (!el) return;
+    const m = document.getElementById("pdMsg");
+    const net = (typeof netProbe === "function") ? netProbe() : { known: false };
+    const why = msg || "The video never started.";
+    const netNote = (net.known && net.fast)
+      ? " Your connection looks fast \u{2014} this server is the likely problem."
+      : (net.known && net.slow) ? " Your connection looks slow right now." : "";
+    if (m) m.textContent = why + netNote + " The server's own error page may be showing behind this message.";
+    const sw = document.getElementById("pdSwitch");
+    if (sw && altName) sw.textContent = "Try " + altName;
+    el.classList.remove("hidden");
+  } catch(e){}
+}
+function playerDeadHide(){
+  try {
+    const el = document.getElementById("playerDead");
+    if (el) el.classList.add("hidden");
+  } catch(e){}
+}
+function playerDeadRetry(){
+  // a Retry press is an explicit request to play this content again
+  try { PBC.noteIntent(true); } catch(e){}
+  playerDeadHide();
+  const at = Math.max(0, Math.floor(pState.cur || 0));
+  if (at > 5) { resumeAt = at; }
+  loadPlayer();
+}
+function hideSpin(){
+  const s = document.getElementById("playerSpin"); if (s) s.style.display = "none";
+  // P0 blank-player: the first real signal from the provider cancels the
+  // dead-man timer (an error page behind the frame never sends one)
+  try { playerDeadSignal(); } catch(e){}
+  // P0: a reload that preserved the viewer's pause re-asserts it ONCE, the
+  // moment the new frame answers - bounded, never a loop
+  if (window._reassertPause) {
+    window._reassertPause = false;
+    try { sendPlayPause(false); } catch(e){}
+  }
+}
 document.getElementById("player").addEventListener("load", ()=>{
   setTimeout(hideSpin, 800);
   // The AniPM iframe is assigned only after asynchronous anime-ID mapping.
@@ -10632,19 +10930,17 @@ window.addEventListener("message", (event)=>{
     window._cineHas4k = false;
     sendCmd("getQualities");
   }
-  if(type === "cinesrc:play") { pState.paused = false; window._userPauseHold = false; window._unexpectedPauseAt = 0; window._cinePlaying = true; ctlPaint(); }
+  if(type === "cinesrc:play") { pState.paused = false; PBC.adoptPlay(); window._cinePlaying = true; ctlPaint(); }
   if(type === "cinesrc:pause") {
-    pState.paused = true; ctlPaint(); try { PARTY.onProviderPlayState(); } catch(e){}
-    // pauses WE did not command (buffer-stall loops, flaky embeds): a burst
-    // of them is the source struggling, not the viewer
+    pState.paused = true; PBC.adoptPause(); ctlPaint(); try { PARTY.onProviderPlayState(); } catch(e){}
+    // uncommanded pauses are ADOPTED as user intent (PBC.adoptPause); the old
+    // "3 pauses -> auto-recover" burst here used to RESUME a viewer who had
+    // paused - the P0 auto-resume class. Self-pause LOOP detection now lives
+    // in PBC.adoptPlay (pause->play flaps) and recovers only when the source
+    // is provably flapping while the viewer wants playback.
     try {
-      if (Date.now() - (window._userPauseAt || 0) > 4000) {
-        const nowP = Date.now();
-        if (!window._userPauseHold && !window._unexpectedPauseAt) window._unexpectedPauseAt = nowP;
-        const P = window._pauseBurst || (window._pauseBurst = []);
-        while (P.length && nowP - P[0] > 120000) P.shift();
-        P.push(nowP);
-        if (P.length >= 3) { P.length = 0; recoverMidPlayStall("This source keeps pausing itself"); }
+      if (!window._userPauseHold && Date.now() - (window._userPauseAt || 0) > 4000 && !window._unexpectedPauseAt) {
+        window._unexpectedPauseAt = Date.now();
       }
     } catch(e){}
   }
@@ -10670,7 +10966,7 @@ window.addEventListener("message", (event)=>{
   if(type === "cinesrc:response") {
     if (data.command === "getCurrentTime" && typeof data.result === "number") { pState.cur = data.result; ctlPaint(); }
     if (data.command === "getDuration" && typeof data.result === "number" && data.result > 0) { pState.dur = data.result; ctlPaint(); }
-    if (data.command === "getPaused" && typeof data.result === "boolean") { pState.paused = data.result; ctlPaint(); }
+    if (data.command === "getPaused" && typeof data.result === "boolean") { pState.paused = data.result; if (data.result) PBC.adoptPause(); ctlPaint(); }
     if (data.command === "getMuted" && typeof data.result === "boolean") { pState.muted = data.result; ctlPaint(); }
     if (data.command === "getPlaybackRate" && typeof data.result === "number") { pState.rate = data.result; ctlPaint(); paintSpeed(); }
     if (data.command === "getVolume" && typeof data.result === "number") { pState.vol = data.result; ctlPaint(); paintVol(); }
@@ -10722,7 +11018,7 @@ window.addEventListener("message", (event)=>{
     const nm = stuckFallbackName(fb);
     const age = window._loadT ? Date.now() - window._loadT : 0;
     const patient = document.body.classList.contains("tv-mode") ? 45000 : 18000;
-    if (!window._autoHopped && autoSwitchOn() && age > patient) {
+    if (!window._autoHopped && autoSwitchOn() && age > patient && PBC.mayResume()) {
       window._autoHopped = true;
       setMirror(fb, true);
       const wse = document.getElementById("watchStatus");
@@ -10822,17 +11118,17 @@ const PARTY = (() => {
     const dur = () => (typeof pState !== "undefined" ? (pState.dur || 0) : 0);
     const paused = () => (typeof pState !== "undefined" ? !!pState.paused : true);
     if (m === "cinesrc") return { id: m, cap: "full", pos, dur, paused,
-      play(){ sendCmd("play"); }, pause(){ sendCmd("pause"); }, seek(t){ sendCmd("seek", [Math.floor(t)]); },
+      play(){ PBC.noteIntent(true); sendCmd("play"); }, pause(){ PBC.noteIntent(false); sendCmd("pause"); }, seek(t){ sendCmd("seek", [Math.floor(t)]); },
       rate(r){ try { sendCmd("setPlaybackRate", [r]); } catch(e){} } };
     if (m === "anipm") return { id: m, cap: "full", pos, dur, paused,
-      play(){ anipmSend("play"); }, pause(){ anipmSend("pause"); }, seek(t){ anipmSend("seek", { time: Math.floor(t) }); },
+      play(){ PBC.noteIntent(true); anipmSend("play"); }, pause(){ PBC.noteIntent(false); anipmSend("pause"); }, seek(t){ anipmSend("seek", { time: Math.floor(t) }); },
       rate(r){ try { anipmSend("setPlaybackRate", { rate: r }); } catch(e){} } };
     if (m === "vidbolt") return { id: m, cap: "full", pos, dur, paused,
-      play(){ boltSend({ type: "play" }); }, pause(){ boltSend({ type: "pause" }); }, seek(t){ boltSeekTo(Math.floor(t)); }, rate:null };
+      play(){ PBC.noteIntent(true); boltSend({ type: "play" }); }, pause(){ PBC.noteIntent(false); boltSend({ type: "pause" }); }, seek(t){ boltSeekTo(Math.floor(t)); }, rate:null };
     if (m === "vidzen") return { id: m, cap: "full", pos, dur, paused,
-      play(){ zenSend({ type: "play" }); }, pause(){ zenSend({ type: "pause" }); }, seek(t){ zenSeekTo(Math.floor(t)); }, rate:null };
+      play(){ PBC.noteIntent(true); zenSend({ type: "play" }); }, pause(){ PBC.noteIntent(false); zenSend({ type: "pause" }); }, seek(t){ zenSeekTo(Math.floor(t)); }, rate:null };
     if (m === "vidcore") return { id: m, cap: "full", pos, dur, paused,
-      play(){ coreSend("play"); }, pause(){ coreSend("pause"); }, seek(t){ coreSend("seek", { time: Math.floor(t) }); }, rate:null };
+      play(){ PBC.noteIntent(true); coreSend("play"); }, pause(){ PBC.noteIntent(false); coreSend("pause"); }, seek(t){ coreSend("seek", { time: Math.floor(t) }); }, rate:null };
     if (m === "vidrift") return { id: m, cap: "partial", pos, dur, paused,
       play(){}, pause(){}, // NO play/pause API exists on this bridge (audit)
       seek(t){ vidriftSend({ type: "vidrift:resume", currentTime: Math.floor(t) }); }, rate:null };
@@ -13304,8 +13600,11 @@ function sgInTransition(){
 }
 function sgPlayingIntent(){
   try {
-    return !!window._cinePlaying && !sgUserPaused()
-      && !document.getElementById("watchView").classList.contains("hidden");
+    // intent + the session is alive on ANY provider (the old _cinePlaying
+    // anchor left the whole ladder blind outside CineSrc)
+    if (!PBC.mayResume()) return false;
+    if (document.getElementById("watchView").classList.contains("hidden")) return false;
+    return !!(window._cinePlaying || window._boltProgress || window._zenStarted || window._coreStarted || window._anipmStarted);
   } catch(e){ return false; }
 }
 /* L1: synchronization repair - re-query truth, clear stuck flags, re-anchor
@@ -13359,13 +13658,16 @@ function sgAudioNudge(reason){
 function sgKick(reason){
   try {
     const now = Date.now();
+    if (!PBC.mayResume()) return false; // P0: never kick a deliberate pause
     if (now - SG.cool.kick < 300000) return false;
     SG.cool.kick = now;
     SG.sig.kicks++;
     SG.sig.lastReason = "L3 " + reason;
+    // the pause/play PAIR is ours: its events must not latch user intent
+    PBC.kickWindowUntil = now + 2500;
     try {
-      if (mirror === "anipm") { anipmSend("pause", {}); setTimeout(() => { try { anipmSend("play", {}); } catch(e){} }, 600); }
-      else { sendCmd("pause"); setTimeout(() => { try { sendCmd("play"); } catch(e){} }, 600); }
+      if (mirror === "anipm") { anipmSend("pause", {}); setTimeout(() => { if (!PBC.mayResume()) return; try { anipmSend("play", {}); } catch(e){} }, 600); }
+      else { sendCmd("pause"); setTimeout(() => { if (!PBC.mayResume()) return; try { sendCmd("play"); } catch(e){} }, 600); }
     } catch(e){}
     setTimeout(() => { try { sgRepairSync("post-kick"); } catch(e){} }, 1400);
     return true;
@@ -13375,6 +13677,7 @@ function sgKick(reason){
 function sgRestart(reason){
   try {
     const now = Date.now();
+    if (!PBC.mayResume()) return false; // P0: a reload with autoplay is a resume
     if (now - SG.cool.restart < 900000) return false;
     if (SG.cool.restartHour !== new Date().getHours()) { SG.cool.restartHour = new Date().getHours(); SG.cool.restartHourN = 0; }
     if (SG.cool.restartHourN >= 3) return false;

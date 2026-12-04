@@ -1898,7 +1898,7 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   // Chrome/Brave only honor the lock FROM fullscreen - the lock must re-run
   // the moment fullscreen lands (the pre-fullscreen attempt silently fails)
   const cf2 = html.match(/function ctlFullscreen[\s\S]{0,2600}/);
-  const fs2 = html.match(/const _fsSync = [\s\S]{0,700}/);
+  const fs2 = html.match(/const _fsSync = [\s\S]{0,1400}/);
   if (cf2 && /p\.then\(\(\) => \{[\s\S]{0,160}lockLandscape\(\)/.test(cf2[0])
       && fs2 && /lockLandscape\(\)/.test(fs2[0])
       && /landscape-retry/.test(html))
@@ -2063,8 +2063,8 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   const honest = /frames not accessible/i.test(html) && /provider embed \(opaque\)/i.test(html);
   const realMeasurement = /requestVideoFrameCallback/.test(html) && /getVideoPlaybackQuality/.test(html);
   const labeledEstimate = /rAF estimate/.test(html);
-  const watchdog = /function midPlayRescue[\s\S]{0,120}FLUID\.onStall/.test(html)
-    && /function recoverMidPlayStall[\s\S]{0,120}FLUID\.onStall/.test(html);
+  const watchdog = /function midPlayRescue[\s\S]{0,260}FLUID\.onStall/.test(html)
+    && /function recoverMidPlayStall[\s\S]{0,260}FLUID\.onStall/.test(html);
   if (honest && realMeasurement && labeledEstimate && watchdog)
     ok("FluidMotion is honest: real measurements, estimated numbers labelled as estimates, provider embeds say frames-not-accessible, watchdog rides real stall events");
   else bad("FluidMotion must measure (rVFC + getVideoPlaybackQuality), label estimates, refuse interpolation claims on opaque embeds, and watch real stall events");
@@ -2225,6 +2225,61 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   if (modal && glass && tabs && scoped && cssAt > linkAt)
     ok("the settings panel is a centered semi-transparent glass modal (blur + pop animation, segmented tabs, CSS after tailwind.css)");
   else bad("setPanel must be the centered glass modal: .set-modal shell (no right-anchored solid drawer), backdrop blur + setPop animation + translucent shell, semantic .set-tab tabs painted by setTab, and the setModalCSS block AFTER the tailwind link");
+}
+
+/* ---------- 176. P0 playback authority: pause beats every watchdog ---------- */
+{
+  const coord = /const PBC = \{/.test(html) && /mayResume\(\)/.test(html)
+    && /adoptPause/.test(html) && /adoptPlay/.test(html) && /resetForNewContent/.test(html);
+  // intent is recorded on EVERY provider path: the bookkeeping must happen
+  // before the early returns (the old bug: anipm/vidbolt/vidzen/vidcore
+  // returned before setting _userPauseHold and every watchdog then resumed
+  // a deliberate pause)
+  const send = html.match(/function sendPlayPause\(play\)\{[\s\S]{0,400}/);
+  const intentFirst = send && /PBC\.noteIntent\(play\)/.test(send[0])
+    && send[0].indexOf("PBC.noteIntent(play)") < send[0].indexOf('if (mirror === "anipm")');
+  const gates = /function recoverMidPlayStall\(reason\)\{[\s\S]{0,200}PBC\.mayResume\(\)/.test(html)
+    && /function midPlayRescue\(reason\)\{[\s\S]{0,200}PBC\.mayResume\(\)/.test(html)
+    && /function sgKick\(reason\)\{[\s\S]{0,300}PBC\.mayResume\(\)/.test(html)
+    && /function sgRestart\(reason\)\{[\s\S]{0,300}PBC\.mayResume\(\)/.test(html)
+    && /anipmPlayKick\(\)\{[\s\S]{0,200}PBC\.mayResume\(\)/.test(html);
+  // the mid-play watchdog freezes wholesale while the viewer paused
+  const watch = /watchView"\)\.classList\.contains\("hidden"\)\) return;\s*\n\s*if \(!PBC\.mayResume\(\)\) return;/.test(html);
+  // sgKick's pause/play PAIR is marked as ours + its deferred play re-checks
+  const kick = /kickWindowUntil/.test(html) && /setTimeout\(\(\) => \{ if \(!PBC\.mayResume\(\)\) return;/.test(html);
+  if (coord && intentFirst && gates && watch && kick)
+    ok("P0 playback authority: user intent recorded on every provider path and every recovery path (watchdog, L2-L4, hops, gestures) is gated behind mayResume()");
+  else bad("the playback coordinator (PBC) must own user intent: PBC.noteIntent at the TOP of sendPlayPause, adoptPause/adoptPlay on every provider event, and PBC.mayResume() gates in recoverMidPlayStall/midPlayRescue/sgKick/sgRestart/anipmPlayKick + the mid-play watchdog - an intentional pause must never be silently resumed");
+  // party commands ride the SAME intent path (adapter registers intent, then
+  // sends on the wire DIRECTLY - sendPlayPause's "not answering" guard may
+  // eat commands, which is fine for a viewer pressing play but NOT for room
+  // sync, where the party layer owns its own error reporting)
+  const party = /play\(\)\{ PBC\.noteIntent\(true\); sendCmd\("play"\); \}, pause\(\)\{ PBC\.noteIntent\(false\); sendCmd\("pause"\); \}/.test(html);
+  if (party) ok("Watch Party play/pause registers authorized intent AND reaches the wire directly");
+  else bad("the party adapter must register PBC.noteIntent and then send directly (never through sendPlayPause's recovery guard)");
+}
+
+/* ---------- 177. P0 blank player: honest dead state, never endless blank ---------- */
+{
+  const card = /id="playerDead"/.test(html) && /function playerDeadShow/.test(html)
+    && /function playerDeadRetry/.test(html) && /function playerDeadArm/.test(html)
+    && /function playerDeadSignal/.test(html);
+  const armed = /function armStuckWatchdogs\(\)\{[\s\S]{0,500}playerDeadArm\(\)/.test(html);
+  const cancel = /function hideSpin\(\)\{[\s\S]{0,500}playerDeadSignal\(\)/.test(html);
+  const honest = /pdMsg/.test(html) && /Try another server/.test(html) && /playerDead/.test(html);
+  if (card && armed && cancel && honest)
+    ok("blank player gets an honest dead-state card (dead-man timer armed per load, cancelled by the first provider signal, Retry/switch/Back always offered)");
+  else bad("every load must arm a dead-man timer that ends in an actionable error card (playerDead) - a provider error page or hung connection must never leave a blank player or an endless spinner");
+}
+
+/* ---------- 178. P0 fullscreen lifecycle: one transition per intent ---------- */
+{
+  const coalesce = /_fsLastToggle && nowFsT - window\._fsLastToggle < 450/.test(html);
+  const syncDebounce = /window\._fsSyncT = setTimeout/.test(html);
+  const orientBound = /orientTries >= 3/.test(html);
+  if (coalesce && syncDebounce && orientBound)
+    ok("fullscreen lifecycle is bounded: 450ms toggle coalescing, debounced fullscreenchange sync, orientation lock retries capped at 3");
+  else bad("ctlFullscreen must coalesce rapid taps (450ms), _fsSync must debounce duplicate events, and lockLandscape retries must be bounded - the unbounded 500ms orientation loop was the mobile expand/shrink class");
 }
 
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
