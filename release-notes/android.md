@@ -1,15 +1,19 @@
-The StreamBox Watch Party Reliability Update - your pause is law, your scrubs are smooth, and switching servers keeps the party.
+The StreamBox Watch Party 2.0 - a cinematic social viewing experience, redesigned from the ground up.
 
-What's fixed
-- "Host pause doesn't pause everyone" and "playback resumes after being paused" - FIXED. Guests without control permission now follow the room's pause (compliance is not a control privilege - the old check left them playing forever), and the quiet 900ms "confirmation" nudge can no longer resurrect playback over a newer pause YOU just pressed. Pause also cancels any pending scheduled start - a delayed start can never override a newer host pause
-- "Dragging the timeline causes inconsistent positions" - FIXED. Scrubs now coalesce: one command on the first movement and one with your final position - no more flooding the server with 30 intermediate timestamps
-- "Switching streaming servers creates synchronization problems" - FIXED. A replaced player re-lands on the room timeline from the latest authoritative state (and re-announces its readiness) instead of drifting until the next event
-- Drift corrections never touch a paused player anymore - watching at your own pause is respected until the room (or you) says otherwise
-- The Node party server is now exception-safe like the edge Worker: one malformed message can never take down a session
+What's new
+- A dedicated Watch Party experience: a clear landing with Create and Join in one glance, plain-language setup (Watch Together waits for everyone; Keep Playing keeps things moving), one-tap resume for recent parties (your room code and name only - never passwords or chat), and a real waiting lobby with readiness states
+- The viewing room now puts VIDEO FIRST: a collapsible social sidebar docks beside the picture on desktop (Chat / People / Room tabs, collapses to a slim rail), stacks neatly under it on phones, and becomes a remote-friendly overlay drawer on TV. Opening chat, switching tabs, reactions or resizing NEVER recreate the player and never send a single playback command - machine-verified
+- A sync indicator that speaks human: Synced, Catching up, Waiting for everyone, Paused by host, Reconnecting, Limited sync and friends - with a green "Synced" that ONLY appears when measured drift supports it. Tap it for real diagnostics (latency, measured drift, room sequence) - honest "Unknown" wherever a value can't be measured
+- People, upgraded: generated initials, host/guest roles, real readiness and buffering states, and a host action menu (co-host, remove - with confirmation) powered by the server's real permissions
+- Chat, upgraded: grouped consecutive messages, timestamps, host badges, system messages, spoiler support kept, a New Messages pill instead of yanking you down while you read, and quick reactions (real protocol reactions, disable-able, and static on Lite/reduced-motion)
+- Every loading and error state now says what is happening and what to do - no blank waits, no fake progress bars anywhere
+- TV presentation: 10-foot typography, large remote targets, big room codes for phone joins
 
-Verified live against the real server: 18/18 sync-matrix scenarios (join/late-join/seek/scrub bursts/rapid play-pause-play/duplicates/out-of-order/host departure/promotion/reconnect identity/episode transitions/legacy clients/wait-for-everyone holds) + 27/27 real-browser E2E + 89/89 server unit tests + the 22-scenario player regression suite. Play/pause convergence measured at ~30-125ms in controlled tests.
+What was NOT changed
+- Playback and sync engine ownership is untouched - the redesign is a presentation layer composed on the same single authority established by the reliability overhauls. All suites re-run green: 25/25 UI-contract, 18/18 sync matrix, 27/27 browser E2E, 22/22 player regression, 15/15 click, 0 responsive failures, QA 0 failures
+- Chat, invites, passwords, permissions, policies, reactions, subtitles, Continue Watching, StabilityGuard and FluidMotion all preserved
 
 Honest limits
-- Players with no pause/seek API (VidRift and "own player" servers) are coordinated-start-only - the UI says so instead of faking sync
-- "Keep Party Moving" is still the default (a buffering friend gets a notice, not a room pause); "Wait for Everyone" pauses the room when someone buffers - both policies tested
-- Frame-perfect sync over uncontrolled mobile networks is not promiseable; the achievable target on controllable players is sub-second steady-state, measured in the field
+- Physical-device runs (iPhone keyboard, TV D-pad sessions, 30-120min mixed-platform) are prepared as a checklist and not claimed as tested
+- Players that cannot report their position show "Limited sync" / "Unknown" - never invented drift
+- Before/after screenshots of the real interface (captured against a real local room with a real second participant) are in the project's party20-shots folder and the redesign report

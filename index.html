@@ -1087,6 +1087,187 @@
   #setPanel button, #setPanel .set-close:hover{ transition:none; transform:none }
 }
 </style>
+<style id="party20CSS">
+/* ===== Watch Party 2.0 design system (Obsidian Glow refined) =====
+   Tokens: bg #090D14 / #111923, elevated #19232E, border #283544,
+   accent #00F0B5 family (house teal - identity preserved), text #F4F7FA /
+   #9BA8BA, success #34D399, warning #FBBF24, error #F87171.
+   8px spacing grid, 8/12/16/22px radii, restrained borders over glow,
+   reduced-motion honored, no blur on TV/Lite. */
+:root{
+  --p-bg:#090D14; --p-bg2:#111923; --p-elev:#19232E; --p-line:#283544;
+  --p-acc:#00F0B5; --p-acc-soft:rgba(0,240,181,.14); --p-acc-line:rgba(0,240,181,.32);
+  --p-text:#F4F7FA; --p-dim:#9BA8BA; --p-ok:#34D399; --p-warn:#FBBF24; --p-err:#F87171;
+  --p-r1:8px; --p-r2:12px; --p-r3:16px; --p-r4:22px;
+}
+/* ---- entry + lobby dialog (the modal surface) ---- */
+#partyPanel .glass.p20{ background:linear-gradient(180deg,#141C28,#0D141D); border:1px solid var(--p-line);
+  border-radius:var(--p-r4); box-shadow:0 32px 80px rgba(0,0,0,.55); }
+.p20-head{ display:flex; align-items:center; gap:10px; padding:16px 18px; border-bottom:1px solid var(--p-line); }
+.p20-brand{ display:flex; align-items:center; gap:9px; font-weight:800; letter-spacing:.14em; font-size:11px; color:var(--p-acc); }
+.p20-brand .p20-logo{ width:28px; height:28px; display:grid; place-items:center; border-radius:9px;
+  background:var(--p-acc-soft); border:1px solid var(--p-acc-line); }
+.p20-title{ font-size:17px; font-weight:800; color:var(--p-text); letter-spacing:-.01em; }
+.p20-sub{ font-size:12px; color:var(--p-dim); }
+.p20-body{ padding:16px 18px; }
+.p20-sec{ margin:14px 0 8px; font-size:10.5px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:#5FBFAA; }
+.p20-card{ background:var(--p-bg2); border:1px solid var(--p-line); border-radius:var(--p-r3); padding:14px; }
+.p20-card + .p20-card{ margin-top:10px; }
+.p20-inp{ width:100%; background:#0D141D; border:1px solid var(--p-line); border-radius:var(--p-r2);
+  padding:11px 13px; font-size:13.5px; color:var(--p-text); outline:none; transition:border-color .12s ease, box-shadow .12s ease; }
+.p20-inp:focus{ border-color:var(--p-acc-line); box-shadow:0 0 0 3px rgba(0,240,181,.14); }
+.p20-inp::placeholder{ color:#67748A; }
+.p20-btn{ min-height:44px; padding:0 18px; border-radius:999px; border:1px solid var(--p-line); cursor:pointer;
+  background:rgba(255,255,255,.05); color:var(--p-text); font-weight:700; font-size:13px;
+  transition:transform .12s ease, background-color .12s ease, border-color .12s ease; }
+.p20-btn:hover{ transform:translateY(-1px); background:rgba(255,255,255,.1); }
+.p20-btn:active{ transform:translateY(0) scale(.98); }
+.p20-btn.primary{ background:linear-gradient(135deg,#00F0B5,#22d3ee); color:#04272B; border-color:transparent;
+  box-shadow:0 10px 26px rgba(0,240,181,.22); }
+.p20-btn.danger{ background:rgba(248,113,113,.12); border-color:rgba(248,113,113,.35); color:#FCA5A5; }
+.p20-btn.wide{ width:100%; }
+.p20-btn:focus-visible, .p20-inp:focus-visible, .p20-tab:focus-visible, .p20-chip:focus-visible{ outline:2px solid var(--p-acc); outline-offset:2px; }
+.p20-btn[disabled]{ opacity:.45; cursor:not-allowed; transform:none; }
+.p20-row{ display:flex; gap:8px; align-items:center; }
+.p20-toggle{ display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--p-dim); min-height:44px; }
+.p20-toggle input{ accent-color:var(--p-acc); width:17px; height:17px; }
+.p20-seg{ display:flex; gap:4px; background:#0D141D; border:1px solid var(--p-line); border-radius:999px; padding:4px; }
+.p20-seg button{ flex:1; min-height:38px; border:0; border-radius:999px; background:transparent; color:var(--p-dim);
+  font-weight:700; font-size:12.5px; cursor:pointer; transition:background-color .15s ease, color .15s ease; }
+.p20-seg button.on{ background:var(--p-acc-soft); color:var(--p-acc); border:1px solid var(--p-acc-line); }
+.p20-hint{ font-size:11.5px; color:#67748A; line-height:1.5; }
+.p20-disclosure{ width:100%; display:flex; align-items:center; justify-content:space-between; min-height:44px;
+  background:rgba(255,255,255,.03); border:1px solid var(--p-line); border-radius:var(--p-r2); padding:0 13px;
+  color:var(--p-dim); font-size:12px; font-weight:700; cursor:pointer; }
+.p20-code{ font-size:22px; font-weight:900; letter-spacing:.32em; color:var(--p-acc); }
+/* ---- readiness + sync status (never color-only: label + shape) ---- */
+.p20-chip{ display:inline-flex; align-items:center; gap:6px; height:26px; padding:0 11px; border-radius:999px;
+  font-size:11px; font-weight:800; letter-spacing:.03em; border:1px solid var(--p-line); color:var(--p-dim);
+  background:rgba(255,255,255,.04); white-space:nowrap; }
+.p20-chip .p20-dot{ width:8px; height:8px; border-radius:50%; background:currentColor; flex:none; }
+.p20-chip.ok{ color:var(--p-ok); border-color:rgba(52,211,153,.35); background:rgba(52,211,153,.1); }
+.p20-chip.warn{ color:var(--p-warn); border-color:rgba(251,191,36,.35); background:rgba(251,191,36,.1); }
+.p20-chip.err{ color:var(--p-err); border-color:rgba(248,113,113,.35); background:rgba(248,113,113,.1); }
+.p20-chip.acc{ color:var(--p-acc); border-color:var(--p-acc-line); background:var(--p-acc-soft); }
+.p20-syncbtn{ cursor:pointer; }
+.p20-details{ margin-top:10px; background:#0C1219; border:1px solid var(--p-line); border-radius:var(--p-r2); padding:11px 13px; }
+.p20-details .p20-kv{ display:flex; justify-content:space-between; gap:12px; font-size:11.5px; padding:3px 0; color:var(--p-dim); }
+.p20-details .p20-kv b{ color:var(--p-text); font-weight:700; }
+/* ---- participants ---- */
+.p20-person{ display:flex; align-items:center; gap:10px; padding:9px 11px; border-radius:var(--p-r2);
+  background:var(--p-bg2); border:1px solid var(--p-line); }
+.p20-person + .p20-person{ margin-top:6px; }
+.p20-ava{ width:34px; height:34px; border-radius:50%; flex:none; display:grid; place-items:center;
+  font-size:12.5px; font-weight:800; color:#04272B; background:linear-gradient(135deg,#00F0B5,#22d3ee); }
+.p20-ava.guest{ background:linear-gradient(135deg,#31415A,#243244); color:#C6D2E2; }
+.p20-person .p20-pname{ font-size:13px; font-weight:700; color:var(--p-text); display:flex; align-items:center; gap:6px; min-width:0; }
+.p20-person .p20-prole{ font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--p-acc); }
+.p20-person .p20-pmeta{ font-size:11px; color:var(--p-dim); }
+.p20-menu{ margin-left:auto; display:flex; gap:6px; }
+.p20-menu button{ min-width:34px; min-height:34px; border-radius:9px; border:1px solid var(--p-line);
+  background:rgba(255,255,255,.04); color:var(--p-dim); cursor:pointer; font-size:12px; }
+.p20-menu button:hover{ background:rgba(255,255,255,.1); color:var(--p-text); }
+/* ---- chat ---- */
+.p20-chat{ display:flex; flex-direction:column; min-height:0; }
+.p20-msgs{ flex:1; min-height:120px; max-height:min(42vh,420px); overflow-y:auto; padding:4px 2px; scrollbar-width:thin;
+  scrollbar-color:rgba(255,255,255,.18) transparent; }
+.p20-msg{ display:flex; gap:9px; padding:5px 6px; border-radius:10px; }
+.p20-msg:hover{ background:rgba(255,255,255,.03); }
+.p20-msg .p20-ava{ width:26px; height:26px; font-size:10px; }
+.p20-msg .p20-mbody{ min-width:0; flex:1; }
+.p20-msg .p20-mhead{ display:flex; align-items:baseline; gap:7px; }
+.p20-msg .p20-mname{ font-size:12px; font-weight:800; color:var(--p-text); }
+.p20-msg .p20-mtime{ font-size:10px; color:#5C6A7E; }
+.p20-msg .p20-mtext{ font-size:12.5px; color:#C9D4E2; line-height:1.5; overflow-wrap:anywhere; white-space:pre-wrap; }
+.p20-msg.cont{ padding-top:0; }
+.p20-msg.cont .p20-ava{ visibility:hidden; height:2px; }
+.p20-msg.sys{ justify-content:center; padding:3px 6px; }
+.p20-msg.sys .p20-mtext{ font-size:11px; color:#7C8AA0; font-style:italic; text-align:center; }
+.p20-msg.me .p20-mname{ color:var(--p-acc); }
+.p20-newmsg{ position:relative; margin:6px auto 0; display:block; }
+.p20-composer{ display:flex; gap:8px; align-items:center; padding:10px 2px 2px; }
+.p20-quick{ display:flex; gap:7px; flex-wrap:wrap; padding:8px 2px 2px; }
+.p20-react{ min-width:42px; min-height:42px; border-radius:11px; border:1px solid var(--p-line); cursor:pointer;
+  background:rgba(255,255,255,.04); font-size:17px; transition:transform .12s ease, background-color .12s ease; }
+.p20-react:hover{ transform:translateY(-2px); background:rgba(255,255,255,.1); }
+.p20-float-react{ position:absolute; right:14px; bottom:120px; display:flex; flex-direction:column; gap:8px; z-index:6; }
+.p20-reactfly{ animation:p20fly 1.6s ease-out forwards; pointer-events:none; }
+@keyframes p20fly{ 0%{ opacity:0; transform:translateY(8px) scale(.9);} 20%{ opacity:1; transform:none;} 100%{ opacity:0; transform:translateY(-26px) scale(1.05);} }
+/* ---- the DOCK: viewing-room social sidebar (never touches the player) ---- */
+#partyDock{ display:none; }
+#watchGrid.party-layout{ display:flex; gap:14px; align-items:flex-start; }
+#watchGrid.party-layout > div:first-child{ flex:1 1 auto; min-width:0; }
+#watchGrid.party-layout > aside{ display:none; } /* dock owns the column while open */
+#partyDock:not(.hidden){ display:flex; flex-direction:column; width:320px; flex:none; min-height:0;
+  background:var(--p-bg2); border:1px solid var(--p-line); border-radius:var(--p-r3); overflow:hidden; }
+#partyDock.rail{ width:56px; }
+#partyDock.rail .p20-dockbody, #partyDock.rail .p20-tabs, #partyDock.rail .p20-dockmeta{ display:none; }
+.p20-dockhead{ display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--p-line); background:var(--p-bg); }
+.p20-dockbody{ display:flex; flex-direction:column; flex:1; min-height:0; padding:10px 12px; }
+.p20-tabs{ display:flex; gap:4px; padding:8px 12px 0; background:var(--p-bg); }
+.p20-tab{ flex:1; min-height:38px; border:0; border-radius:10px 10px 0 0; background:transparent; color:var(--p-dim);
+  font-size:12px; font-weight:800; cursor:pointer; border-bottom:2px solid transparent; }
+.p20-tab.on{ color:var(--p-acc); border-bottom-color:var(--p-acc); background:rgba(0,240,181,.06); }
+@media (min-width:1024px){ #partyDock:not(.hidden){ position:sticky; top:12px; max-height:calc(100vh - 24px); } }
+@media (max-width:1023px){
+  #watchGrid.party-layout{ display:block; }
+  #partyDock:not(.hidden){ width:100%; margin-top:12px; max-height:70vh; }
+  .p20-msgs{ max-height:34vh; }
+}
+/* cinema: the dock stands down (video is the experience); the sync chip lives in the bar */
+body.video-fs #partyDock{ display:none !important; }
+/* TV (10-foot): bigger targets, no blur, remote overlay drawer */
+.tv-mode .p20-btn{ min-height:52px; font-size:16px; padding:0 26px; }
+.tv-mode .p20-tab{ min-height:52px; font-size:16px; }
+.tv-mode .p20-msg .p20-mtext, .tv-mode .pp-msg .txt{ font-size:16px; }
+.tv-mode .p20-inp{ font-size:17px; padding:14px 16px; }
+.tv-mode .p20-chip{ height:34px; font-size:14px; }
+.tv-mode #partyDock:not(.hidden){ position:fixed; top:0; right:0; bottom:0; width:420px; max-height:none; z-index:82;
+  border-radius:0; background:var(--p-bg2); box-shadow:-24px 0 60px rgba(0,0,0,.5); }
+.tv-mode .p20-msgs{ max-height:calc(100vh - 280px); }
+body.calm #partyDock:not(.hidden){ box-shadow:none; }
+/* sync chip in the player bar (compact, always honest) */
+#syncChip{ display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 12px; border-radius:999px;
+  font-size:11px; font-weight:800; letter-spacing:.04em; cursor:pointer;
+  background:rgba(255,255,255,.07); border:1px solid var(--p-line); color:var(--p-dim); }
+#syncChip.ok{ color:var(--p-ok); border-color:rgba(52,211,153,.4); }
+#syncChip.warn{ color:var(--p-warn); border-color:rgba(251,191,36,.4); }
+#syncChip.err{ color:var(--p-err); border-color:rgba(248,113,113,.4); }
+#syncChip .p20-dot{ width:8px; height:8px; border-radius:50%; background:currentColor; }
+/* state cards (loading/error honesty) */
+.p20-state{ text-align:center; padding:26px 18px; }
+.p20-state h3{ color:var(--p-text); font-size:16px; font-weight:800; margin:0 0 6px; }
+.p20-state p{ color:var(--p-dim); font-size:12.5px; line-height:1.55; margin:0 auto 14px; max-width:36ch; }
+.p20-spin{ width:30px; height:30px; margin:0 auto 12px; border-radius:50%; border:3px solid rgba(255,255,255,.15);
+  border-top-color:var(--p-acc); animation:p20spin 1s linear infinite; }
+@keyframes p20spin{ to{ transform:rotate(360deg);} }
+.p20-notify{ display:flex; align-items:center; gap:8px; background:var(--p-elev); border:1px solid var(--p-line);
+  border-radius:var(--p-r2); padding:9px 13px; font-size:12px; color:var(--p-text); box-shadow:0 12px 30px rgba(0,0,0,.4); }
+@media (prefers-reduced-motion: reduce){
+  .p20-btn, .p20-react, .p20-seg button, .p20-msg { transition:none; }
+  .p20-reactfly, .p20-spin { animation:none; }
+  .p20-btn:hover, .p20-react:hover { transform:none; }
+}
+body.calm .p20-reactfly{ animation:none; }
+body.calm .p20-spin{ animation-duration:1.8s; }
+/* legacy chat rows (chatRow keeps its class contract) wear the 2.0 language */
+.pp-msg{ display:flex; flex-direction:column; gap:2px; padding:6px 8px; border-radius:10px; }
+.pp-msg:hover{ background:rgba(255,255,255,.03); }
+.pp-msg .who{ font-size:10.5px; color:#5C6A7E; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.pp-msg .txt{ font-size:12.5px; color:#C9D4E2; line-height:1.5; overflow-wrap:anywhere; white-space:pre-wrap; }
+.pp-msg.me .who{ color:var(--p-acc); }
+.pp-msg .txt.spoiler{ filter:blur(4px); cursor:pointer; }
+.pp-sys{ text-align:center; font-size:11px; color:#7C8AA0; font-style:italic; padding:4px 8px; }
+.pp-jump{ font-size:10px; border-radius:999px; border:1px solid var(--p-line); background:rgba(255,255,255,.05); color:var(--p-dim); cursor:pointer; padding:1px 8px; }
+.pp-react{ font-size:10.5px; border-radius:999px; background:rgba(255,255,255,.07); padding:1px 7px; margin-left:4px; }
+.pp-chip{ display:inline-flex; align-items:center; gap:7px; padding:7px 12px; border-radius:999px;
+  background:var(--p-bg2); border:1px solid var(--p-line); font-size:12px; font-weight:700; color:var(--p-text); }
+.pp-chip .dot{ width:8px; height:8px; border-radius:50%; background:var(--p-ok); }
+.pp-chip.off{ opacity:.55; } .pp-chip.off .dot{ background:var(--p-err); }
+.pp-chip.host{ border-color:var(--p-acc-line); }
+.pp-chip .pp-health{ font-size:10px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:var(--p-dim); }
+.pp-chip button{ min-width:28px; min-height:28px; border-radius:8px; border:1px solid var(--p-line); background:rgba(255,255,255,.05); color:var(--p-dim); cursor:pointer; }
+</style>
 </head>
 <body>
 
@@ -1128,7 +1309,15 @@
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 250; // bump every release alongside version.txt
+  const BUILD_NUM = 251; // bump every release alongside version.txt
+  /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
+     the main script block so a silent boot death is never invisible. */
+  try {
+    window.__bootErr = "";
+    window.addEventListener("error", function (e) {
+      try { window.__bootErr += (e && e.message ? e.message : "?") + " @" + (e && e.lineno ? e.lineno : 0) + " | "; } catch (_){ }
+    });
+  } catch (e) { }
 /* every catalog call goes through our own Worker (streambox-api) — the TMDB
    key lives server-side there, so page source carries NO keys at all. */
 const TMDB_BASE = "https://streambox-api.dazoarmando.workers.dev/api/tmdb/3";
@@ -1382,7 +1571,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
       <button onclick="openSettings(); setTab('servers')" class="glass-pill px-3 py-1.5 md:px-4 md:py-2 rounded-full text-[11px] md:text-xs font-semibold">Switch Server</button>
     </div>
   </div>
-  <div class="grid lg:grid-cols-3 gap-6">
+  <div class="grid lg:grid-cols-3 gap-6" id="watchGrid">
     <div class="lg:col-span-2">
       <!-- twin-cut warning: shown only for known remake/original pairs -->
       <div id="twinTip" class="no-cinema hidden mb-3 bg-[#2a1a10] border border-amber-500/40 rounded-xl px-4 py-3 text-sm flex flex-wrap items-center gap-2">
@@ -1489,6 +1678,8 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
             <button id="epDrawerBtn" onclick="openEpisodes()" aria-label="Episode list" title="Episode list" class="icbtn h-11 px-3 rounded-full bg-white/10 hover:bg-white/20 text-sm font-bold"><svg class="ico ico-sm"><use href="#i-episodes"/></svg>Episodes</button>
             <button onclick="ctlSubsToggle()" id="ctlSubs" aria-label="Subtitles on or off" title="Subtitles on/off - opens Subs settings when nothing is loaded yet" class="h-11 px-3 rounded-full bg-white/10 hover:bg-white/20 text-sm font-bold">CC</button>
             <button id="avBtn" onclick="openAV()" aria-label="Audio and subtitles" title="Audio (sub/dub), subtitles and quality - no settings detour" class="h-11 px-3 rounded-full bg-white/10 hover:bg-white/20 text-sm font-bold">A/V</button>
+            <button id="syncChip" class="hidden" onclick="PARTYUI.toggleSyncDetails()" aria-label="Watch Party sync status" title="Watch Party sync status - click for real diagnostics"><span class="p20-dot"></span><span id="syncChipText">Party</span></button>
+            <button id="ctlPartyBtn" onclick="PARTYUI.toggleDock()" aria-label="Watch Party panel" title="Watch Party: chat, people and room beside the video" class="hidden w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 grid place-items-center"><svg class="ico ico-sm"><use href="#i-party"/></svg></button>
             <button id="ctlControl" onclick="focusMirror()" aria-label="Send remote to mirror player" title="Control: send remote keys to this mirror own player (VidRift has no play API)" class="hidden w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 grid place-items-center"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4" fill="#fff" stroke="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
             <button id="ctlHome" onclick="mirrorHome()" aria-label="Back to primary player" title="Back to primary (CineSrc / AniPM)" class="hidden h-11 px-3 rounded-full bg-white/10 hover:bg-white/20 text-sm font-bold"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8h11l-3-3"/><path d="M17 16H6l3 3"/></svg></button>
             <button onclick="cursorToggle()" aria-label="Remote cursor" title="Remote cursor: arrows glide a pointer, OK clicks - TV fallback for stubborn players" class="hidden md:grid w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 place-items-center"><svg viewBox="0 0 24 24" width="18" height="18" fill="#fff" aria-hidden="true"><path d="M6 3l12 8.2-5.3 1.1L15 19l-2.6 1-2.4-6.4L6 17V3z"/></svg></button>
@@ -1632,6 +1823,44 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
         <div id="epGrid" class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2 max-h-56 overflow-y-auto p-4"></div>
       </div>
     </div>
+      <!-- WATCH PARTY 2.0 DOCK: the social sidebar beside the video (desktop),
+           stacked under it on mobile, overlay drawer on TV. Pure presentation:
+           it never recreates the player and never sends playback commands. -->
+      <div id="partyDock" class="hidden" aria-label="Watch Party panel">
+        <div class="p20-dockhead">
+          <span class="p20-brand"><span class="p20-logo"><svg class="ico ico-sm"><use href="#i-party"/></svg></span></span>
+          <div class="p20-dockmeta" style="flex:1;min-width:0">
+            <p id="dockRoomName" style="font-size:12.5px;font-weight:800;color:var(--p-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0"></p>
+            <p id="dockRoomMeta" class="p20-hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0"></p>
+          </div>
+          <button id="dockRailBtn" class="p20-btn" style="min-width:38px;min-height:38px;padding:0" onclick="PARTYUI.toggleRail()" aria-label="Collapse panel" title="Collapse">&#x203A;</button>
+          <button class="p20-btn" style="min-width:38px;min-height:38px;padding:0" onclick="PARTYUI.closeDock()" aria-label="Close panel" title="Close">&#x2715;</button>
+        </div>
+        <div class="p20-tabs" role="tablist" aria-label="Watch Party sections">
+          <button id="dockTabChat" class="p20-tab on" role="tab" aria-selected="true" onclick="PARTYUI.tab('chat')">Chat</button>
+          <button id="dockTabPeople" class="p20-tab" role="tab" aria-selected="false" onclick="PARTYUI.tab('people')">People</button>
+          <button id="dockTabRoom" class="p20-tab" role="tab" aria-selected="false" onclick="PARTYUI.tab('room')">Room</button>
+        </div>
+        <div class="p20-dockbody">
+          <div id="dockPaneChat" class="p20-chat" style="flex:1;min-height:0">
+            <div id="dockChatLog" class="p20-msgs"></div>
+            <button id="dockNewMsg" class="p20-btn p20-newmsg hidden" onclick="PARTYUI.jumpChat()">New messages &#x2193;</button>
+            <div id="dockQuick" class="p20-quick"></div>
+            <div class="p20-composer">
+              <input id="dockChatInput" maxlength="300" placeholder="Say something..." class="p20-inp" style="flex:1;border-radius:999px" onkeydown="PARTYUI.dockKey(event)">
+              <button onclick="PARTYUI.dockSend()" class="p20-btn primary">Send</button>
+            </div>
+          </div>
+          <div id="dockPanePeople" class="hidden">
+            <div id="dockPeople"></div>
+            <p id="dockHint" class="p20-hint hidden" style="margin-top:8px"></p>
+          </div>
+          <div id="dockPaneRoom" class="hidden">
+            <div id="dockSyncCard"></div>
+            <div id="dockRoomCard"></div>
+          </div>
+        </div>
+      </div>
     <aside class="no-cinema h-fit">
       <div class="glass-panel rounded-2xl border border-white/10 p-5">
         <div class="flex flex-wrap items-center gap-2">
@@ -1712,96 +1941,116 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
   </div>
 </div>
 
-<!-- Watch Party room: same modal language as the rest of StreamBox -->
+<!-- Watch Party 2.0: landing / create / join / lobby / room (Obsidian Glow refined) -->
 <div id="partyPanel" class="hidden fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-label="Watch Party">
-    <div class="glass w-full max-w-lg max-h-[86vh] overflow-y-auto">
-    <div class="flex items-center gap-3 p-5 border-b border-white/10">
-      <p class="text-xs font-black tracking-[.2em] text-teal-300">WATCH PARTY</p>
-      <span id="partySyncPill" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/10 text-gray-300"></span>
-      <button onclick="partyClose()" aria-label="Close" class="ml-auto w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-lg">&#x2715;</button>
+    <div class="glass p20 w-full max-w-lg max-h-[88vh] overflow-y-auto">
+    <div class="p20-head">
+      <span class="p20-brand"><span class="p20-logo"><svg class="ico ico-sm"><use href="#i-party"/></svg></span>WATCH PARTY</span>
+      <span id="partySyncPill" class="p20-chip"></span>
+      <button onclick="partyClose()" aria-label="Close" class="p20-btn" style="margin-left:auto;min-width:44px;padding:0 14px">&#x2715;</button>
     </div>
 
-    <!-- LOBBY: create or join -->
-    <div id="partyLobby" class="p-5 space-y-4">
-      <div>
-        <p class="text-xs text-gray-400 font-bold mb-1.5">YOUR NAME</p>
-        <input id="partyName" maxlength="24" placeholder="Who's watching?" class="w-full bg-white/[0.06] border border-white/10 rounded-xl px-4 py-3 text-sm outline-none focus:border-teal-400/60">
+    <!-- real loading / error states (never an indefinite spinner) -->
+    <div id="partyState" class="hidden"></div>
+
+    <!-- LOBBY: landing + create + join -->
+    <div id="partyLobby" class="p20-body">
+      <div style="margin-bottom:14px">
+        <p class="p20-title">Watch together, perfectly in sync.</p>
+        <p class="p20-sub" style="margin-top:4px">Start a party, share the code, and everyone plays the same moment - pause, seek and episodes included.</p>
       </div>
-      <div id="partyCreateBox" class="bg-white/[0.03] border border-white/10 rounded-xl p-4">
-        <p class="text-sm font-bold mb-2">Start a party</p>
-        <input id="partyRoomName" maxlength="40" placeholder="Room name (optional)" class="w-full bg-white/[0.06] border border-white/10 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-teal-400/60 mb-2">
-        <!-- advanced room settings collapse behind one disclosure (the
-             create flow stays two fields + one button on phones) -->
-        <button id="partyOptsToggle" onclick="togglePartyOpts()" aria-expanded="false" class="w-full flex items-center justify-between bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 rounded-xl px-4 py-2.5 text-xs font-semibold text-gray-300 mb-2">
-          <span>Room options</span>
+      <div class="p20-row" style="margin-bottom:12px">
+        <button class="p20-btn primary" style="flex:1" onclick="PARTYUI.showCreate()">Create a Party</button>
+        <button class="p20-btn" style="flex:1" onclick="PARTYUI.showJoin()">Join a Party</button>
+      </div>
+      <div id="partyResume"></div>
+      <div>
+        <p class="p20-sec">YOUR NAME</p>
+        <input id="partyName" maxlength="24" placeholder="Who's watching?" class="p20-inp">
+      </div>
+      <div id="partyCreateBox" class="p20-card" style="margin-top:12px">
+        <p style="font-size:13.5px;font-weight:800;color:var(--p-text);margin:0 0 10px">Start a party</p>
+        <input id="partyRoomName" maxlength="40" placeholder="Room name (optional)" class="p20-inp" style="margin-bottom:10px">
+        <p class="p20-sec" style="margin-top:4px">SYNC POLICY</p>
+        <div class="p20-seg" role="radiogroup" aria-label="Sync policy">
+          <button id="partyPolicyTogether" class="on" onclick="PARTYUI.setPolicy('everyone')" role="radio" aria-checked="true">Watch Together</button>
+          <button id="partyPolicyMove" onclick="PARTYUI.setPolicy('move')" role="radio" aria-checked="false">Keep Playing</button>
+        </div>
+        <p class="p20-hint" id="partyPolicyHint" style="margin:8px 0 10px">Watch Together waits for everyone to be ready and pauses the party if someone buffers - best for watching the same scenes together.</p>
+        <button id="partyOptsToggle" onclick="togglePartyOpts()" aria-expanded="false" class="p20-disclosure">
+          <span>Advanced options</span>
           <svg class="ico ico-sm transition-transform" id="partyOptsChev"><use href="#i-right"/></svg>
         </button>
-        <div id="partyOpts" class="hidden">
-          <input id="partyRoomPw" type="password" maxlength="64" placeholder="Password (optional)" class="w-full bg-white/[0.06] border border-white/10 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-teal-400/60 mb-2">
-          <div class="flex items-center gap-2 text-xs text-gray-400 mb-3">
-            <label class="flex items-center gap-1.5"><input id="partyCtlAll" type="checkbox" class="accent-teal-400"> Guests can control playback</label>
-            <label class="flex items-center gap-1.5 ml-auto"><input id="partyChatOn" type="checkbox" checked class="accent-teal-400"> Chat</label>
-          </div>
+        <div id="partyOpts" class="hidden" style="margin-top:10px">
+          <input id="partyRoomPw" type="password" maxlength="64" placeholder="Password (optional)" class="p20-inp" style="margin-bottom:6px">
+          <label class="p20-toggle"><input id="partyCtlAll" type="checkbox"> Guests can control playback</label>
+          <label class="p20-toggle"><input id="partyChatOn" type="checkbox" checked> Chat enabled</label>
         </div>
-        <button onclick="partyCreate()" class="w-full bg-teal-500 hover:bg-teal-300 text-gray-950 font-bold px-5 py-2.5 rounded-full text-sm">Create Room</button>
+        <button onclick="partyCreate()" class="p20-btn primary wide" style="margin-top:12px">Create Party</button>
       </div>
-      <div class="bg-white/[0.03] border border-white/10 rounded-xl p-4">
-        <p class="text-sm font-bold mb-2">Join with a code</p>
-        <div class="flex gap-2">
-          <input id="partyCode" maxlength="6" placeholder="ABC234" class="flex-1 bg-white/[0.06] border border-white/10 rounded-xl px-4 py-2.5 text-sm uppercase tracking-[.3em] text-center outline-none focus:border-teal-400/60">
-          <button onclick="partyJoinCode()" class="bg-white/[0.08] hover:bg-white/[0.16] font-bold px-5 py-2.5 rounded-full text-sm">Join</button>
+      <div id="partyJoinBox" class="p20-card" style="margin-top:12px">
+        <p style="font-size:13.5px;font-weight:800;color:var(--p-text);margin:0 0 10px">Join with a code</p>
+        <div class="p20-row">
+          <input id="partyCode" maxlength="6" placeholder="ABC234" class="p20-inp" style="flex:1;text-align:center;letter-spacing:.3em;text-transform:uppercase;font-weight:800">
+          <button onclick="partyJoinCode()" class="p20-btn primary">Join</button>
         </div>
-        <input id="partyJoinPw" type="password" maxlength="64" placeholder="Room password (if set)" class="hidden w-full bg-white/[0.06] border border-white/10 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-teal-400/60 mt-2">
+        <input id="partyJoinPw" type="password" maxlength="64" placeholder="Room password (if set)" class="p20-inp hidden" style="margin-top:8px">
       </div>
     </div>
 
-    <!-- ROOM: the live party -->
+    <!-- ROOM: the live party (lobby + management; the dock lives beside the video) -->
     <div id="partyRoom" class="hidden">
-      <div class="p-5 pb-3">
-        <div class="flex items-start gap-3">
-          <div class="flex-1 min-w-0">
-            <p id="partyRoomTitle" class="font-bold truncate"></p>
-            <p id="partyRoomMeta" class="text-xs text-gray-400 truncate"></p>
+      <div class="p20-body" style="padding-bottom:8px">
+        <div class="p20-row" style="align-items:flex-start">
+          <div style="flex:1;min-width:0">
+            <p id="partyRoomTitle" class="p20-title truncate"></p>
+            <p id="partyRoomMeta" class="p20-sub truncate"></p>
           </div>
-          <div class="text-right">
-            <p id="partyRoomCode" class="font-black text-xl tracking-[.35em] text-teal-300"></p>
-            <p class="text-[10px] text-gray-500">ROOM CODE</p>
+          <div style="text-align:right">
+            <p id="partyRoomCode" class="p20-code"></p>
+            <p class="p20-hint">ROOM CODE</p>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2 mt-3">
-          <!-- primary party actions stay visible; secondary ones (copy code,
-               end) collapse behind More - the room screen stays calm -->
-          <button onclick="partyCopyInvite()" class="glass-pill icbtn px-4 py-2 rounded-full text-xs font-semibold"><svg class="ico ico-sm"><use href="#i-share"/></svg>Invite</button>
-          <button onclick="partyResync()" class="glass-pill icbtn px-4 py-2 rounded-full text-xs font-semibold"><svg class="ico ico-sm"><use href="#i-refresh"/></svg>Resync</button>
-          <button onclick="partyLeave()" class="icbtn px-4 py-2 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20"><svg class="ico ico-sm"><use href="#i-close"/></svg>Leave</button>
-          <button id="partyActionsMore" onclick="togglePartyActions()" aria-expanded="false" class="icbtn ml-auto px-3 py-2 rounded-full text-xs font-semibold bg-white/[0.06] hover:bg-white/10 text-gray-300"><svg class="ico ico-sm"><use href="#i-more"/></svg></button>
+        <div class="p20-row" style="flex-wrap:wrap;margin-top:12px">
+          <button onclick="partyCopyInvite()" class="p20-btn"><svg class="ico ico-sm" style="vertical-align:-2px"><use href="#i-share"/></svg> Invite</button>
+          <button onclick="partyResync()" class="p20-btn"><svg class="ico ico-sm" style="vertical-align:-2px"><use href="#i-refresh"/></svg> Resync</button>
+          <button onclick="PARTYUI.openDock()" class="p20-btn">Open beside video</button>
+          <button onclick="partyLeave()" class="p20-btn">Leave</button>
+          <button id="partyActionsMore" onclick="togglePartyActions()" aria-expanded="false" class="p20-btn" style="margin-left:auto;min-width:44px;padding:0 14px"><svg class="ico ico-sm"><use href="#i-more"/></svg></button>
         </div>
-        <div id="partySecondaryActions" class="hidden flex-wrap items-center gap-2 mt-2">
-          <button onclick="partyCopyCode()" class="glass-pill px-4 py-2 rounded-full text-xs font-semibold">Copy Code</button>
-          <button id="partyEndBtn" onclick="partyEndRoom()" class="hidden px-4 py-2 rounded-full text-xs font-semibold bg-red-400/20 hover:bg-red-400/30 text-red-200">End Party</button>
-        </div>
-      </div>
-      <div class="px-5 pb-3">
-        <p class="text-xs text-gray-400 font-bold mb-1.5">WATCHING (<span id="partyCount">0</span>)</p>
-        <div id="partyPeople" class="flex flex-wrap gap-2"></div>
-        <p id="partyHint" class="hidden mt-2 text-[11px] text-gray-400 leading-tight"></p>
-      </div>
-      <div id="partyHostRow" class="hidden px-5 pb-3 flex flex-wrap items-center gap-2 text-xs text-gray-300">
-        <label class="flex items-center gap-1.5"><input id="partyCtlToggle" type="checkbox" onchange="partyToggleCtl()" class="accent-teal-400"> Guests control playback</label>
-        <label class="flex items-center gap-1.5" title="Pause the party when a viewer buffers (auto-resumes when they catch up)"><input id="partyWaitToggle" type="checkbox" onchange="partyToggleWait()" class="accent-teal-400"> Wait for everyone</label>
-        <label class="flex items-center gap-1.5 ml-auto"><input id="partyChatToggle" type="checkbox" onchange="partyToggleChat()" class="accent-teal-400"> Chat</label>
-      </div>
-      <div id="partySocial" class="px-5 pb-3 space-y-2"></div>
-      <div id="partyChatWrap" class="border-t border-white/10">
-        <div id="partyChatLog" class="p-4 space-y-2 max-h-52 overflow-y-auto"></div>
-        <div id="partyQuick" class="px-4 pb-2 flex flex-wrap gap-2"></div>
-        <div class="flex gap-2 p-4 pt-0">
-          <input id="partyChatInput" maxlength="300" placeholder="Say something..." class="flex-1 bg-white/[0.06] border border-white/10 rounded-full px-4 py-2.5 text-sm outline-none focus:border-teal-400/60">
-          <button id="partySpoilerBtn" onclick="partyToggleSpoiler()" aria-label="Mark as spoiler" title="Spoiler" class="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-sm font-bold">\u{1F576}</button>
-          <button onclick="partySendChat()" class="bg-teal-500 hover:bg-teal-300 text-gray-950 font-bold px-5 rounded-full text-sm">Send</button>
+        <div id="partySecondaryActions" class="hidden p20-row" style="flex-wrap:wrap;margin-top:8px">
+          <button onclick="partyCopyCode()" class="p20-btn">Copy Code</button>
+          <button id="partyEndBtn" onclick="partyEndRoom()" class="p20-btn danger">End Party</button>
         </div>
       </div>
-      <p id="partyNotice" class="px-5 pb-4 text-xs text-gray-400"></p>
+      <div class="p20-body" style="padding-top:0">
+        <p class="p20-sec">WATCHING &#xB7; <span id="partyCount">0</span></p>
+        <div id="partyPeople"></div>
+        <p id="partyHint" class="p20-hint hidden" style="margin-top:8px"></p>
+      </div>
+      <div id="partyHostRow" class="hidden p20-body" style="padding-top:0">
+        <p class="p20-sec">HOST CONTROLS</p>
+        <div class="p20-card">
+          <label class="p20-toggle"><input id="partyCtlToggle" type="checkbox" onchange="partyToggleCtl()"> Guests can control playback</label>
+          <label class="p20-toggle" title="Pause the party when a viewer buffers (auto-resumes when they catch up)"><input id="partyWaitToggle" type="checkbox" onchange="partyToggleWait()"> Wait for everyone (Watch Together)</label>
+          <label class="p20-toggle"><input id="partyChatToggle" type="checkbox" onchange="partyToggleChat()"> Chat enabled</label>
+        </div>
+      </div>
+      <div id="partySocial" class="p20-body" style="padding-top:0;padding-bottom:0"></div>
+      <div id="partyChatWrap" class="p20-body" style="padding-top:8px">
+        <p class="p20-sec">CHAT</p>
+        <div class="p20-chat">
+          <div id="partyChatLog" class="p20-msgs"></div>
+          <button id="partyNewMsg" class="p20-btn p20-newmsg hidden" onclick="PARTYUI.jumpChat()">New messages &#x2193;</button>
+          <div id="partyQuick" class="p20-quick"></div>
+          <div class="p20-composer">
+            <input id="partyChatInput" maxlength="300" placeholder="Say something..." class="p20-inp" style="flex:1;border-radius:999px">
+            <button id="partySpoilerBtn" onclick="partyToggleSpoiler()" aria-label="Mark as spoiler" title="Spoiler" class="p20-btn" style="min-width:44px;padding:0 12px">&#x1F576;</button>
+            <button onclick="partySendChat()" class="p20-btn primary">Send</button>
+          </div>
+        </div>
+      </div>
+      <p id="partyNotice" class="p20-hint p20-body" style="padding-top:0"></p>
     </div>
   </div>
 </div>
@@ -12427,6 +12676,12 @@ const PARTY = (() => {
           ? ("Watch Party " + (S.room.code || "") + " - tap to open the room")
           : "Join a Watch Party";
       }
+      // Watch Party 2.0 presentation (dock, sync chip, states) - paint
+      // BEFORE the panelOpen gate: the dock lives beside the video and must
+      // refresh even while the panel is closed. Presentation only: it can
+      // never send playback commands or touch room state.
+      try { PARTYUI.applyCreatePolicy(); } catch(e){}
+      try { PARTYUI.paint(); } catch(e){}
       if (!S.panelOpen) return;
       const room = S.room;
       el("partyLobby").classList.toggle("hidden", !!room);
@@ -12516,6 +12771,7 @@ const PARTY = (() => {
   }
   function paintChat(msg){
     const log = el("partyChatLog");
+    try { if (msg) PARTYUI.afterChat(); } catch(e){}
     if (!log) return;
     if (msg) {
       if (log.querySelector('[data-mid="' + msg.id + '"]')) return; // dedupe
@@ -12569,14 +12825,19 @@ const PARTY = (() => {
     return d;
   }
   function sysMsg(text){
-    if (!S.panelOpen) return;
-    const log = el("partyChatLog");
-    if (!log) return;
-    const d = document.createElement("div");
-    d.className = "pp-sys";
-    d.textContent = text;
-    log.appendChild(d);
-    log.scrollTop = log.scrollHeight;
+    // system rows land in BOTH chat surfaces (panel + dock) regardless of
+    // which one is open - the dock is a first-class surface since 2.0
+    ["partyChatLog", "dockChatLog"].forEach((id) => {
+      const log = el(id);
+      if (!log) return;
+      const d = document.createElement("div");
+      d.className = id === "dockChatLog" ? "p20-msg sys" : "pp-sys";
+      if (id === "dockChatLog") d.innerHTML = `<span class="p20-mtext">${escapeHtml(text)}</span>`;
+      else d.textContent = text;
+      log.appendChild(d);
+      log.scrollTop = log.scrollHeight;
+    });
+    try { PARTYUI.afterChat(); } catch(e){}
   }
   function sendChat(text){
     const input = el("partyChatInput");
@@ -12875,6 +13136,26 @@ const PARTY = (() => {
     onLocalOpenWatch, onLocalMirror, roomSource, syncNow, cutMismatch, sourceMismatch, sourceName,
     onPlayerRecreate: playerRecreated,
     reportState,
+    /* Watch Party 2.0 presentation hooks (read-mostly + safe actions).
+       `state()` hands the live room-state object to the presentation layer -
+       read-mostly access only; every mutation still goes through the engine. */
+    adapter,
+    sendSettings(patch){ try { send(Object.assign({ t: "settings" }, patch || {})); } catch(e){} },
+    sendRole(id, role){ try { send({ t: "role", targetId: id, role }); } catch(e){} },
+    sendKick(id){ try { send({ t: "kick", targetId: id }); } catch(e){} },
+    sendChat, chatList: () => S.chat || [],
+    expectedPos, serverNow, healthOf,
+    rttMs: () => S.rtt || 0, driftMs: () => (S.lastDrift == null ? null : S.lastDrift),
+    proto: () => S.proto || 1, status: () => S.status, lastError: () => S.lastError || "",
+    loadGen: () => S._loadGen || 0,
+    react(emoji){
+      const OK = ["laugh", "surprise", "love", "shock", "applause"];
+      if (!inRoom() || OK.indexOf(emoji) < 0) return;
+      if (S.reactOn === false) return; // local disable honors the opt-out
+      send({ t: "react", emoji });
+    },
+    reactEnabled: () => S.reactOn !== false,
+    setPolicyFromUI(mode){ if (isHost()) send({ t: "settings", waitMode: mode === "everyone" ? "everyone" : "move" }); },
     /* media version (Phase 2) */
     mediaIntent, currentMediaConfig, applyMediaIntent,
     matchHost(){ try { matchHostVersion(); } catch(e){} },
@@ -13018,6 +13299,376 @@ async function aboutCheckUpdate(){
     if (b) b.disabled = false;
   }
 }
+/* ==================== Watch Party 2.0 presentation layer ====================
+   Pure UI: the dock beside the video, honest sync-status states, chat
+   affordances, reactions, recent rooms, loading/error cards. It NEVER sends
+   playback commands and never owns room state - every action goes through the
+   PARTY engine (the single owner established by the sync overhaul). UI state
+   changes can therefore never disturb the authoritative room timeline. */
+const PARTYUI = (function(){
+  let curTab = "chat", rail = false, chatDirty = false, paintT = 0, detailsOpen = false;
+  let notedRoom = "";
+  const el = (id) => document.getElementById(id);
+  const esc = (s) => { try { return escapeHtml(String(s == null ? "" : s)); } catch(e){ return String(s == null ? "" : s); } };
+  // live room-state handle (read-mostly) + engine surfaces - one owner for
+  // state. The engine exposes `state` as the live object (legacy consumers);
+  // accept either shape defensively.
+  const S = (typeof PARTY !== "undefined" && PARTY.state)
+    ? (typeof PARTY.state === "function" ? PARTY.state() : PARTY.state)
+    : {};
+  const adapter = () => { try { return PARTY.adapter(); } catch(e){ return { cap: "coordinated" }; } };
+  const inRoom = (typeof PARTY !== "undefined" && PARTY.inRoom) || function(){ return false; };
+  const isHost = (typeof PARTY !== "undefined" && PARTY.isHost) || function(){ return false; };
+  const cutMismatch = (typeof PARTY !== "undefined" && PARTY.cutMismatch) || function(){ return false; };
+  const sourceMismatch = (typeof PARTY !== "undefined" && PARTY.sourceMismatch) || function(){ return false; };
+
+  /* ---- the honest sync-state machine (only states real data supports) ---- */
+  function syncState(){
+    try {
+      if (typeof inRoom !== "function" || !inRoom()) return { key: "off", label: "", tone: "" };
+      const a = adapter();
+      const st = PARTY.status();
+      if (st === "reconnecting") return { key: "reconnecting", label: "Reconnecting", tone: "warn" };
+      if (st === "connecting") return { key: "connecting", label: "Connecting", tone: "warn" };
+      if (a.cap === "coordinated") return { key: "limited", label: "Limited sync", tone: "warn" };
+      const room = (typeof S !== "undefined" && S.room) || null;
+      const pb = room && room.playback;
+      if (!pb) return { key: "preparing", label: "Preparing playback", tone: "warn" };
+      if (pb.status === "waiting") return { key: "preparing", label: "Preparing playback", tone: "warn" };
+      if ((pb.updatedAt || 0) > PARTY.serverNow()) return { key: "waiting", label: "Waiting for everyone", tone: "acc" };
+      if (room.hold) return { key: "waiting", label: "Waiting for everyone", tone: "acc" };
+      if (pb.status !== "playing") return { key: "paused", label: "Paused by host", tone: "" };
+      if (S._bufStallAt) return { key: "catching", label: "Catching up", tone: "warn" };
+      const drift = PARTY.driftMs();
+      // "Synced" ONLY with measured evidence (a recent real drift sample).
+      // Connection success is NOT proof of synchronization.
+      if (drift != null && Math.abs(drift) < 1500) {
+        return { key: "synced", label: a.cap === "partial" ? "Synced (partial)" : "Synced", tone: a.cap === "partial" ? "warn" : "ok" };
+      }
+      return { key: "syncing", label: "Catching up", tone: "warn" };
+    } catch(e){ return { key: "unavailable", label: "Sync status unavailable", tone: "warn" }; }
+  }
+  function detailsHtml(){
+    const drift = PARTY.driftMs();
+    const kv = (k, v) => `<div class="p20-kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
+    return `<div class="p20-details">`
+      + kv("Round-trip latency", PARTY.rttMs() ? PARTY.rttMs() + " ms" : "Unknown")
+      + kv("Measured drift", drift == null ? "Unknown" : (drift >= 0 ? "+" : "") + drift + " ms")
+      + kv("Sync capability", (adapter().cap || "unknown"))
+      + kv("Backend protocol", "gen " + PARTY.proto())
+      + kv("Room sequence", String((S.room && S.room.playback && S.room.playback.seq) || 0))
+      + kv("Content session", String((S.room && S.room.playback && S.room.playback.sessionVersion) || 0))
+      + kv("Player generation", String(PARTY.loadGen()))
+      + kv("Last applied", (S.room && S.room.playback && S.room.playback.status) || "Unknown")
+      + `</div>`;
+  }
+
+  /* ---- dock visibility (pure presentation - no player touch) ---- */
+  function openDock(){
+    const d = el("partyDock"); if (!d) return;
+    d.classList.remove("hidden");
+    const g = el("watchGrid"); if (g) g.classList.add("party-layout");
+    rail = false; d.classList.remove("rail");
+    paint(true);
+  }
+  function closeDock(){
+    const d = el("partyDock"); if (d) d.classList.add("hidden");
+    const g = el("watchGrid"); if (g) g.classList.remove("party-layout");
+  }
+  function toggleDock(){ (el("partyDock") && !el("partyDock").classList.contains("hidden")) ? closeDock() : openDock(); }
+  function toggleRail(){
+    rail = !rail;
+    const d = el("partyDock"); if (d) d.classList.toggle("rail", rail);
+    try { const b = el("dockRailBtn"); if (b) b.textContent = rail ? "\u{2039}" : "\u{203A}"; } catch(e){}
+  }
+  function tab(t){
+    curTab = t;
+    ["chat", "people", "room"].forEach((x) => {
+      const p = el("dockPane" + x[0].toUpperCase() + x.slice(1));
+      if (p) p.classList.toggle("hidden", x !== t);
+      const b = el("dockTab" + x[0].toUpperCase() + x.slice(1));
+      if (b) { b.classList.toggle("on", x === t); b.setAttribute("aria-selected", x === t ? "true" : "false"); }
+    });
+  }
+
+  /* ---- chat rendering (grouped, timestamped, scroll-safe) ---- */
+  function dockChatRow(m, prev){
+    const mine = m.from === (S.selfId || "");
+    const cont = prev && prev.from === m.from && m.sys !== true
+      && ((m.ts || 0) - (prev.ts || 0) < 90000) && !prev.sys;
+    const t = new Date(m.ts || Date.now());
+    const hh = String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
+    if (m.sys) return `<div class="p20-msg sys"><span class="p20-mtext">${esc(m.text)}</span></div>`;
+    const ini = esc(String(m.name || "?").trim().slice(0, 2).toUpperCase());
+    return `<div class="p20-msg${mine ? " me" : ""}${cont ? " cont" : ""}">`
+      + `<span class="p20-ava${mine ? "" : " guest"}">${ini}</span>`
+      + `<div class="p20-mbody">${cont ? "" : `<div class="p20-mhead"><span class="p20-mname">${esc(m.name || "?")}${m.host ? ' <span class="p20-prole">host</span>' : ""}</span><span class="p20-mtime">${hh}</span></div>`}`
+      + `<div class="p20-mtext"${m.spoiler ? ' style="filter:blur(4px);cursor:pointer" onclick="this.style.filter=\'none\'"' : ""}>${esc(m.text || "")}</div></div></div>`;
+  }
+  function paintChatDock(){
+    const log = el("dockChatLog"); if (!log) return;
+    const list = PARTY.chatList();
+    const near = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+    let html = "";
+    for (let i = 0; i < list.length; i++) html += dockChatRow(list[i], list[i - 1]);
+    if (log.dataset.hash !== String(list.length) + ":" + (list.length ? list[list.length - 1].id : "")) {
+      log.innerHTML = html;
+      log.dataset.hash = String(list.length) + ":" + (list.length ? list[list.length - 1].id : "");
+      if (near) log.scrollTop = log.scrollHeight;
+    }
+  }
+  function afterChat(){
+    chatDirty = true;
+    const log = el("dockChatLog");
+    if (log && !log.classList.contains("hidden")) {
+      const near = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+      const btn = el("dockNewMsg");
+      if (btn && !near) btn.classList.remove("hidden");
+      else if (btn && near) btn.classList.add("hidden");
+    }
+    if (!paintT) paintT = setTimeout(() => { paintT = 0; try { paintChatDock(); } catch(e){} }, 120);
+  }
+  function jumpChat(){
+    const log = el("dockChatLog");
+    if (log) log.scrollTop = log.scrollHeight;
+    const btn = el("dockNewMsg"); if (btn) btn.classList.add("hidden");
+    const log2 = el("partyChatLog"); if (log2) log2.scrollTop = log2.scrollHeight;
+  }
+  function dockSend(){
+    const i = el("dockChatInput");
+    if (!i) return;
+    const v = i.value;
+    if (!v.trim()) return;
+    try { PARTY.sendChat(v); } catch(e){}
+    i.value = "";
+    jumpChat();
+  }
+  function dockKey(e){
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); dockSend(); }
+  }
+
+  /* ---- reactions (real protocol) ---- */
+  const REACTIONS = [["laugh", "\u{1F606}"], ["surprise", "\u{1F62E}"], ["love", "\u{1F60D}"], ["shock", "\u{1F631}"], ["applause", "\u{1F44F}"]];
+  function reactBar(){
+    return REACTIONS.map(([k, e]) => `<button class="p20-react" onclick="PARTYUI.react('${k}')" aria-label="React ${k}" title="${k}">${e}</button>`).join("");
+  }
+  function react(k){
+    try { PARTY.react(k); } catch(e){}
+    const box = el("dockPaneChat") || el("partyPanel");
+    if (!box) return;
+    try {
+      const fly = document.createElement("div");
+      fly.className = "p20-reactfly";
+      fly.style.cssText = "position:absolute;right:16px;bottom:96px;font-size:22px;z-index:80";
+      fly.textContent = (REACTIONS.find((r) => r[0] === k) || [])[1] || "";
+      box.style.position = box.style.position || "relative";
+      box.appendChild(fly);
+      setTimeout(() => { try { fly.remove(); } catch(e){} }, 1700);
+    } catch(e){}
+  }
+
+  /* ---- recent rooms (privacy-safe: code + display names only) ---- */
+  function noteRoom(){
+    try {
+      if (!inRoom() || !S.room) return;
+      const code = S.room.code;
+      if (!code || code === notedRoom) return;
+      notedRoom = code;
+      const list = readRecent().filter((r) => r.code !== code);
+      list.unshift({ code, roomName: S.room.name || "", at: Date.now() });
+      localStorage.setItem("streambox_party_recent", JSON.stringify(list.slice(0, 3)));
+    } catch(e){}
+  }
+  function readRecent(){
+    try { return JSON.parse(localStorage.getItem("streambox_party_recent") || "[]"); } catch(e){ return []; }
+  }
+  function paintResume(){
+    const box = el("partyResume"); if (!box) return;
+    const list = readRecent();
+    if (!list.length || inRoom()) { box.innerHTML = ""; return; }
+    box.innerHTML = `<div class="p20-card"><p class="p20-sec" style="margin-top:0">RECENT PARTY</p>`
+      + list.slice(0, 1).map((r) => `<div class="p20-row"><div style="flex:1;min-width:0"><p style="font-size:13px;font-weight:700;color:var(--p-text);margin:0">${esc(r.roomName || "Watch Party")}</p><p class="p20-hint" style="margin:0">Code ${esc(r.code)}</p></div>`
+        + `<button class="p20-btn" onclick="PARTYUI.rejoin('${esc(r.code)}')">Rejoin</button></div>`).join("")
+      + `</div>`;
+  }
+  function rejoin(code){
+    try {
+      const c = el("partyCode"); if (c) c.value = code;
+      PARTYUI.showJoin();
+      const pw = el("partyJoinPw"); if (pw) pw.classList.remove("hidden");
+    } catch(e){}
+  }
+
+  /* ---- loading / error states (real status only, never fake progress) ---- */
+  function paintState(){
+    const box = el("partyState"); if (!box) return;
+    const st = PARTY.status();
+    const err = PARTY.lastError();
+    if (inRoom() || (st !== "connecting" && st !== "reconnecting" && !err)) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+    box.classList.remove("hidden");
+    if (err && st !== "connecting" && st !== "reconnecting") {
+      box.innerHTML = `<div class="p20-state"><h3>Couldn't join the party</h3><p>${esc(err)}</p>`
+        + `<button class="p20-btn" onclick="PARTYUI.clearError()">Back</button></div>`;
+      return;
+    }
+    if (st === "reconnecting") {
+      box.innerHTML = `<div class="p20-state"><div class="p20-spin"></div><h3>Reconnecting to your party</h3>`
+        + `<p>Your connection was interrupted. Restoring the latest room state.</p></div>`;
+      return;
+    }
+    box.innerHTML = `<div class="p20-state"><div class="p20-spin"></div><h3>Joining the party</h3>`
+      + `<p>Connecting to the room and getting everyone's state.</p></div>`;
+  }
+  function clearError(){
+    try { if (S) S.lastError = ""; } catch(e){}
+    paintState();
+  }
+
+  /* ---- the master presentation paint (throttled, read-only) ---- */
+  function paint(force){
+    try {
+      const on = inRoom();
+      // sync chip (player bar) + panel pill - one truth, two surfaces
+      const s = syncState();
+      const chip = el("syncChip");
+      if (chip) {
+        chip.classList.toggle("hidden", !on);
+        chip.className = (chip.className || "").replace(/\b(ok|warn|err)\b/g, "").trim();
+        if (on && s.tone) chip.classList.add(s.tone);
+        const t = el("syncChipText"); if (t) t.textContent = s.label || "Party";
+      }
+      const pb2 = el("ctlPartyBtn");
+      if (pb2) pb2.classList.toggle("hidden", !on);
+      const pill = el("partySyncPill");
+      if (pill) {
+        pill.className = "p20-chip" + (on && s.tone ? " " + s.tone : "");
+        pill.textContent = on ? s.label : (PARTY.status() === "connecting" || PARTY.status() === "reconnecting" ? "CONNECTING" : "");
+      }
+      paintState();
+      paintResume();
+      noteRoom();
+      const d = el("partyDock");
+      if (on && d && !d.classList.contains("hidden")) {
+        const room = S.room;
+        const nm = el("dockRoomName"); if (nm) nm.textContent = room.name || "Watch Party";
+        const meta = el("dockRoomMeta");
+        if (meta) {
+          const c = room.content;
+          meta.textContent = (c ? (c.type === "tv" ? `S${c.season} E${c.episode}` : "Movie") + " \u{00B7} " : "")
+            + s.label + (isHost() ? " \u{00B7} host" : "");
+        }
+        // people pane: real participant data only
+        const pp = el("dockPeople");
+        if (pp) {
+          pp.innerHTML = (room.participants || []).map((p) => {
+            const health = (typeof PARTY.healthOf === "function") ? PARTY.healthOf(p) : "";
+            const ini = esc(String(p.name || "?").trim().slice(0, 2).toUpperCase());
+            const isHost2 = room.hostId === p.id;
+            const isCo = (room.cohosts || []).includes(p.id);
+            return `<div class="p20-person">`
+              + `<span class="p20-ava${isHost2 ? "" : " guest"}">${ini}</span>`
+              + `<div style="min-width:0"><div class="p20-pname">${esc(p.name || "Guest")}${p.id === S.selfId ? ' <span class="p20-prole">you</span>' : ""}`
+              + `${isHost2 ? ' <span class="p20-prole">host</span>' : (isCo ? ' <span class="p20-prole">co-host</span>' : "")}</div>`
+              + `<div class="p20-pmeta">${esc(health || (p.connected ? "Ready" : "Reconnecting"))}${p.muted ? " \u{1F507}" : ""}</div></div>`
+              + (isHost() && p.id !== S.selfId ? `<div class="p20-menu">`
+                  + `<button onclick="PARTYUI.promote('${p.id}',${!isCo})" title="${isCo ? "Demote" : "Make co-host"}" aria-label="${isCo ? "Demote" : "Make co-host"}">${isCo ? "\u{2606}" : "\u{2605}"}</button>`
+                  + `<button onclick="PARTYUI.kick('${p.id}','${esc(p.name || "guest")}')" title="Remove participant" aria-label="Remove participant">&#x2715;</button>`
+                  + `</div>` : "")
+              + `</div>`;
+          }).join("");
+        }
+        const dh = el("dockHint");
+        if (dh) {
+          const msgs = [];
+          try {
+            if (cutMismatch()) msgs.push("Different cut/audio \u{2014} position sync is approximate.");
+            if (sourceMismatch()) msgs.push("You're on a different source than the room \u{2014} match it for tight sync.");
+          } catch(e){}
+          dh.textContent = msgs.join(" ");
+          dh.classList.toggle("hidden", !msgs.length);
+        }
+        // room pane: sync details + invite + host controls (all real)
+        const sc = el("dockSyncCard");
+        if (sc) {
+          sc.innerHTML = `<div class="p20-row" style="margin:2px 0 8px"><span class="p20-chip ${s.tone}"><span class="p20-dot"></span>${esc(s.label)}</span>`
+            + `<button class="p20-btn" style="margin-left:auto;min-height:32px;font-size:11px" onclick="PARTYUI.toggleSyncDetails()">${detailsOpen ? "Hide details" : "Details"}</button></div>`
+            + (detailsOpen ? detailsHtml() : "");
+        }
+        const rc = el("dockRoomCard");
+        if (rc) {
+          rc.innerHTML = `<div class="p20-card" style="margin-top:8px">`
+            + `<div class="p20-row"><div style="flex:1"><p class="p20-hint" style="margin:0">ROOM CODE</p><p class="p20-code" style="font-size:18px;margin:2px 0 0">${esc(room.code || "")}</p></div>`
+            + `<button class="p20-btn" onclick="partyCopyInvite()">Invite</button></div>`
+            + `<div class="p20-row" style="margin-top:10px;flex-wrap:wrap">`
+            + `<button class="p20-btn" onclick="partyResync()">Resync</button>`
+            + `<button class="p20-btn" onclick="PARTYUI.openPanel()">Room panel</button>`
+            + `<button class="p20-btn" onclick="partyLeave()">Leave</button></div>`
+            + (isHost() ? `<div style="margin-top:12px"><p class="p20-sec">HOST CONTROLS</p>`
+                + `<div class="p20-seg" role="radiogroup" aria-label="Sync policy">`
+                + `<button class="${(room.waitMode !== "everyone") ? "on" : ""}" onclick="PARTYUI.setPolicy('move')" role="radio">Keep Playing</button>`
+                + `<button class="${(room.waitMode === "everyone") ? "on" : ""}" onclick="PARTYUI.setPolicy('everyone')" role="radio">Watch Together</button></div>`
+                + `<label class="p20-toggle"><input type="checkbox" ${room.allowControl ? "checked" : ""} onchange="PARTYUI.setCtl(this.checked)"> Guests can control playback</label>`
+                + `<button class="p20-btn danger wide" style="margin-top:8px" onclick="partyEndRoom()">End Party</button></div>` : "")
+            + `</div>`;
+        }
+        // reaction bar in the chat pane (respects the local opt-out)
+        const q = el("dockQuick");
+        if (q) q.innerHTML = PARTY.reactEnabled() ? reactBar() : `<p class="p20-hint">Reactions are off (your setting).</p>`;
+        paintChatDock();
+      }
+    } catch(e){ try { window.__p20err = String((e && e.stack) || e); } catch(e2){} }
+  }
+
+  /* ---- panel helpers (lobby tabs) ---- */
+  function showCreate(){
+    try {
+      const r = el("partyRoomName"); if (r) { r.focus(); r.scrollIntoView({ block: "nearest" }); }
+    } catch(e){}
+  }
+  function showJoin(){
+    try {
+      const r = el("partyCode"); if (r) { r.focus(); r.scrollIntoView({ block: "nearest" }); }
+    } catch(e){}
+  }
+  function setPolicy(mode){
+    try {
+      const t = el("partyPolicyTogether"), m = el("partyPolicyMove"), h = el("partyPolicyHint");
+      if (t) { t.classList.toggle("on", mode === "everyone"); t.setAttribute("aria-checked", String(mode === "everyone")); }
+      if (m) { m.classList.toggle("on", mode !== "everyone"); m.setAttribute("aria-checked", String(mode !== "everyone")); }
+      if (h) h.textContent = mode === "everyone"
+        ? "Watch Together waits for everyone to be ready and pauses the party if someone buffers - best for watching the same scenes together."
+        : "Keep Playing lets ready viewers continue while slower ones catch up on their own - best for keeping things moving.";
+      window._p20Policy = mode;
+      if (inRoom() && isHost()) PARTY.setPolicyFromUI(mode); // in-room host switch = immediate, authorized
+    } catch(e){}
+  }
+  function setCtl(on){ try { PARTY.sendSettings({ allowControl: !!on }); } catch(e){} }
+  function promote(id, up){ try { PARTY.sendRole(id, up ? "cohost" : "participant"); } catch(e){} }
+  function kick(id, name){
+    try {
+      if (!confirm("Remove " + name + " from the party?")) return;
+      PARTY.sendKick(id);
+    } catch(e){}
+  }
+  function toggleSyncDetails(){
+    detailsOpen = !detailsOpen;
+    const d = el("partyDock");
+    if (!d || d.classList.contains("hidden")) openDock();
+    tab("room");
+    paint(true);
+  }
+  function openPanel(){ try { partyOpen("join"); } catch(e){} }
+  function applyCreatePolicy(){
+    // honor the segmented choice made before the room existed (one-shot)
+    try {
+      if (window._p20Policy && inRoom() && isHost()) PARTY.setPolicyFromUI(window._p20Policy);
+      window._p20Policy = "";
+    } catch(e){}
+  }
+  return { openDock, closeDock, toggleDock, toggleRail, tab, afterChat, jumpChat, dockSend, dockKey,
+    react, rejoin, paint, showCreate, showJoin, setPolicy, setCtl, promote, kick, toggleSyncDetails,
+    clearError, applyCreatePolicy, syncState, detailsHtml, openPanel };
+})();
 function partyOpen(mode){ try { PARTY.openMode(mode); } catch(e){} }
 function partyClose(){ PARTY.close(); }
 function partyCreate(){ PARTY.create(); }
