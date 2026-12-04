@@ -2311,7 +2311,10 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   // presentation layer composes on the engine - never a second controller
   const composed = /const PARTYUI = \(function\(\)\{/.test(html) && /PARTY\.state/.test(html)
     && /PARTY\.sendSettings/.test(html) && /PARTY\.react\(/.test(html)
-    && /PARTYUI\.applyCreatePolicy\(\)/.test(html);
+    && /PARTYUI\.applyCreatePolicy\(\)/.test(html)
+    // no dead-spinner trap: every attempt ends in a usable form
+    && /armConnectWatch/.test(html) && /PARTY\.abandon\(\)/.test(html)
+    && /cancelJoin/.test(html) && /Back to lobby/.test(html);
   // no fabricated progress anywhere in the party states (no percent labels in
   // the state cards - real progress only, ever)
   const noFake = !/class="p20-state"[\s\S]{0,300}\d+%/.test(html);

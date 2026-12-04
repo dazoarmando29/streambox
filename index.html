@@ -1317,7 +1317,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 252; // bump every release alongside version.txt
+  const BUILD_NUM = 253; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -12129,10 +12129,22 @@ const PARTY = (() => {
             return;
           }
           if (m.error === "wrong_password") showJoinPw(true);
+          // a failed FRESH attempt must never leave the client "connecting"
+          // forever - stop pretending, clear the parked message, and let the
+          // lobby show the toast + stay usable (the reported dead spinner)
+          try { S.pending = null; } catch(e){}
+          if (S.status === "connecting") S.status = "idle";
+          paint();
           toast(map[m.error] || m.error);
         } else if (m.for === "chat") {
           if (m.error === "rate_limited") sysMsg("Slow down - chat is rate limited");
         } else {
+          // same contract for create/settings failures: an error always ends
+          // the connecting state (create is rate-limited per IP - the user
+          // must land back on a usable form, not a spinner)
+          try { S.pending = null; } catch(e){}
+          if (S.status === "connecting") S.status = "idle";
+          paint();
           toast(map[m.error] || ("Party: " + m.error));
         }
         return;
@@ -13106,10 +13118,14 @@ const PARTY = (() => {
        attaches the current movie/episode to the new room automatically */
     openMode(mode){
       const box = el("partyCreateBox");
+      const jbox = el("partyJoinBox");
       let isPlayer = false;
       try { isPlayer = !document.getElementById("watchView").classList.contains("hidden"); } catch(e){}
       const m = mode || (isPlayer ? "create" : "join");
+      // one card at a time (2.0 density fix) - but the chosen door must ALWAYS
+      // show its card: a join door with no join card was an empty lobby
       if (box) box.classList.toggle("hidden", m !== "create");
+      if (jbox) jbox.classList.toggle("hidden", m === "create");
       if (m === "create") {
         const rn = el("partyRoomName");
         if (rn && !rn.value) {
@@ -13148,6 +13164,18 @@ const PARTY = (() => {
     onLocalOpenWatch, onLocalMirror, roomSource, syncNow, cutMismatch, sourceMismatch, sourceName,
     onPlayerRecreate: playerRecreated,
     reportState,
+    /* abandon a hung/failing attempt and land back on the lobby (never leave
+       the user on an indefinite spinner) */
+    abandon(){
+      try {
+        S.want = false;
+        clearTimeout(S.rejoinT); clearTimeout(S.nextRetry);
+        try { if (S.ws) S.ws.close(); } catch(e){}
+        S.lastError = ""; // a cancelled attempt leaves no ghost error behind
+        teardownRoom();
+        paint();
+      } catch(e){}
+    },
     /* Watch Party 2.0 presentation hooks (read-mostly + safe actions).
        `state()` hands the live room-state object to the presentation layer -
        read-mostly access only; every mutation still goes through the engine. */
@@ -13512,28 +13540,82 @@ const PARTYUI = (function(){
   }
 
   /* ---- loading / error states (real status only, never fake progress) ---- */
+  let connectWatch = 0;
+  function armConnectWatch(){
+    // ONE watchdog per attempt - repaints must never re-arm it or the timer
+    // is pushed away forever and the spinner becomes indefinite again
+    if (connectWatch) return;
+    connectWatch = setTimeout(() => {
+      connectWatch = 0;
+      try {
+        if (inRoom()) return;
+        const st = PARTY.status();
+        if (st === "connecting" || st === "reconnecting") {
+          S.status = "idle";
+          S.lastError = "Couldn't reach the party server. Check your connection and try again.";
+          paint();
+        }
+      } catch(e){}
+    }, 15000);
+  }
+  function staleAttempt(){
+    // a dead attempt with nothing in flight must stop pretending to connect
+    try {
+      if (inRoom()) return;
+      const st = PARTY.status();
+      if (st !== "connecting" && st !== "reconnecting") return;
+      const ws = S.ws;
+      const dead = !ws || ws.readyState === 2 || ws.readyState === 3;
+      const retrying = !!(S.nextRetry || S.rejoinT);
+      if (dead && !retrying && !S.pending) {
+        S.status = "idle";
+        S.lastError = "Couldn't reach the party server. Check your connection and try again.";
+      }
+    } catch(e){}
+  }
+  function cancelJoin(){ try { PARTY.abandon(); } catch(e){} }
   function paintState(){
     const box = el("partyState"); if (!box) return;
+    staleAttempt();
     const st = PARTY.status();
     const err = PARTY.lastError();
-    if (inRoom() || (st !== "connecting" && st !== "reconnecting" && !err)) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+    const busy = st === "connecting" || st === "reconnecting";
+    if (inRoom() || (!busy && !err)) {
+      box.classList.add("hidden"); box.innerHTML = "";
+      clearTimeout(connectWatch); connectWatch = 0;
+      return;
+    }
     box.classList.remove("hidden");
-    if (err && st !== "connecting" && st !== "reconnecting") {
+    // an ERROR always wins over a busy spinner - the user must see WHY and
+    // always have a way out (the reported dead-spinner trap)
+    if (err) {
       box.innerHTML = `<div class="p20-state"><h3>Couldn't join the party</h3><p>${esc(err)}</p>`
-        + `<button class="p20-btn" onclick="PARTYUI.clearError()">Back</button></div>`;
+        + `<button class="p20-btn primary" onclick="PARTYUI.clearError()">Back to lobby</button></div>`;
+      clearTimeout(connectWatch); connectWatch = 0;
       return;
     }
-    if (st === "reconnecting") {
-      box.innerHTML = `<div class="p20-state"><div class="p20-spin"></div><h3>Reconnecting to your party</h3>`
-        + `<p>Your connection was interrupted. Restoring the latest room state.</p></div>`;
-      return;
-    }
-    box.innerHTML = `<div class="p20-state"><div class="p20-spin"></div><h3>Joining the party</h3>`
-      + `<p>Connecting to the room and getting everyone's state.</p></div>`;
+    box.innerHTML = st === "reconnecting"
+      ? `<div class="p20-state"><div class="p20-spin"></div><h3>Reconnecting to your party</h3>`
+        + `<p>Your connection was interrupted. Restoring the latest room state.</p>`
+        + `<button class="p20-btn" onclick="PARTYUI.cancelJoin()">Cancel</button></div>`
+      : `<div class="p20-state"><div class="p20-spin"></div><h3>Joining the party</h3>`
+        + `<p>Connecting to the room and getting everyone's state.</p>`
+        + `<button class="p20-btn" onclick="PARTYUI.cancelJoin()">Cancel</button></div>`;
+    armConnectWatch();
   }
   function clearError(){
-    try { if (S) S.lastError = ""; } catch(e){}
+    try {
+      if (!inRoom()) {
+        // "Back to lobby" = stop the ENTIRE attempt (retries included) and
+        // start over on a usable form - never let an auto-retry flip the
+        // status back to "connecting" behind the user's click
+        try { PARTY.abandon(); } catch(e){}
+        return;
+      }
+      S.lastError = "";
+    } catch(e){}
     paintState();
+    try { paint(); } catch(e){}
   }
 
   /* ---- the master presentation paint (throttled, read-only) ---- */
@@ -13628,6 +13710,15 @@ const PARTYUI = (function(){
         if (q) q.innerHTML = PARTY.reactEnabled() ? reactBar() : `<p class="p20-hint">Reactions are off (your setting).</p>`;
         paintChatDock();
       }
+      // lobby vs state-card exclusivity - self-sufficient so standalone
+      // repaints (watchdog, cancel, clearError) keep the lobby reachable
+      try {
+        const lg = el("partyLobby");
+        if (lg && !inRoom()) {
+          const sEl = el("partyState");
+          lg.classList.toggle("hidden", !!(sEl && !sEl.classList.contains("hidden")));
+        }
+      } catch(e){}
     } catch(e){ try { window.__p20err = String((e && e.stack) || e); } catch(e2){} }
   }
 
@@ -13685,7 +13776,7 @@ const PARTYUI = (function(){
   }
   return { openDock, closeDock, toggleDock, toggleRail, tab, afterChat, jumpChat, dockSend, dockKey,
     react, rejoin, paint, showCreate, showJoin, setPolicy, setCtl, promote, kick, toggleSyncDetails,
-    clearError, applyCreatePolicy, syncState, detailsHtml, openPanel };
+    clearError, cancelJoin, applyCreatePolicy, syncState, detailsHtml, openPanel };
 })();
 function partyOpen(mode){ try { PARTY.openMode(mode); } catch(e){} }
 function partyClose(){ PARTY.close(); }
