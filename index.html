@@ -314,6 +314,16 @@
      unclickable behind the layer. The bar wakes on mousemove (already wired);
      touch keeps the full tap grammar below. */
   @media (pointer: fine) { #playerBox.tap-catch #tapLayer { pointer-events: none; } }
+  /* FULLSCREEN HOVER FIX (desktop): a cross-origin iframe swallows mousemove,
+     so with the layer pointer-events:none the bar could NEVER be woken by
+     hovering over the picture (in fullscreen the picture IS the whole screen -
+     "there is no player to be found"). While the bar is hidden (hud-off) the
+     layer CATCHES the mouse again: moving it wakes the bar (mousemove bubbles
+     to playerBox -> pokeHud -> hud-off drops -> clicks flow to the provider),
+     and a stationary click wakes it via the tap grammar. The provider's own
+     buttons are therefore reachable the instant the bar is up - the previous
+     always-on catch that made them unclickable never comes back. */
+  @media (pointer: fine) { #playerBox.tap-catch.hud-off #tapLayer { pointer-events: auto; } }
   /* touch-through toggle (coarse pointers only): stands the layer down so the
      provider's own buttons are reachable; a floating pill returns to our bar.
      The maxTouchPoints class (set at boot) covers devices whose pointer media
@@ -1323,7 +1333,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 255; // bump every release alongside version.txt
+  const BUILD_NUM = 256; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -3632,9 +3642,11 @@ function purgeRetiredCaches(){
       }
       // tap on a VISIBLE bar always dismisses it (auto or summoned): the old
       // "extend the auto-bar" nuance read as "it shows and just stays" on
-      // phones - tap means toggle. The 300ms grace keeps double-tap seeks
-      // from hiding the bar too (the double-tap branch cancels this timer).
-      tapTimer = setTimeout(() => { hideHud(); }, 300);
+      // phones - tap means toggle. The grace MUST outlive the 320ms
+      // double-tap window (the old 300ms timer fired INSIDE it, so a slow
+      // double-tap seek hid the bar mid-seek); the double-tap branch still
+      // cancels this timer.
+      tapTimer = setTimeout(() => { hideHud(); }, 380);
     }, { passive: true });
   } catch(e){}
   try {
@@ -3645,6 +3657,15 @@ function purgeRetiredCaches(){
     try { const t = e.target; if (t && t.classList && t.classList.contains("row-scroll")) paintRowArrows(t); } catch(err){}
   }, true);
   window.addEventListener("resize", () => paintAllRowArrows());
+  // captions re-measure their bar lift when the layout changes (rotate,
+  // split-screen, fullscreen enter/exit) - a stale px lift pinned them at the
+  // wrong height after the bar reflowed
+  ["resize", "orientationchange"].forEach((ev) => window.addEventListener(ev, () => {
+    try {
+      const bar = document.getElementById("ctlBar");
+      capFloat(!!(bar && !bar.classList.contains("bar-hidden")));
+    } catch(e){}
+  }));
   document.addEventListener("wheel", (e) => {
     try {
       if (e.ctrlKey || e.metaKey) return; // pinch-zoom untouched
@@ -5097,6 +5118,7 @@ function maybeUpNext(){
     document.getElementById("upNextCMeta").textContent = nxt.runtime ? nxt.runtime + "m" : "";
     window._upNextEnd = 0; // Auto-next is OFF: no countdown, Play Next on demand
     document.getElementById("upNextCard").classList.remove("hidden");
+    capLiftRefresh(); // captions lift clear of the Up Next card
     tickUpNext();
     if (document.body.classList.contains("tv-mode") || document.body.classList.contains("tv-app")) {
       setTimeout(() => safeFocus(document.getElementById("upNextPlay2")), 80);
@@ -5120,6 +5142,7 @@ function hideUpNext(){
   clearTimeout(window._upNextT);
   window._upNextEnd = 0;
   try { document.getElementById("upNextCard").classList.add("hidden"); } catch(e){}
+  capLiftRefresh(); // card gone: captions settle back toward the bar
 }
 /* Resume prompt logic: reads OUR saved progress (the same store the Continue
    row uses). Explicit t (Continue row / reload) skips the ask; the player's
@@ -6614,6 +6637,9 @@ function renderList(){
     const bar = document.getElementById("ctlBar");
     bar.classList.add("bar-hidden");
     window._barFromTap = false;
+    // hud-off: the tap layer catches the mouse/touch again so a hover or a
+    // tap over the picture can wake the bar (desktop fullscreen fix)
+    try { document.getElementById("playerBox").classList.add("hud-off"); } catch(e){}
     try { capFloat(false); } catch(e){} // bar minimized: captions settle back
     try { document.getElementById("titleCard").classList.add("hidden"); } catch(e){}
   }
@@ -6626,6 +6652,7 @@ function renderList(){
     const bar = document.getElementById("ctlBar");
     const wasHidden = bar.classList.contains("bar-hidden");
     bar.classList.remove("bar-hidden");
+    try { document.getElementById("playerBox").classList.remove("hud-off"); } catch(e){}
     try { capFloat(true); } catch(e){} // bar up: captions float above it
     clearTimeout(window._idleT);
     let idle = 4000;
@@ -8900,6 +8927,23 @@ function subsRefreshForEpisode(){
   try { loadStoredSubs(); } catch(e){}
   try { wyzAutoSubs(); } catch(e){}
 }
+function migrateSubPos(o){
+  // ONE-TIME mobile fix: older builds defaulted captions to TOP on touch
+  // devices. Flip that old default to BOTTOM exactly once per stored file
+  // (posv:2 marks files written by this build) - a position the user picks
+  // afterwards always wins and is never touched again. Desktop files are
+  // left alone: "top" there was always a real user choice.
+  try {
+    if (!o) return;
+    const touch = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches)
+      || document.body.classList.contains("touch-capable");
+    const old = o.posv == null || o.posv < 2;
+    let mig = false;
+    if (touch && old && o.pos === "top") { o.pos = "bottom"; mig = true; }
+    o.posv = 2;
+    if (mig) { try { localStorage.setItem(subStorageKey(), JSON.stringify(o)); } catch(e){} } // persist THIS object (subFile not assigned yet)
+  } catch(e){}
+}
 function loadStoredSubs(){
   subFile = null;
   try {
@@ -8912,7 +8956,7 @@ function loadStoredSubs(){
         // K-dramas never restore a CHAIN file over VidBolt's own English subs
         // (manual files still restore — the escape hatch)
         const chain = o.src === "wyzie" || o.src === "tsdb" || o.src === "betaseries";
-        if (o.cues.length && !(isKDrama() && chain)) subFile = o;
+        if (o.cues.length && !(isKDrama() && chain)) { migrateSubPos(o); subFile = o; }
         else if (!o.cues.length) { try { localStorage.removeItem(subStorageKey()); } catch(e){} }
       }
     }
@@ -9006,7 +9050,11 @@ let capStyle = { size: 18, color: "white", bg: "semi" };
 /* caption default POSITION: phones get "top" (Netflix-style: out of the
    picture's dialogue area AND never under the control bar - the old bottom
    default clipped under the bar in landscape); desktop/TV keep "bottom". */
-const DEF_SUBPOS = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ? "top" : "bottom";
+// Caption default position: BOTTOM on every device. The old build defaulted
+// touch devices to "top" (to clear provider chrome) which read as "mobile
+// subtitles are at the top" - the picture's own convention is bottom, and the
+// bar-lift already floats them above the controls when those show.
+const DEF_SUBPOS = "bottom";
 try {
   const cs = JSON.parse(localStorage.getItem("streambox_cap_style") || "{}");
   if (cs && typeof cs === "object") {
@@ -9037,20 +9085,48 @@ function applyCapStyle(el, scale){
   el.style.padding = capStyle.bg === "none" ? "0" : "3px 10px";
 }
 function capFloat(barUp){
-  // the caption rides above the CONTROL BAR (its real measured height - the
-  // old % lift landed INSIDE the bar in landscape and the text clipped), and
-  // settles back to its own position when the bar minimizes again
+  // the caption rides above the PLAYER CHROME (the control bar's real measured
+  // height - the old % lift landed INSIDE the bar in landscape and the text
+  // clipped), and settles back to its own position when the chrome minimizes.
+  // CHROME-AWARE (2.0): the Skip pill and the Up Next card live in the same
+  // band (fixed bottom:148px) and were overlapped by lifted captions - the
+  // lift now clears whichever chrome is actually on screen.
+  // POSITION-AWARE (2.0): only a BOTTOM caption is anchored by inline bottom.
+  // The old code wrote bottom unconditionally, so top/center captions got a
+  // SECOND anchor too and the overlay box stretched between top% and bottom:
+  // the text then painted at the TOP of that stretched box ("subs at the top").
+  // CLAMPED (2.0): a tall bar on a short player (phone landscape) can never
+  // push the caption off the top edge of the picture.
   try {
     const ov = document.getElementById("capOverlay");
     if (!ov) return;
+    const pos = (typeof subFile !== "undefined" && subFile && subFile.pos) || "bottom";
     ov.classList.toggle("bar-lift", !!barUp);
-    if (barUp) {
-      const bar = document.getElementById("ctlBar");
-      const h = bar ? Math.round(bar.getBoundingClientRect().height) : 0;
-      ov.style.bottom = h > 0 ? (h + 18) + "px" : "";
+    if (barUp && pos === "bottom") {
+      const box = document.getElementById("playerBox");
+      const boxRect = box ? box.getBoundingClientRect() : null;
+      const bh = boxRect ? Math.round(boxRect.height) : 0;
+      let need = 0;
+      ["ctlBar", "skipFloat", "upNextCard"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el || el.classList.contains("hidden")) return;
+        const r = el.getBoundingClientRect();
+        if (!r.height) return;
+        need = Math.max(need, boxRect ? Math.round(boxRect.bottom - r.top) + 18 : Math.round(r.height) + 18);
+      });
+      const lift = bh > 0 ? Math.min(need, Math.round(bh * 0.7)) : need;
+      ov.style.bottom = need > 0 ? lift + "px" : "";
     } else {
-      ov.style.bottom = "";
+      ov.style.bottom = ""; // top/center ride the bar-lift CSS only
     }
+  } catch(e){}
+}
+function capLiftRefresh(){
+  // re-run the caption lift against whatever chrome is on screen right now
+  // (bar / Skip pill / Up Next card show and hide independently of cues)
+  try {
+    const bar = document.getElementById("ctlBar");
+    capFloat(!!(bar && !bar.classList.contains("bar-hidden")));
   } catch(e){}
 }
 function capSizeStep(d){
@@ -9156,7 +9232,10 @@ function subOffsetReset(){
 }
 function persistSubs(){
   if (!subFile) return;
-  try { localStorage.setItem(subStorageKey(), JSON.stringify(subFile)); } catch(e){}
+  try {
+    subFile.posv = 2; // migration stamp: positions saved by this build are user choices - never re-migrated
+    localStorage.setItem(subStorageKey(), JSON.stringify(subFile));
+  } catch(e){}
 }
 function paintSubsUI(){
   const chip = document.getElementById("subFileChip");
@@ -9308,6 +9387,13 @@ function paintCaps(force){
   ov.style.display = html ? "block" : "none";
   ov.classList.remove("cap-bottom", "cap-center", "cap-top");
   ov.classList.add("cap-" + ((subFile && subFile.pos) || "bottom"));
+  // the bar lift follows the position (bottom captions lift above the bar;
+  // top/center keep their own CSS anchors) - never leave a stale inline
+  // bottom from a previous position behind
+  try {
+    const bar2 = document.getElementById("ctlBar");
+    capFloat(!!(bar2 && !bar2.classList.contains("bar-hidden")));
+  } catch(e){}
   const pill = ov.querySelector(".cap-pill");
   if (pill) applyCapStyle(pill);
   // float when playing, settle when paused/minimized
@@ -9749,6 +9835,10 @@ function paintSkipPill(){
       const p = document.getElementById("ctlPlay");
       if (p && p.offsetParent) { try { p.focus({ preventScroll: true }); } catch(e){} }
     }
+    // the caption lift clears the pill too - but only re-measure on a real
+    // visibility CHANGE (this painter runs several times a second)
+    const vis = !fl.classList.contains("hidden");
+    if (vis !== window._skipVis) { window._skipVis = vis; capLiftRefresh(); }
   }
 }
 function autoSkipIntro(){
