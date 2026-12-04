@@ -168,6 +168,42 @@ const DRIVER = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
       say(!doc.getElementById('partyLobby').classList.contains('hidden'), 'Back to lobby restores the form',
         'state=' + (stBox.classList.contains('hidden') ? 'hidden' : 'shown') + ' status=' + win.eval('PARTY.status()') + ' err=' + win.eval('PARTY.lastError() || "none"'));
 
+      // ============ 12. SECURITY + CHAT UX (audit findings) ============
+      // a crafted participant name must NEVER break out of inline handlers
+      win.eval('PARTY.state.room = { code: "TEST01", name: "Audit", hostId: "pMe", cohosts: [], allowControl: true, chatEnabled: true, participants: [{ id: "pX", name: "x\\u0027);window.__pwned=1;//", connected: true, pstate: "ready", buffering: false }], playback: { status: "playing", position: 10, rate: 1, updatedAt: 0, sessionVersion: 1, seq: 1 } }; PARTY.state.selfId = "pMe"; PARTY.state.status = "in-room"; PARTYUI.openDock();');
+      await sleep(200);
+      var kickBtns = doc.querySelectorAll('#dockPeople .p20-menu button');
+      var kickBtn = kickBtns[kickBtns.length - 1];
+      var handler = kickBtn.getAttribute('onclick');
+      say(kickBtns.length >= 1, 'host menu renders for a hostile-named participant');
+      say(handler === "PARTYUI.kick('pX')", 'kick handler contains ONLY the id - no inlined name (injection surface closed)', 'handler=' + handler);
+      win.eval('window.confirm = function(){ return false; };'); // decline, no dialog
+      try { kickBtn.click(); } catch(e){}
+      await sleep(100);
+      say(win.eval('window.__pwned') === undefined, 'crafted name executes NOTHING (no XSS via participant names)');
+      // panel Enter-to-send (spy captures the text the composer submits)
+      win.eval('window.__sentTexts = []; PARTY.sendChat = function(){ window.__sentTexts.push(document.getElementById("partyChatInput").value); };');
+      var pci = doc.getElementById('partyChatInput');
+      pci.value = 'hello from the panel';
+      pci.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await sleep(100);
+      say(win.eval('window.__sentTexts.length > 0 && window.__sentTexts[0] === "hello from the panel"'), 'panel composer sends on Enter');
+      // both New Messages indicators are live (content must overflow to test)
+      var dlog = doc.getElementById('dockChatLog');
+      var filler = '';
+      for (var q = 0; q < 10; q++) filler += '<div class="p20-msg"><div class="p20-mbody"><div class="p20-mtext">filler line for scroll height in the chat log</div></div></div>';
+      dlog.innerHTML = filler;
+      dlog.style.height = '40px'; dlog.style.maxHeight = '40px'; dlog.style.overflowY = 'auto'; dlog.scrollTop = 0;
+      var plog = doc.getElementById('partyChatLog');
+      if (plog) { plog.innerHTML = filler; plog.style.height = '40px'; plog.style.maxHeight = '40px'; plog.style.overflowY = 'auto'; plog.scrollTop = 0; }
+      win.eval('PARTYUI.afterChat()');
+      await sleep(100);
+      var geo = 'dock: sh=' + dlog.scrollHeight + ' ch=' + dlog.clientHeight + ' st=' + dlog.scrollTop
+        + ' pane=' + (doc.getElementById('dockPaneChat').classList.contains('hidden') ? 'hidden' : 'shown');
+      say(!doc.getElementById('dockNewMsg').classList.contains('hidden'), 'dock New Messages indicator drives', geo);
+      say(!doc.getElementById('partyNewMsg').classList.contains('hidden'), 'panel New Messages indicator drives (was dead)', 'panel: sh=' + (plog ? plog.scrollHeight : '?') + ' ch=' + (plog ? plog.clientHeight : '?'));
+      win.eval('PARTY.state.room = null; PARTY.state.status = "idle"; PARTYUI.closeDock();');
+
       // ============ 11. Panel close returns to the door ============
       win.eval('partyClose();');
       say(doc.getElementById('partyPanel').classList.contains('hidden'), 'panel closes cleanly');
