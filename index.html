@@ -1317,7 +1317,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 253; // bump every release alongside version.txt
+  const BUILD_NUM = 254; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -2052,7 +2052,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
           <button id="partyNewMsg" class="p20-btn p20-newmsg hidden" onclick="PARTYUI.jumpChat()">New messages &#x2193;</button>
           <div id="partyQuick" class="p20-quick"></div>
           <div class="p20-composer">
-            <input id="partyChatInput" maxlength="300" placeholder="Say something..." class="p20-inp" style="flex:1;border-radius:999px">
+            <input id="partyChatInput" maxlength="300" placeholder="Say something..." class="p20-inp" style="flex:1;border-radius:999px" onkeydown="PARTYUI.panelKey(event)">
             <button id="partySpoilerBtn" onclick="partyToggleSpoiler()" aria-label="Mark as spoiler" title="Spoiler" class="p20-btn" style="min-width:44px;padding:0 12px">&#x1F576;</button>
             <button onclick="partySendChat()" class="p20-btn primary">Send</button>
           </div>
@@ -13459,14 +13459,22 @@ const PARTYUI = (function(){
   }
   function afterChat(){
     chatDirty = true;
-    const log = el("dockChatLog");
-    if (log && !log.classList.contains("hidden")) {
+    // BOTH chat surfaces get the New Messages affordance (the panel's was
+    // never driven before - a dead indicator)
+    ["dockChatLog", "partyChatLog"].forEach((id) => {
+      const log = el(id);
+      if (!log) return;
       const near = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
-      const btn = el("dockNewMsg");
-      if (btn && !near) btn.classList.remove("hidden");
-      else if (btn && near) btn.classList.add("hidden");
-    }
+      const btn = el(id === "dockChatLog" ? "dockNewMsg" : "partyNewMsg");
+      if (btn) btn.classList.toggle("hidden", near);
+    });
     if (!paintT) paintT = setTimeout(() => { paintT = 0; try { paintChatDock(); } catch(e){} }, 120);
+  }
+  function panelKey(e){
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      try { partySendChat(); } catch(e){}
+    }
   }
   function jumpChat(){
     const log = el("dockChatLog");
@@ -13666,7 +13674,7 @@ const PARTYUI = (function(){
               + `<div class="p20-pmeta">${esc(health || (p.connected ? "Ready" : "Reconnecting"))}${p.muted ? " \u{1F507}" : ""}</div></div>`
               + (isHost() && p.id !== S.selfId ? `<div class="p20-menu">`
                   + `<button onclick="PARTYUI.promote('${p.id}',${!isCo})" title="${isCo ? "Demote" : "Make co-host"}" aria-label="${isCo ? "Demote" : "Make co-host"}">${isCo ? "\u{2606}" : "\u{2605}"}</button>`
-                  + `<button onclick="PARTYUI.kick('${p.id}','${esc(p.name || "guest")}')" title="Remove participant" aria-label="Remove participant">&#x2715;</button>`
+                  + `<button onclick="PARTYUI.kick('${p.id}')" title="Remove participant" aria-label="Remove participant">&#x2715;</button>`
                   + `</div>` : "")
               + `</div>`;
           }).join("");
@@ -13710,14 +13718,16 @@ const PARTYUI = (function(){
         if (q) q.innerHTML = PARTY.reactEnabled() ? reactBar() : `<p class="p20-hint">Reactions are off (your setting).</p>`;
         paintChatDock();
       }
-      // lobby vs state-card exclusivity - self-sufficient so standalone
-      // repaints (watchdog, cancel, clearError) keep the lobby reachable
+      // lobby vs state-card vs room visibility - self-sufficient so standalone
+      // repaints (watchdog, cancel, clearError, openDock) always reflect the
+      // true phase (PARTY.paint runs the same rules for its own repaints)
       try {
         const lg = el("partyLobby");
-        if (lg && !inRoom()) {
-          const sEl = el("partyState");
-          lg.classList.toggle("hidden", !!(sEl && !sEl.classList.contains("hidden")));
-        }
+        const rm = el("partyRoom");
+        const sEl = el("partyState");
+        const stateUp = !!(sEl && !sEl.classList.contains("hidden"));
+        if (lg && !inRoom()) lg.classList.toggle("hidden", stateUp);
+        if (rm) rm.classList.toggle("hidden", !inRoom());
       } catch(e){}
     } catch(e){ try { window.__p20err = String((e && e.stack) || e); } catch(e2){} }
   }
@@ -13753,8 +13763,13 @@ const PARTYUI = (function(){
   }
   function setCtl(on){ try { PARTY.sendSettings({ allowControl: !!on }); } catch(e){} }
   function promote(id, up){ try { PARTY.sendRole(id, up ? "cohost" : "participant"); } catch(e){} }
-  function kick(id, name){
+  function kick(id){
     try {
+      // SECURITY: the name is resolved HERE from real state - never inlined
+      // into onclick (HTML attribute entities decode before the inline JS
+      // parses, so a crafted participant name could break out of the string)
+      const p = ((S.room && S.room.participants) || []).find((x) => x.id === id);
+      const name = (p && p.name) || "this participant";
       if (!confirm("Remove " + name + " from the party?")) return;
       PARTY.sendKick(id);
     } catch(e){}
@@ -13774,7 +13789,7 @@ const PARTYUI = (function(){
       window._p20Policy = "";
     } catch(e){}
   }
-  return { openDock, closeDock, toggleDock, toggleRail, tab, afterChat, jumpChat, dockSend, dockKey,
+  return { openDock, closeDock, toggleDock, toggleRail, tab, afterChat, jumpChat, dockSend, dockKey, panelKey,
     react, rejoin, paint, showCreate, showJoin, setPolicy, setCtl, promote, kick, toggleSyncDetails,
     clearError, cancelJoin, applyCreatePolicy, syncState, detailsHtml, openPanel };
 })();

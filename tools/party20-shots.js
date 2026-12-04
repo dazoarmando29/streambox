@@ -36,6 +36,25 @@ const DRIVER = (mode) => `<!DOCTYPE html><html><head><meta charset="utf-8"></hea
         if (mode === "tv") doc.body.classList.add("tv-mode");
         if (mode === "lobby") { win.eval('partyOpen("join")'); }
         else if (mode === "create") { win.eval('partyOpen("create")'); win.eval('PARTYUI.showCreate()'); }
+        else if (mode === "loading") { win.eval('partyOpen("join")'); win.eval('PARTY.state.status = "connecting"; PARTYUI.paint();'); }
+        else if (mode === "errorstate") { win.eval('partyOpen("join")'); win.eval('PARTY.state.status = "idle"; PARTY.state.lastError = "Wrong room password."; PARTYUI.paint();'); }
+        else if (mode === "reconnecting") { win.eval('partyOpen("join")'); win.eval('PARTY.state.status = "reconnecting"; PARTYUI.paint();'); }
+        else if (mode === "cinema") {
+          // real room + real dock, then the real cinema mode
+          doc.getElementById("partyName").value = "Alex";
+          win.eval('partyOpen("join")');
+          fetch('/_code').then(function(r){ return r.text(); }).then(function(code){
+            doc.getElementById("partyCode").value = (code || "").trim();
+            win.eval('partyJoinCode()');
+            var iv = setInterval(function(){
+              if (win.eval('PARTY.inRoom()')) {
+                clearInterval(iv);
+                win.eval('PARTYUI.openDock()');
+                setTimeout(function(){ win.eval('try { enterVideoFs(); } catch(e){}'); }, 400);
+              }
+            }, 150);
+          }).catch(function(){});
+        }
         else {
           // room modes: JOIN the puppet's REAL room (created up-front by the
           // capture server) - the snapshot already carries the real guest +
@@ -279,6 +298,10 @@ function shot(name, mode, w, h) {
     ["08-room-tablet", "room", 820, 1180],
     ["09-room-tv-1080p", "room", 1920, 1080], // tv=1 via mode mapping below
     ["10-lobby-mobile", "lobby", 390, 844],
+    ["11-loading-state", "loading", 1920, 1080],
+    ["12-error-state", "errorstate", 1920, 1080],
+    ["13-reconnecting-state", "reconnecting", 1920, 1080],
+    ["14-cinema-mode", "cinema", 1920, 1080],
   ];
   let ok = 0;
   for (const [name, mode, w, h] of jobs) {

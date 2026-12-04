@@ -212,7 +212,15 @@ const DRIVER = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
         for (var j = 0; j < 6; j++) doc.dispatchEvent(new Event('fullscreenchange'));
         say(doc.body.classList.contains('video-fs') === false, 'duplicate fullscreenchange events never re-enter cinema');
 
-        done();
+        // ============ 6. BUG-004: leaving the player disposes cleanly ============
+        log.length = 0;
+        win.eval('try { goHome({ preventDefault: function(){} }); } catch(e){}');
+        setTimeout(function(){
+          var afterLeave = log.slice();
+          say(afterLeave.length === 0, 'leaving the player sends ZERO playback commands afterwards', afterLeave.join(','));
+          say(doc.getElementById('watchView').classList.contains('hidden'), 'player view is left behind (no background playback)');
+          done();
+        }, 6000);
       }, 121000);
     } catch(e) {
       say(false, 'harness error', String(e && e.message));
