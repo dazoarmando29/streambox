@@ -1128,7 +1128,7 @@
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 249; // bump every release alongside version.txt
+  const BUILD_NUM = 250; // bump every release alongside version.txt
 /* every catalog call goes through our own Worker (streambox-api) — the TMDB
    key lives server-side there, so page source carries NO keys at all. */
 const TMDB_BASE = "https://streambox-api.dazoarmando.workers.dev/api/tmdb/3";
@@ -11935,10 +11935,30 @@ const PARTY = (() => {
     }, 1200);
   }
   function onLocalSeek(t){
-    // deliberate seeks (bar drag, skip pills, -10/+30) always reach the room
+    // deliberate seeks (bar drag, skip pills, -10/+30) always reach the room.
+    // RAPID scrubs coalesce: one wire message on the leading edge, one
+    // trailing send of the FINAL position at most 150ms later - a drag must
+    // never flood the hub with intermediate positions, and the last position
+    // must always win ("dragging the timeline causes inconsistent playback").
     if (!inRoom() || !canControl()) return;
+    const pos = Math.max(0, Math.floor(t || 0));
+    S._seekQ = pos;
     S._localSentAt = Date.now();
-    send({ t: "playback", action: "seek", position: Math.max(0, Math.floor(t || 0)), sessionVersion: S.room.playback.sessionVersion });
+    if (S._seekSendT) return; // a trailing flush is already scheduled - it takes the latest
+    const sv = S.room.playback.sessionVersion;
+    send({ t: "playback", action: "seek", position: pos, sessionVersion: sv });
+    S._seekLastSent = pos;
+    S._seekSendT = setTimeout(() => {
+      S._seekSendT = 0;
+      try {
+        if (!inRoom() || !canControl()) return;
+        if (S._seekQ !== S._seekLastSent) {
+          S._localSentAt = Date.now();
+          send({ t: "playback", action: "seek", position: S._seekQ, sessionVersion: S.room.playback.sessionVersion });
+          S._seekLastSent = S._seekQ;
+        }
+      } catch(e){}
+    }, 150);
   }
   function detectContentChange(){
     if (!inRoom() || !isHost() || suppressLocalEcho()) return;
@@ -12037,6 +12057,7 @@ const PARTY = (() => {
     S._loadGen = (S._loadGen || 0) + 1;
     if (S._rateT) { clearTimeout(S._rateT); S._rateT = null; }
     if (S._syncT) { clearTimeout(S._syncT); S._syncT = null; }
+    if (S._seekSendT) { clearTimeout(S._seekSendT); S._seekSendT = 0; } // no stale scrub onto new content
     clearTimeout(_gateT); _gateT = 0;
     S._bufStallAt = 0;
     S._lastCur = undefined;
@@ -12051,6 +12072,16 @@ const PARTY = (() => {
     S._bufStallAt = 0;
     S._lastCur = undefined;
     bufPill(false);
+    // the NEW player must land on the room timeline again ("switching
+    // streaming servers creates synchronization problems"): reset readiness
+    // so it re-announces, and reconcile from the latest authoritative
+    // snapshot once the replacement actually produces media (syncToRoom
+    // waits internally and never starts late-joiners at 00:00).
+    S._lastSt = "";
+    if (inRoom()) {
+      clearTimeout(S._syncT);
+      S._syncT = setTimeout(() => { try { syncToRoom(); } catch(e){} }, 900);
+    }
   }
 
   let _gateT = 0;
@@ -12122,8 +12153,11 @@ const PARTY = (() => {
     // a room-driven action supersedes any pending local rate nudge - an old
     // restore timer must never fight the room's newer intent
     if (S._rateT) { clearTimeout(S._rateT); S._rateT = null; }
+    // an explicit PAUSE always lands and cancels any pending scheduled start
+    // ("a delayed scheduled-start must not override a more recent host pause")
+    if (action === "pause") { clearTimeout(_gateT); _gateT = 0; }
     const gateAt = pb && pb.updatedAt ? pb.updatedAt : 0;
-    if (pb && pb.status === "playing" && gateAt > serverNow() + 300) {
+    if (action !== "pause" && pb && pb.status === "playing" && gateAt > serverNow() + 300) {
       scheduleGate(); // scheduled start - hold everyone at the gate
       return;
     }
@@ -12155,11 +12189,14 @@ const PARTY = (() => {
     } catch(e){}
     // CONFIRM the player actually performed the action (a dropped postMessage
     // used to leave one device drifting while the UI claimed compliance) -
-    // one quiet retry, never a loop
+    // one quiet retry, never a loop. NEVER over a NEWER local command: if the
+    // viewer pressed pause/play after this room event, their press wins
+    // ("playback resumes after being paused" class).
     try {
       const gen = S._loadGen || 0;
       setTimeout(() => {
         if (!inRoom() || (S._loadGen || 0) !== gen) return;
+        if (Date.now() < (S._localSentAt || 0) + 1200) return; // viewer spoke since
         const a2 = adapter();
         if (a2.cap === "coordinated" || !a2.seek) return;
         if (action === "pause" && !a2.paused() && a2.pause && !suppressLocalEcho()) a2.pause();
@@ -12189,11 +12226,14 @@ const PARTY = (() => {
     const pb = S.room.playback;
     if (!pb || pb.status !== "playing") {
       // the room is PAUSED and this player still runs = a lost/late pause
-      // event ("one of us paused and it kept playing"). Controllers follow
-      // the room's pause; VidRift (no pause API) is the honest limit.
+      // event ("one of us paused and it kept playing"). EVERYONE follows the
+      // room's pause - compliance is not a control privilege (the old
+      // canControl() check left guests without control permission playing
+      // forever = "host pause does not consistently pause everyone"). VidRift
+      // (no pause API) is the honest limit.
       try {
         if (pb && pb.status === "paused" && !a.paused() && a.pause && a.cap === "full"
-            && !suppressLocalEcho() && canControl()) {
+            && !suppressLocalEcho()) {
           a.pause();
         }
       } catch(e){}
@@ -12206,10 +12246,11 @@ const PARTY = (() => {
     // the PREVIOUS episode's room timeline used to seek the new player to the
     // old episode's end (clamped -> `ended` -> the room lurched a whole step)
     if (!pastSyncGrace()) return;
-    // a LOCAL pause on a bridge with no pause API is a deliberate user action
-    // (the player itself is the only pause control) - correcting drift there
-    // would force-resume them every few seconds. Never yank a paused viewer.
-    if (a.paused() && a.cap === "partial") return;
+    // a LOCAL pause on ANY bridge is a deliberate user action - correcting
+    // drift there force-resumes a paused viewer ("playback resumes after
+    // being paused"). Never yank a paused player; explicit room commands
+    // still reach it through applyPlayback.
+    if (a.paused()) return;
 
     // ---- real buffering detection (a stalled clock while the room plays) ----
     const cur = a.pos();

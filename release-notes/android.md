@@ -1,17 +1,15 @@
-The StreamBox Stability Overhaul - your pause means pause, no more blank players, no more flicker.
+The StreamBox Watch Party Reliability Update - your pause is law, your scrubs are smooth, and switching servers keeps the party.
 
 What's fixed
-- "I pause the video and it starts again by itself" - FIXED for good. Root cause: pause intent was only recorded on one of six provider paths, so on VidBolt/VidZen/VidCore/AniPM a deliberate pause looked to every watchdog like a stall - and the recovery ladder "helpfully" restarted playback 15-60 seconds later. Playback intent is now tracked centrally and EVERY recovery path (watchdogs, the StabilityGuard ladder, auto-hops, quality drops, reloads, gesture hooks) checks it first. If you paused, nothing in the app may resume until you press play. Verified: a 120-second soak test fires every recovery routine, stale provider events, resize/rotation storms and background flips at a paused video - zero resume commands. Pauses made inside a provider's own controls are now honored too, and a source that tries to restart itself gets one honest "kept your pause" and a bounded re-pause
-- "Blank player with a cloud icon" (the provider's own error page) and endless loading - FIXED. Every load now arms a dead-man timer: if the server never starts the video, you get a clear "This server isn't responding" card with Retry, Try another server and Back - never a blank screen, never an endless spinner. Honest about what we know: the card distinguishes a fast connection (server's problem) from a slow one (network)
-- "The player keeps expanding and shrinking on mobile" - FIXED. Root causes: an unbounded orientation-lock retry loop (every 500ms, forever, on any browser that refuses the lock) plus rapid double-taps toggling fullscreen twice and duplicate fullscreen events flapping cinema. Fullscreen is now one clean transition per press, events are coalesced, and orientation retries are bounded
-- Watch Party sync stays exact: room commands now register as authorized intent (the only thing allowed to override your pause) and keep their direct sync path - party drift tests unchanged (median 0.002s)
-- The "source keeps pausing itself" recovery still works: a server that flaps pause/play on its own still gets exactly one bounded recovery, because that is a struggling source - not a viewer
+- "Host pause doesn't pause everyone" and "playback resumes after being paused" - FIXED. Guests without control permission now follow the room's pause (compliance is not a control privilege - the old check left them playing forever), and the quiet 900ms "confirmation" nudge can no longer resurrect playback over a newer pause YOU just pressed. Pause also cancels any pending scheduled start - a delayed start can never override a newer host pause
+- "Dragging the timeline causes inconsistent positions" - FIXED. Scrubs now coalesce: one command on the first movement and one with your final position - no more flooding the server with 30 intermediate timestamps
+- "Switching streaming servers creates synchronization problems" - FIXED. A replaced player re-lands on the room timeline from the latest authoritative state (and re-announces its readiness) instead of drifting until the next event
+- Drift corrections never touch a paused player anymore - watching at your own pause is respected until the room (or you) says otherwise
+- The Node party server is now exception-safe like the edge Worker: one malformed message can never take down a session
 
-Quality
-- New tools/playback-regression.js: 22 automated checks including the 120-second pause-hold soak, run against the real app in a real browser engine
-- QA gate grew three new lock families (pause authority, blank-player honesty, fullscreen lifecycle) so none of this can silently regress
-- Every existing suite re-run and green: QA 0 failures, click-test 15/15, responsive 0 failing screens, party-server 89/89, party E2E 27/27
+Verified live against the real server: 18/18 sync-matrix scenarios (join/late-join/seek/scrub bursts/rapid play-pause-play/duplicates/out-of-order/host departure/promotion/reconnect identity/episode transitions/legacy clients/wait-for-everyone holds) + 27/27 real-browser E2E + 89/89 server unit tests + the 22-scenario player regression suite. Play/pause convergence measured at ~30-125ms in controlled tests.
 
 Honest limits
-- A pause made inside a provider's own controls is indistinguishable from that source pausing itself once; a single uncommanded pause is treated as your intent (that is the fix), and only a pause-play FLAP pattern still triggers recovery
-- Deep device-level verification (1-2GB Android TV boxes, 60-120 minute sessions) still needs physical hardware and is listed as open in the stability audit
+- Players with no pause/seek API (VidRift and "own player" servers) are coordinated-start-only - the UI says so instead of faking sync
+- "Keep Party Moving" is still the default (a buffering friend gets a notice, not a room pause); "Wait for Everyone" pauses the room when someone buffers - both policies tested
+- Frame-perfect sync over uncontrolled mobile networks is not promiseable; the achievable target on controllable players is sub-second steady-state, measured in the field

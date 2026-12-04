@@ -92,6 +92,9 @@ function createPartyServer(opts = {}) {
     send(ws, { t: "welcome", participantId: p.id, token: p.token, serverTs: Date.now(), proto: 2 });
 
     ws.on("message", (data, isBinary) => {
+      // exception safety (Worker parity): one malformed message or a handler
+      // bug must never take down the process - answer bad_message instead
+      try {
       if (isBinary) { send(ws, { t: "error", error: "bad_message" }); return; }
       const raw = data.toString();
       if (raw.length > LIMITS.MAX_MSG_BYTES) { send(ws, { t: "error", error: "bad_message" }); return; }
@@ -304,15 +307,20 @@ function createPartyServer(opts = {}) {
         default:
           send(ws, { t: "error", error: "bad_message" });
       }
+      } catch (e) {
+        try { send(ws, { t: "error", error: "bad_message" }); } catch (_) {}
+      }
     });
 
     ws.on("close", () => {
+      try {
       const rid = p.roomId;
       if (!rid) return;
       // conn-guarded: a replaced ghost socket closing must never evict the
       // live seat it was replaced by
       const r = rooms.disconnect(rid, p.id, ws);
       broadcast(rid, r.events || [], p.id);
+      } catch (e) {}
     });
 
     ws.on("error", () => {});
