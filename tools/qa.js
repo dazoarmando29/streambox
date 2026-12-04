@@ -2153,16 +2153,23 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   // provider messages without pulling captions backward, correct slow media
   // clocks smoothly, and snap only on genuine jumps. Regression = the
   // "subtitles delayed / sometimes early" bug on any title.
-  const rateAware = /function capNow[\s\S]{0,3200}\* rate/.test(html);
-  const noYank = /function capNow[\s\S]{0,3600}c\.lag/.test(html)
+  const rateAware = /function capNow[\s\S]{0,4500}\* rate/.test(html);
+  const noYank = /function capNow[\s\S]{0,5000}c\.lag/.test(html)
     && /never a yank/.test(html)
-    && /function capNow[\s\S]{0,3800}est < c\.last/.test(html); // absolute monotonic clamp
-  const snap = /function capNow[\s\S]{0,3800}Math\.abs\(innov\) > 2\.5/.test(html);
-  const pausedTruth = /function capNow[\s\S]{0,3200}pState\.paused \|\| pState\.seeking/.test(html);
-  const tickerIntact = /(subMapTime\(capNow\(\)\)|capNow\(\) \+ \(subFile\.offset)/.test(html) && /\}, 150\);/.test(html);
-  if (rateAware && noYank && snap && pausedTruth && tickerIntact)
-    ok("subtitle clock is a staleness-aware estimator: rate-correct, never yanked by late messages, smooth catch-up, snap on seeks");
-  else bad("capNow must be the staleness-aware media-clock estimator (rate free-run, lag compensation, smooth correction, jump snap)");
+    && /function capNow[\s\S]{0,5200}est < c\.last/.test(html); // bounded monotonic guard
+  const snap = /function capNow[\s\S]{0,5200}Math\.abs\(innov\) > 2\.5/.test(html);
+  const pausedTruth = /function capNow[\s\S]{0,4500}pState\.paused \|\| pState\.seeking/.test(html);
+  // v5 guarantees: monotonic elapsed time (clock-change immune), stale/
+  // out-of-order message rejection, bounded backward creep (overshoot heals
+  // instead of pinning forever)
+  const v5 = /performance\.now\) \? performance\.now\(\) : Date\.now\(\)/.test(html)
+    && /backward && !pState\.seeking/.test(html)
+    && /maxBack/.test(html);
+  const tickerIntact = /(subMapTime\(capNow\(\)\)|capNow\(\) \+ \(subFile\.offset)/.test(html)
+    && /function capTick/.test(html) && /setTimeout\(capTick/.test(html); // ONE adaptive timer
+  if (rateAware && noYank && snap && pausedTruth && tickerIntact && v5)
+    ok("subtitle clock is a staleness-aware estimator v5: rate-correct, monotonic-clock, rejects stale messages, bounded backward heal (no permanent pinning), smooth catch-up, snap on seeks, one adaptive caption timer");
+  else bad("capNow must be the staleness-aware media-clock estimator (rate free-run, lag compensation, smooth correction, jump snap, monotonic elapsed time, stale-message rejection, bounded backward creep) with a single adaptive caption ticker");
 }
 
 /* ---------- 171. smart subtitle chooser: weighted + honest ---------- */
@@ -2190,7 +2197,7 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
 {
   const guard = /function subSyncLoad[\s\S]{0,600}m\.fp !== subFingerprint\(\)/.test(html);
   const versioned = /m\.v !== SUB\.memoryVersion/.test(html);
-  const reset = /function subSyncReset\(/.test(html) && /Reset Synchronization/.test(html);
+  const reset = /function subSyncReset\(/.test(html) && /subSyncReset\(\)"[^>]*>Reset/.test(html);
   const rebind = /function subSyncReevaluate\(/.test(html);
   if (guard && versioned && reset && rebind)
     ok("subtitle sync memory is release-fingerprint guarded, versioned, bounded and resettable - never carried across releases");

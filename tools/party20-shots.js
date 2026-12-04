@@ -55,6 +55,11 @@ const DRIVER = (mode) => `<!DOCTYPE html><html><head><meta charset="utf-8"></hea
             }, 150);
           }).catch(function(){});
         }
+        else if (mode === "subs" || mode === "tvsubs") {
+          if (mode === "tvsubs") doc.body.classList.add("tv-mode");
+          win.eval('openSettings();');
+          setTimeout(function(){ win.eval('setTab("subs");'); }, 300);
+        }
         else {
           // room modes: JOIN the puppet's REAL room (created up-front by the
           // capture server) - the snapshot already carries the real guest +
@@ -302,10 +307,13 @@ function shot(name, mode, w, h) {
     ["12-error-state", "errorstate", 1920, 1080],
     ["13-reconnecting-state", "reconnecting", 1920, 1080],
     ["14-cinema-mode", "cinema", 1920, 1080],
+    ["15-settings-sync-desktop", "subs", 1920, 1080],
+    ["16-settings-sync-mobile", "subs", 390, 844],
+    ["17-settings-sync-tv-1080p", "tvsubs", 1920, 1080],
   ];
   let ok = 0;
   for (const [name, mode, w, h] of jobs) {
-    const m = name.includes("-tv-") ? "tv" : mode;
+    const m = (mode === "room" && name.includes("-tv-")) ? "tv" : mode;
     if (await shot(name, m, w, h)) ok++;
   }
   console.log("\nparty20-shots: " + ok + "/" + jobs.length + " captured");
