@@ -2282,5 +2282,21 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   else bad("ctlFullscreen must coalesce rapid taps (450ms), _fsSync must debounce duplicate events, and lockLandscape retries must be bounded - the unbounded 500ms orientation loop was the mobile expand/shrink class");
 }
 
+/* ---------- 179. Watch Party: pause authority + scrub + recreate contract ---------- */
+{
+  const roomPause = /pb && pb\.status === "paused" && !a\.paused\(\) && a\.pause && a\.cap === "full"\s*\n\s*&& !suppressLocalEcho\(\)\)/.test(html)
+    && !/pb && pb\.status === "paused"[\s\S]{0,120}canControl\(\)/.test(html); // compliance is NOT a control privilege
+  const confirmRetry = /setTimeout\(\(\) => \{\s*\n\s*if \(!inRoom\(\) \|\| \(S\._loadGen \|\| 0\) !== gen\) return;\s*\n\s*if \(Date\.now\(\) < \(S\._localSentAt \|\| 0\) \+ 1200\) return;/.test(html);
+  const noYank = /function driftTick\(\)\{[\s\S]{0,2200}if \(a\.paused\(\)\) return;/.test(html);
+  const gate = /if \(action === "pause"\) \{ clearTimeout\(_gateT\); _gateT = 0; \}/.test(html)
+    && /if \(action !== "pause" && pb && pb\.status === "playing" && gateAt > serverNow\(\) \+ 300\)/.test(html);
+  const scrub = /S\._seekSendT/.test(html) && /S\._seekQ/.test(html) && /_seekLastSent/.test(html);
+  const recreate = /function playerRecreated\(\)\{[\s\S]{0,700}syncToRoom\(\)/.test(html)
+    && /_seekSendT\) \{ clearTimeout\(S\._seekSendT\)/.test(html);
+  if (roomPause && confirmRetry && noYank && gate && scrub && recreate)
+    ok("Watch Party sync contract: room pause reaches EVERYONE, newer local commands beat confirm-retries, paused viewers are never yanked, pause cancels pending starts, scrubs coalesce, player swaps re-land on the room timeline");
+  else bad("Watch Party client must: enforce room pause without canControl(), skip applyPlayback confirms over newer local commands, never drift-correct a paused player, cancel _gateT on pause (gate never swallows pause), coalesce scrubs (_seekSendT/_seekQ), and reconcile after playerRecreated");
+}
+
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
 process.exit(fails ? 1 : 0);
