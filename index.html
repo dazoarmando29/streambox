@@ -1101,8 +1101,16 @@
   --p-r1:8px; --p-r2:12px; --p-r3:16px; --p-r4:22px;
 }
 /* ---- entry + lobby dialog (the modal surface) ---- */
+/* Self-sufficient sizing (never trust arbitrary Tailwind utilities - the
+   prebuilt tailwind.css lacks them): the panel MUST stay inside the
+   viewport with its own scroll, header pinned. */
 #partyPanel .glass.p20{ background:linear-gradient(180deg,#141C28,#0D141D); border:1px solid var(--p-line);
-  border-radius:var(--p-r4); box-shadow:0 32px 80px rgba(0,0,0,.55); }
+  border-radius:var(--p-r4); box-shadow:0 32px 80px rgba(0,0,0,.55);
+  max-height:min(88vh, 860px); max-height:min(88dvh, 860px);
+  overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.22) transparent; }
+#partyPanel .glass.p20::-webkit-scrollbar{ width:10px }
+#partyPanel .glass.p20::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.2); border-radius:999px; border:3px solid transparent; background-clip:padding-box }
+#partyPanel .p20-head{ position:sticky; top:0; z-index:3; background:linear-gradient(180deg,#141C28,#141C28E6); backdrop-filter:blur(8px); }
 .p20-head{ display:flex; align-items:center; gap:10px; padding:16px 18px; border-bottom:1px solid var(--p-line); }
 .p20-brand{ display:flex; align-items:center; gap:9px; font-weight:800; letter-spacing:.14em; font-size:11px; color:var(--p-acc); }
 .p20-brand .p20-logo{ width:28px; height:28px; display:grid; place-items:center; border-radius:9px;
@@ -1309,7 +1317,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 251; // bump every release alongside version.txt
+  const BUILD_NUM = 252; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -1988,7 +1996,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
         </div>
         <button onclick="partyCreate()" class="p20-btn primary wide" style="margin-top:12px">Create Party</button>
       </div>
-      <div id="partyJoinBox" class="p20-card" style="margin-top:12px">
+      <div id="partyJoinBox" class="p20-card hidden" style="margin-top:12px">
         <p style="font-size:13.5px;font-weight:800;color:var(--p-text);margin:0 0 10px">Join with a code</p>
         <div class="p20-row">
           <input id="partyCode" maxlength="6" placeholder="ABC234" class="p20-inp" style="flex:1;text-align:center;letter-spacing:.3em;text-transform:uppercase;font-weight:800">
@@ -12684,7 +12692,11 @@ const PARTY = (() => {
       try { PARTYUI.paint(); } catch(e){}
       if (!S.panelOpen) return;
       const room = S.room;
-      el("partyLobby").classList.toggle("hidden", !!room);
+      // the lobby and the state card are mutually exclusive phases: a
+      // connecting/reconnecting state REPLACES the lobby instead of stacking
+      // on top of it (the panel must never outgrow its viewport)
+      const stateUp = (() => { try { const s0 = el("partyState"); return s0 && !s0.classList.contains("hidden"); } catch(e){ return false; } })();
+      el("partyLobby").classList.toggle("hidden", !!room || stateUp);
       el("partyRoom").classList.toggle("hidden", !room);
       if (!room) return;
       el("partyRoomTitle").textContent = room.name || "Watch Party";
@@ -13622,11 +13634,17 @@ const PARTYUI = (function(){
   /* ---- panel helpers (lobby tabs) ---- */
   function showCreate(){
     try {
+      const c = el("partyCreateBox"), j = el("partyJoinBox");
+      if (c) c.classList.remove("hidden");
+      if (j) j.classList.add("hidden");
       const r = el("partyRoomName"); if (r) { r.focus(); r.scrollIntoView({ block: "nearest" }); }
     } catch(e){}
   }
   function showJoin(){
     try {
+      const c = el("partyCreateBox"), j = el("partyJoinBox");
+      if (c) c.classList.add("hidden");
+      if (j) j.classList.remove("hidden");
       const r = el("partyCode"); if (r) { r.focus(); r.scrollIntoView({ block: "nearest" }); }
     } catch(e){}
   }
