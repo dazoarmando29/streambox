@@ -2126,17 +2126,17 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
   }
 }
 
-/* ---------- 95. subtitle clock: staleness-aware estimator v4 (web capNow v4) ---------- */
+/* ---------- 95. subtitle clock: staleness-aware estimator v5 (web capNow v5) ---------- */
 {
   const ckPath = path.join(ROOT, "android-native/app/src/main/java/com/streambox/nativeapp/playback/CaptionClock.kt");
   const ck = fs.existsSync(ckPath) ? qaRead(ckPath) : "";
   const psCk = fs.existsSync(psPath) ? qaPlayer(psPath) : "";
   if (!ck || !psCk) bad("CaptionClock.kt/PlayerScreen.kt missing - the subtitle clock cannot be verified");
   else {
-    // ESTIMATOR v4: free-run at the WINNING rate (the measured speed beats
-    // any claimed rate; claimed is fallback only) and frozen solid while
-    // the evidence says the picture is stalled
-    const rateAware = /var e = if \(stalled\) est else est \+ \(\(nowMs - at\) \/ 1000f\) \* rateBefore/.test(ck) &&
+    // ESTIMATOR v5: free-run at the WINNING rate on MONOTONIC elapsed time
+    // (measured speed beats any claimed rate; claimed is fallback only) and
+    // frozen solid while the evidence says the picture is stalled
+    const rateAware = /var e = if \(stalled\) est else est \+ \(\(mono - at\) \/ 1000f\) \* rateBefore/.test(ck) &&
       /if \(rateN > 0 && rateEst >= 0f\) rateEst/.test(ck);
     // v4: MEASURED speed from provider position deltas - implausible
     // samples never teach it (dw/dc guards), fast adoption on real speed
@@ -2156,7 +2156,7 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
       /val target = cur \+ lag/.test(ck) &&
       /e \+= innov \* 0\.3f/.test(ck) &&
       /never a yank/.test(ck) &&
-      /if \(last >= 0f && e < last\) e = last/.test(ck); // absolute monotonic clamp
+      /maxOf\(last - 0\.15f \* elapsed, e\)/.test(ck); // v5: bounded backward heal (no permanent pinning)
     // snap on real jumps only, with a full speed re-measure reset
     const snap = /kotlin\.math\.abs\(innov\) > 2\.5f/.test(ck) &&
       /rateEst = 0f/.test(ck) && /rateN = 0/.test(ck) &&
@@ -2169,7 +2169,7 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
       /\) \+ subOffset/.test(psCk) && // the offset ladder stays AFTER the clock
       /cueAt\(f\.cues, t\)/.test(psCk);
     if (rateAware && measured && freeze && noYank && snap && truth && wired)
-      ok("subtitle clock estimator v4: measured speed wins over claims, evidence-based stall freeze, message-gated correction, snap on seeks");
+      ok("subtitle clock estimator v5: measured speed wins over claims, evidence-based stall freeze, message-gated correction, snap on seeks, bounded backward heal");
     else bad("the caption clock must be the v4 staleness-aware estimator (measured rate wins with plausible-sample guards + fast adoption, evidence-based stall freeze that never false-freezes sparse-but-healthy providers, message-gated capped-lag correction, jump snap with speed re-measure, paused/seeking truth, monotonic while playing) wired with the provider pulse + the offset added AFTER the clock (0.220)");
   }
 }
@@ -2233,6 +2233,23 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
   if (svAdopt && readiness && gateCancel && staleHeal && driftGuards && workerFixes && distGone)
     ok("Watch Party parity: sessionVersion adopted from the server, readiness/buffering reported, pause cancels gates, stale notices self-heal, drift never yanks paused players, Worker matches Node, stale dist bundle gone");
   else bad("Watch Party parity regressions: svAdopt=" + svAdopt + " readiness=" + readiness + " gateCancel=" + gateCancel + " staleHeal=" + staleHeal + " driftGuards=" + driftGuards + " workerFixes=" + workerFixes + " distGone=" + distGone);
+}
+
+/* ---------- 99. caption clock estimator v5 (mono, stale-reject, bounded heal) ---------- */
+{
+  const rd = (p) => {
+    try { return require("fs").readFileSync(require("path").join(__dirname, "..", p), "utf8"); }
+    catch (e) { return ""; }
+  };
+  const ck = rd("android-native/app/src/main/java/com/streambox/nativeapp/playback/CaptionClock.kt");
+  const mono = /SystemClock\.elapsedRealtime\(\)/.test(ck) && !/at = System\.currentTimeMillis\(\)/.test(ck);
+  const stale = /val backward = cur < raw - 0\.05f/.test(ck) && /swallowed/.test(ck);
+  const bounded = /maxOf\(last - 0\.15f \* elapsed, e\)/.test(ck);
+  // NOTE: the web-side v5 pin lives in the WEB repo's tools/qa.js (main is
+  // the web deployment source; this branch carries a reference copy only)
+  if (mono && stale && bounded)
+    ok("caption clock v5 parity: monotonic elapsed time, stale/out-of-order rejection, bounded backward heal (native) - web pin lives in the web repo's QA");
+  else bad("CaptionClock.kt must match web capNow v5 (SystemClock.elapsedRealtime deltas, stale-echo rejection, bounded backward creep <=15%/s) - mono=" + mono + " stale=" + stale + " bounded=" + bounded);
 }
 
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");

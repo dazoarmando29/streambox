@@ -1,9 +1,22 @@
 package com.streambox.nativeapp.playback
 
-/** Caption media-clock ESTIMATOR v4 (0.220) - the native port of the web
-    build's capNow v4 fix for "subtitles so fast / ahead of the voices".
+import android.os.SystemClock
+
+/** Caption media-clock ESTIMATOR v5 - the native port of the web build's
+    capNow v5 (monotonic elapsed time, stale/out-of-order message rejection,
+    bounded backward heal). v5 fixes found by the subtitle engine audit:
+      - deltas run on SystemClock.elapsedRealtime() (MONOTONIC - a device
+        clock change can no longer corrupt the rate/lag math)
+      - a slightly-BACKWARD measurement with no seek in progress is a stale
+        echo and is ignored (only a real seek snaps)
+      - the old ABSOLUTE monotonic clamp turned a transient overshoot into
+        permanent early captions; backward movement is now allowed at
+        <=15%/s toward the measured truth - imperceptible, never a yank
 
     History (same on both platforms):
+      - v4: measured-speed free-run + evidence-based stall freeze +
+        message-gated correction + snap on jumps (the "subtitles so fast /
+        ahead of the voices" fix)
       - the old clock hard-reset to every (thinned, transport-late) provider
         message: each late message YANKED captions backward (visible delay)
         while wall-clock extrapolation between messages jumped ahead (the
@@ -58,13 +71,15 @@ class CaptionClock {
     ): Float {
         return try {
             val cur = if (truth > 0f) truth else 0f
+            // MONOTONIC elapsed time for every internal delta (v5)
+            val mono = SystemClock.elapsedRealtime()
             // truth while paused/seeking (web parity): the reported value
             // IS the timeline - and the estimator re-seeds cleanly
             if (paused || seeking || at == 0L) {
                 est = cur
-                at = nowMs
+                at = mono
                 raw = cur
-                rawAt = nowMs
+                rawAt = mono
                 lastMsgAt = nowMs
                 lag = 0f
                 last = cur
@@ -80,16 +95,23 @@ class CaptionClock {
             //   fast: provider pulses ARE arriving but the position is
             //         frozen (1.2s) - a real stall
             //   slow: total position silence for 8s
-            val staleFor = nowMs - (if (rawAt != 0L) rawAt else nowMs)
+            val staleFor = mono - (if (rawAt != 0L) rawAt else mono)
             val msgFresh = provMsgAt > 0L && (nowMs - provMsgAt) < 1500L
             val stalled = (msgFresh && staleFor > 1200L) || staleFor > 8000L
             // free-run between measurements at the winning rate - frozen
             // solid while the evidence says the picture is stalled
-            var e = if (stalled) est else est + ((nowMs - at) / 1000f) * rateBefore
+            var e = if (stalled) est else est + ((mono - at) / 1000f) * rateBefore
             if (cur != raw) {
+                // v5: a slightly-BACKWARD step with no seek is a stale /
+                // out-of-order message (old timeupdate arriving late) -
+                // ignore it entirely; free-run holds truth better
+                val backward = cur < raw - 0.05f
+                if (backward && !seeking && kotlin.math.abs(cur - raw) < 2.5f) {
+                    // swallowed
+                } else {
                 // ---- a REAL provider measurement arrived (the ONLY place
                 // ---- correction may run - message-gated, never per-tick)
-                val dw = (nowMs - (if (rawAt != 0L) rawAt else nowMs)) / 1000f
+                val dw = (mono - (if (rawAt != 0L) rawAt else mono)) / 1000f
                 val dc = cur - raw
                 // implausible samples never teach the rate (seek echoes,
                 // clock jumps, impossible speeds)
@@ -126,16 +148,21 @@ class CaptionClock {
                     e += innov * 0.3f
                 }
                 raw = cur
-                rawAt = nowMs
+                rawAt = mono
                 lastMsgAt = nowMs
+                }
             }
-            // ABSOLUTE monotonic guarantee while playing: a rogue or echoed
-            // message can never pull captions backward (only a real seek
-            // snap can)
-            if (last >= 0f && e < last) e = last
+            // v5: BOUNDED backward heal (<=15%/s) - an overshoot (lag-EMA
+            // overestimate after stalls) heals toward the measured truth
+            // instead of pinning captions early forever (the old absolute
+            // clamp made a transient overshoot permanent); never a yank
+            if (last >= 0f && e < last) {
+                val elapsed = (mono - at).coerceAtLeast(0L) / 1000f
+                e = maxOf(last - 0.15f * elapsed, e)
+            }
             last = e
             est = e
-            at = nowMs
+            at = mono
             e
         } catch (e: Exception) {
             if (truth > 0f) truth else 0f
@@ -153,6 +180,6 @@ class CaptionClock {
         last = pos
         rateEst = 0f
         rateN = 0
-        at = System.currentTimeMillis()
+        at = SystemClock.elapsedRealtime()
     }
 }
