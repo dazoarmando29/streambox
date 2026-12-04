@@ -234,29 +234,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const tl = document.getElementById("tapLayer");
       if (!tl) return false;
       const w = window.innerWidth || 1;
-      tl.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: w * ${frac}, button: 0 }));
+      tl.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: w * ${frac}, button: 0 }));
       return true;
     })()`);
     const isHidden = () => evaluate(`document.getElementById("ctlBar").classList.contains("bar-hidden")`);
-    // the regression: a tap on the LOAD-TIME auto-bar must EXTEND it, never
-    // schedule a hide ("controls vanish in a second, can't click a button")
-    await evaluate(`try { hideHud(); pokeHud(); window._barFromTap = false; } catch(e){}`);
-    await sleep(50);
-    await tap(0.5);
-    await sleep(500);
-    const stillUp = !(await isHidden());
-    // tapping a SUMMONED bar hides it (the requested tap-again-down)
-    await evaluate(`try { hideHud(); } catch(e){}`); // bar away, not user-summoned
-    await tap(0.5); // wake -> summoned by tap
-    await sleep(450);
-    await tap(0.5); // tap again -> dismiss
-    let down = false;
-    for (let i = 0; i < 8 && !down; i++) { await sleep(300); down = await isHidden(); }
-    // wake is INSTANT (no 300ms delay) and unconditional
+    // seed "the provider reported playback": a synthetic session has no real
+    // protocol signals, and the blank-player dead-man timer would otherwise
+    // cover the video with its error card mid-suite
+    await evaluate(`try { window._cinePlaying = true; playerDeadSignal(); } catch(e){}`);
+    // CURRENT grammar (documented in the tap layer's comment block):
+    //   tap on a hidden bar -> INSTANT wake (never a delayed toggle)
+    //   tap on a visible bar -> dismiss (tap means toggle)
+    //   double tap left -> -10s, double tap right -> +30s (bar stays up)
+    await evaluate(`try { hideHud(); window._barFromTap = true; } catch(e){}`);
+    await sleep(60);
     await tap(0.5);
     await sleep(150);
     const instantUp = !(await isHidden());
-    // double tap right -> +30s, double tap left -> -10s (bar stays up)
+    await tap(0.5); // tap on visible -> dismiss
+    let down = false;
+    for (let i = 0; i < 8 && !down; i++) { await sleep(300); down = await isHidden(); }
+    await tap(0.5); // wake again for the seek grammar
+    await sleep(150);
+    const upAgain = !(await isHidden());
     await tap(0.85); await tap(0.85);
     await sleep(300);
     const fwd = await evaluate(`(document.getElementById("volToast") || {}).textContent || ""`);
@@ -264,9 +264,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await sleep(300);
     const back = await evaluate(`(document.getElementById("volToast") || {}).textContent || ""`);
     const upAfterSeek = !(await isHidden());
-    if (engaged && stillUp && down && instantUp && /30/.test(fwd) && /10/.test(back) && upAfterSeek)
-      { console.log("ok    tap layer: instant wake, load-bar taps extend (never vanish), summoned bar tap hides, double-tap seeks"); passed++; }
-    else { console.log(`FAIL tap layer: engaged=${engaged} stillUp=${stillUp} down=${down} instantUp=${instantUp} fwd=${JSON.stringify(fwd)} back=${JSON.stringify(back)} upAfterSeek=${upAfterSeek}`); dead++; }
+    if (engaged && instantUp && down && upAgain && /30/.test(fwd) && /10/.test(back) && upAfterSeek)
+      { console.log("ok    tap layer: instant wake, tap toggles (up->down), double-tap seeks"); passed++; }
+    else { console.log(`FAIL tap layer: engaged=${engaged} instantUp=${instantUp} down=${down} upAgain=${upAgain} fwd=${JSON.stringify(fwd)} back=${JSON.stringify(back)} upAfterSeek=${upAfterSeek}`); dead++; }
   }
   // --- auto-minimize on idle + fullscreen orientation (the "it never
   // minimizes anymore" and "fullscreen should be landscape" bugs) ---
