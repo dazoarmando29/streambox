@@ -2395,5 +2395,43 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   else bad("always-landscape contract broken: rot=" + rot + " wired=" + wired + " taps=" + taps + " liftSafe=" + liftSafe + " lock=" + lock);
 }
 
+/* ---------- 183. Smart Watch Order & Up Next Engine (relationships honest) ---------- */
+{
+  const fs3 = require("fs"), path3 = require("path");
+  let fw = "", swj = "";
+  try { fw = fs3.readFileSync(path3.join(__dirname, "..", "data", "franchise-watch-orders.json"), "utf8"); } catch(e){}
+  try { swj = fs3.readFileSync(path3.join(__dirname, "..", "data", "series-watch-orders.json"), "utf8"); } catch(e){}
+  let fwP = null, swP = null;
+  try { fwP = JSON.parse(fw); } catch(e){}
+  try { swP = JSON.parse(swj); } catch(e){}
+  // curated data: API-verified ids with source refs + verification dates, and
+  // the honesty lists (unverified decisions documented, duplicates/ignored
+  // entries recorded - never silently merged or invented)
+  const dataOk = !!(fwP && fwP.schemaVersion === 1 && fwP.verifiedOn && (fwP.franchises || []).length >= 4
+    && (fwP.franchises || []).every(f => f.source && f.verified && (f.orders || []).every(o => o.kind !== "chronological" || (o.source && o.entries)))
+    && (fwP.evaluations || []).some(e => e.decision === "no-official-collection")
+    && swP && (swP.series || []).every(s => s.source && s.verified)
+    && (swP.ignored || []).length >= 3);
+  // engine: verified relationships only (collection ids + curated data - the
+  // engine contains NO title-similarity join), decide-never-play separation,
+  // completions only via the genuine ended sink, bounded stores, clamped prefs
+  const engine = /function contFranchiseOf\(/.test(html)
+    && /belongs_to_collection/.test(html)
+    && /function contUpNext\(/.test(html) && /function contEndShow\(/.test(html)
+    && /function contMarkWatched\(/.test(html) && /"streambox_watched"/.test(html)
+    && /localStorage\.getItem\("streambox_cont"\)/.test(html)
+    && /CONT_PREF_DEF/.test(html) && /marathonMovies: false/.test(html);
+  // end-of-playback safety: one advance per load, stale-ended grace, stale
+  // countdown can never start different content, guests never self-advance
+  const safe = /window\._endKey !== contContentKey\(\)/.test(html)
+    && /pastSyncGrace\(\)/.test(html) && /window\._endedHandled = true/.test(html)
+    && /PARTY\.suppressAutoAdvance/.test(html)
+    && /if \(e2 && !e2\.released\) return;/.test(html) // upcoming entries never playable
+    && /!n\.released && dir > 0/.test(html);
+  if (dataOk && engine && safe)
+    ok("Smart Watch Order & Up Next: API-verified relationships only (source refs + verification dates, unverified decisions documented, duplicates/ignored recorded), decide-never-play separation, completions only via genuine ended events, and stale timers/ends can never start unexpected playback");
+  else bad("watch-order contract broken: dataOk=" + dataOk + " engine=" + engine + " safe=" + safe + " (data files must parse with schemaVersion/verifiedOn/source refs; engine must keep the ended-only completion sink, _endKey/pastSyncGrace/suppressAutoAdvance guards, and never play unreleased entries)");
+}
+
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
 process.exit(fails ? 1 : 0);

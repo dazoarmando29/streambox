@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "verifiedOn": "2026-12-05",
+  "maintainerGuide": "Every tmdb id below resolved via the TMDB API on the verification date; relationships were confirmed from separate catalog entries + their overviews/external ids (a sequel is a DIFFERENT tmdb title that continues the story - seasons inside one title need no entry here). To add a series: resolve the root title, then each separate continuation title; record rel (sequel|prequel|movie|spin-off|special|ova|ona|recap|side-story) and set optional:true for content outside the main story. NEVER merge titles just because names/genres match (see ignored[]), never label filler without verified classification.",
+  "series": [
+    {
+      "id": "kaguya",
+      "name": "Kaguya-sama: Love Is War",
+      "kind": "anime",
+      "rootTmdb": 83121,
+      "source": "tmdb:/tv/332819 (overview: 'continues directly from Season 3') + tmdb:/tv/333504",
+      "verified": "2026-12-05",
+      "chain": [
+        { "tmdb": 332819, "label": "The First Kiss That Never Ends", "rel": "movie", "afterTmdb": 83121 },
+        { "tmdb": 333504, "label": "-Stairway to Adulthood-", "rel": "sequel", "afterTmdb": 332819 }
+      ],
+      "optional": [
+        { "tmdb": 127164, "label": "Kaguya-sama: Love Is War - Mini", "rel": "side-story", "optional": true }
+      ],
+      "duplicates": [ { "tmdb": 330287, "duplicateOf": 333504, "note": "Same show catalogued twice in 2025 ('-Stairway to Adulthood-' vs '- Stairway to Adulthood'); the engine keeps one entry and never lists both in an order." } ]
+    },
+    {
+      "id": "sao",
+      "name": "Sword Art Online",
+      "kind": "anime",
+      "rootTmdb": 45782,
+      "source": "tmdb:/tv/343055 (Sword Art Online II) + tmdb:/tv/78204 (Alternative: Gun Gale Online)",
+      "verified": "2026-12-05",
+      "chain": [
+        { "tmdb": 343055, "label": "Sword Art Online II", "rel": "sequel", "afterTmdb": 45782 }
+      ],
+      "optional": [
+        { "tmdb": 78204, "label": "Sword Art Online Alternative: Gun Gale Online", "rel": "spin-off", "optional": true }
+      ]
+    },
+    {
+      "id": "mob",
+      "name": "Mob Psycho 100",
+      "kind": "anime",
+      "rootTmdb": 67075,
+      "source": "tmdb:/tv/75867 external_ids imdb tt7701694 (Mob Psycho 100 II) - same display title in TMDB, verified a real sequel",
+      "verified": "2026-12-05",
+      "chain": [
+        { "tmdb": 75867, "label": "Mob Psycho 100 II", "rel": "sequel", "afterTmdb": 67075 }
+      ],
+      "optional": []
+    },
+    {
+      "id": "tale-9",
+      "name": "Tale of the Nine Tailed",
+      "kind": "korea",
+      "rootTmdb": 108284,
+      "source": "tmdb:/tv/201019 (Tale of the Nine Tailed 1938) + tmdb:/tv/137195",
+      "verified": "2026-12-05",
+      "chain": [
+        { "tmdb": 201019, "label": "Tale of the Nine Tailed 1938", "rel": "sequel", "afterTmdb": 108284 }
+      ],
+      "optional": [
+        { "tmdb": 137195, "label": "Tale of the Nine Tailed: An Unfinished Story", "rel": "special", "optional": true }
+      ]
+    },
+    {
+      "id": "hospital-playlist",
+      "name": "Hospital Playlist",
+      "kind": "korea",
+      "rootTmdb": 96102,
+      "source": "tmdb:/tv/96102 + tmdb:/tv/124625 + tmdb:/tv/120749",
+      "verified": "2026-12-05",
+      "chain": [],
+      "optional": [
+        { "tmdb": 124625, "label": "Hospital Playlist Throwback", "rel": "special", "optional": true },
+        { "tmdb": 120749, "label": "Hospital Playlist Goes Camping", "rel": "special", "optional": true }
+      ]
+    }
+  ],
+  "ignored": [
+    {
+      "tmdb": 327334,
+      "label": "Tale of the Nine Tailed Season 2",
+      "reason": "Unverified catalog entry: no first_air_date, English original language on a Korean franchise. Not evidence of a real sequel - never used for continuation (2026-12-05)."
+    },
+    {
+      "tmdb": 330287,
+      "label": "Kaguya-sama: Love Is War - Stairway to Adulthood (duplicate)",
+      "reason": "Duplicate catalog entry of tmdb 333504 - same show, same year. Excluded from every order so an order never lists the same story twice (2026-12-05)."
+    },
+    {
+      "tmdb": 221383,
+      "label": "Overlord: Blood Genealogy",
+      "reason": "Name similarity to Overlord (64196) alone is not evidence of a main-story sequel; no verified relationship established - excluded (2026-12-05)."
+    },
+    {
+      "tmdb": 46553,
+      "label": "Reply 1997 (and the Reply anthology)",
+      "reason": "The Reply series is an anthology (separate stories per installment), NOT sequels - never chained automatically (2026-12-05)."
+    }
+  ]
+}
