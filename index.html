@@ -1224,6 +1224,12 @@
 }
 /* cinema: the dock stands down (video is the experience); the sync chip lives in the bar */
 body.video-fs #partyDock{ display:none !important; }
+/* TV (10-foot) scaling for the SUBTITLE/AUDIO settings panes (their controls
+   use utility classes, not p20 - the earlier tv rules never reached them) */
+.tv-mode #setPanel button{ min-height:48px; font-size:14px; }
+.tv-mode #setPanel input, .tv-mode #setPanel textarea, .tv-mode #setPanel select{ font-size:16px; padding:12px 14px; }
+.tv-mode #setPanel p, .tv-mode #setPanel span, .tv-mode #setPanel label{ font-size:13px; }
+.tv-mode #setPanel .rounded-full{ min-height:48px; }
 /* TV (10-foot): bigger targets, no blur, remote overlay drawer */
 .tv-mode .p20-btn{ min-height:52px; font-size:16px; padding:0 26px; }
 .tv-mode .p20-tab{ min-height:52px; font-size:16px; }
@@ -1317,7 +1323,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 254; // bump every release alongside version.txt
+  const BUILD_NUM = 255; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -2190,30 +2196,53 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
         <button onclick="toggleSubPaste()" class="px-4 h-10 rounded-full bg-white/10 hover:bg-white/20 text-sm">&#x270F; Paste text</button>
         <button onclick="clearSubs()" class="px-4 h-10 rounded-full bg-white/10 hover:bg-white/20 text-sm">Clear</button>
       </div>
-      <input type="file" id="subFileInput" accept=".srt,.vtt,.txt" class="hidden" onchange="loadSubFile(this)">
+      <input type="file" id="subFileInput" accept=".srt,.vtt,.txt,.ass,.ssa" class="hidden" onchange="loadSubFile(this)">
       <div id="subPasteWrap" class="hidden mt-2">
         <textarea id="subPaste" rows="4" placeholder="Paste SRT or VTT text here…" class="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/20 outline-none text-sm"></textarea>
         <button onclick="savePastedSubs()" class="mt-2 px-4 h-10 rounded-full bg-white/10 hover:bg-white/20 text-sm font-bold">Use pasted subtitles</button>
-        <!-- SMART SUBTITLE CHOOSER + ADAPTIVE SYNC: every control wires to
-             the live engine (no decorative toggles). Confidence labels come
-             from real evidence - never an invented accuracy percentage. -->
-        <p class="text-xs text-gray-400 font-bold mt-5 mb-2">SMART SUBTITLES</p>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2">
+      </div>
+      <!-- ============ SYNCHRONIZATION (2.0) ============
+           Every control wires to the live engine; the status chip and the
+           diagnostics carry ONLY measured values - never an invented
+           accuracy percentage. Corrections ride at lookup time (cues stay
+           immutable) and NEVER touch playback. -->
+      <p class="text-xs text-gray-400 font-bold mt-5 mb-2">SYNCHRONIZATION</p>
+      <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="subSyncChip" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/10 border border-white/15 text-gray-200">Timing Unverified</span>
+          <span id="subMatchLine" class="text-[11px] text-gray-500">No correction applied.</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 mb-2">
           <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer" title="Rank subtitle candidates by release/edition match, verified history and evidence - not raw popularity."><input type="checkbox" id="optSubChooser" class="switch" checked onchange="SUB.chooser=this.checked;subSaveSettings()"> Smart Chooser</label>
           <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer" title="Automatic timing correction (constant offset + drift), remembered per release."><input type="checkbox" id="optSubAutoSync" class="switch" checked onchange="SUB.autoSync=this.checked;subSaveSettings()"> Adaptive Auto-Sync</label>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-gray-400">Step</span>
+          <div class="flex items-center gap-1 bg-white/10 border border-white/20 rounded-full px-1 py-0.5">
+            <button onclick="subStepCycle(-1)" aria-label="Smaller adjustment step" class="w-9 h-9 rounded-full hover:bg-white/20 text-lg leading-none">&#x2212;</button>
+            <span id="subStepLabel" class="text-xs font-bold min-w-[52px] text-center">250ms</span>
+            <button onclick="subStepCycle(1)" aria-label="Bigger adjustment step" class="w-9 h-9 rounded-full hover:bg-white/20 text-lg leading-none">+</button>
+          </div>
+          <button onclick="subSyncNudge(-subStep())" title="Subtitles appear after the dialogue - shift them earlier" class="px-4 h-10 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">&#x23EA; Earlier</button>
+          <button onclick="subSyncNudge(subStep())" title="Subtitles appear before the dialogue - shift them later" class="px-4 h-10 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Later &#x23E9;</button>
+          <button onclick="subCalOne()" title="The line on screen should be spoken right now" class="px-4 h-10 rounded-full bg-teal-500 hover:bg-teal-300 text-xs font-bold text-[#0B111E]">Sync This Line Now</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 mt-2">
+          <button onclick="subSyncUndo()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Undo</button>
+          <button onclick="subRememberMatch()" title="Store this timing for this exact release" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Remember Correction</button>
+          <button onclick="document.getElementById('subRefInput').click()" title="Align this subtitle to a correctly timed file (same language)" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Align to Reference File</button>
           <button onclick="subFindBetter()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Find Better Match</button>
-          <button onclick="subResync()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Resync Subtitles</button>
-          <button onclick="subSyncNudge(0.25)" title="Subtitles appear before the dialogue - shift them later" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Subs Too Early</button>
-          <button onclick="subSyncNudge(-0.25)" title="Subtitles appear after the dialogue - shift them earlier" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Subs Too Late</button>
-          <button onclick="subCalOne()" title="The line on screen should be spoken right now" class="px-3 h-9 rounded-full bg-teal-500 hover:bg-teal-300 text-xs font-bold text-[#0B111E]">Sync This Line Now</button>
-          <button onclick="subRememberMatch()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Remember This Match</button>
-          <button onclick="subSyncReset()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Reset Synchronization</button>
+          <button onclick="subResync()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Resync</button>
+          <button onclick="subSyncReset()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Reset</button>
           <button onclick="subDialogueProbe()" title="Optional dialogue check: only on owned media and only with your configured speech service" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Dialogue Sync</button>
         </div>
-        <p id="subMatchLine" class="text-[11px] text-gray-500 mt-2">Timing Unverified</p>
+        <input type="file" id="subRefInput" accept=".srt,.vtt,.txt,.ass,.ssa" class="hidden" onchange="subRefAlign(this)">
+        <details class="mt-3">
+          <summary class="text-[11px] text-gray-500 cursor-pointer select-none">Diagnostics (real values only)</summary>
+          <div id="subDiag" class="mt-2 text-[11px] text-gray-400 space-y-0.5"></div>
+        </details>
       </div>
+      <p class="text-xs text-gray-400 font-bold mt-5 mb-2">APPEARANCE</p>
       <div class="flex flex-wrap items-center gap-3 mt-3 text-sm">
         <span class="text-xs text-gray-400">Position</span>
         <div class="flex items-center gap-1 bg-white/10 border border-white/20 rounded-full px-1 py-0.5">
@@ -8725,6 +8754,23 @@ function toSecs(s){
   if (!m) return 0;
   return (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + (+m[3]) + (+("0." + (m[4] || "0")));
 }
+/* Subtitle file decoding: BOM-sniffed (UTF-16 LE/BE, UTF-8 BOM) with UTF-8
+   fallback. Legacy files saved by common tools are frequently UTF-16 - a
+   blind UTF-8 read turns them into mojibake and the parse finds zero cues. */
+function decodeSubBytes(buf){
+  try {
+    const b = new Uint8Array(buf);
+    if (b.length >= 2 && b[0] === 0xFF && b[1] === 0xFE) {
+      return new TextDecoder("utf-16le").decode(buf);
+    }
+    if (b.length >= 2 && b[0] === 0xFE && b[1] === 0xFF) {
+      return new TextDecoder("utf-16be").decode(buf);
+    }
+    return new TextDecoder("utf-8").decode(buf);
+  } catch(e) {
+    try { return new TextDecoder("utf-8").decode(buf); } catch(e2){ return ""; }
+  }
+}
 /* Wyzie free downloads inject an upsell banner as cue #1 ("free plan …
    store.wyzie.io") — it renders over the video like a real line. These URL +
    slogan fingerprints never occur in genuine dialogue, so every load drops
@@ -8744,6 +8790,20 @@ function parseSubs(text){
       while (i + 1 < lines.length && !/^\s*$/.test(lines[i + 1])) i++;
       continue;
     }
+    // ASS/SSA dialogue lines (Anime + fansub-style files): "Dialogue:
+    // layer,start,end,style,name,marginL,marginR,marginV,effect,text" - the
+    // text field is LAST and may contain commas
+    if (/^dialogue\s*:/i.test(ln)) {
+      push();
+      const body = ln.replace(/^dialogue\s*:\s*/i, "");
+      const parts = body.split(",");
+      if (parts.length >= 10) {
+        const s = toSecs(parts[1]), e = toSecs(parts[2]);
+        const txt = parts.slice(9).join(",");
+        if (e > s) cur = { s, e, lines: [txt] };
+      }
+      continue;
+    }
     if (/(\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3}\s*-->\s*(\d{1,2}:)?\d{1,2}:\d{2}[.,]\d{1,3}/.test(ln)) {
       push();
       const parts = ln.split("-->");
@@ -8755,9 +8815,13 @@ function parseSubs(text){
   }
   push();
   return out
-    .map(c => ({ s: c.s, e: c.e, text: c.lines.join("\n").replace(/<[^>]*>/g, "").trim() }))
+    .map(c => ({ s: c.s, e: c.e, text: c.lines.join("\n")
+      .replace(/\{\\[^}]*\}/g, "")      // ASS/SSA style override blocks (\an8 etc)
+      .replace(/<[^>]*>/g, "")          // HTML/VTT tags
+      .replace(/\\N/g, "\n").replace(/\\n/g, "\n").replace(/\\h/g, " ") // ASS escapes
+      .trim() }))
     .filter(c => c.text && c.e > c.s && !WYZ_PROMO_RE.test(c.text))
-    .sort((a, b) => a.s - b.s); // paintCaps breaks early on sorted starts — never trust file order
+    .sort((a, b) => a.s - b.s); // binary lookup needs sorted starts - never trust file order
 }
 function guessLang(name){
   const n = (name || "").toLowerCase();
@@ -8861,14 +8925,14 @@ function loadSubFile(input){
   if (!f) return;
   const rd = new FileReader();
   rd.onload = () => {
-    const cues = parseSubs(rd.result);
-    if (!cues.length) { subStatus("Couldn't read that file — is it .srt or .vtt?"); return; }
+    const cues = parseSubs(decodeSubBytes(rd.result));
+    if (!cues.length) { subStatus("Couldn't read that file — is it .srt, .vtt or .ass?"); return; }
     setSubs({ name: f.name, lang: guessLang(f.name), cues,
       pos: subFile ? subFile.pos : DEF_SUBPOS, offset: subFile ? (subFile.offset || 0) : 0 });
     koStandDown(); // manual pick owns captions — K-drama auto stands down, provider layer clears
     subStatus(`Loaded ${cues.length} lines.`);
   };
-  rd.readAsText(f);
+  rd.readAsArrayBuffer(f); // BOM-sniffed decode: UTF-8 / UTF-16 LE / UTF-16 BE
   input.value = "";
 }
 function toggleSubPaste(){
@@ -8897,6 +8961,41 @@ function subStatus(msg){
   try {
     const ml = document.getElementById("subMatchLine");
     if (ml && typeof SUB !== "undefined") ml.textContent = SUB.sync.label;
+  } catch(e){}
+  try { subSyncPaint(); } catch(e){}
+}
+/* Synchronization section rendering: the chip + diagnostics show ONLY real
+   engine values (label, verified-by, offset, scale, segments, anchors,
+   residual). "Verified" never appears because a file merely parsed. */
+function subSyncPaint(){
+  try {
+    const chip = document.getElementById("subSyncChip");
+    const diag = document.getElementById("subDiag");
+    if (!chip || typeof SUB === "undefined") return;
+    const s = SUB.sync;
+    const known = s.verifiedBy && s.verifiedBy !== "none";
+    chip.textContent = s.label || "Timing Unverified";
+    chip.className = "px-2.5 py-1 rounded-full text-[11px] font-bold border "
+      + (known ? "bg-teal-500/15 border-teal-400/40 text-teal-200" : "bg-white/10 border-white/15 text-gray-200");
+    if (diag) {
+      const segs = (s.segments || []).length;
+      const anchorN = (s.anchors || []).length;
+      let residual = null;
+      if (anchorN >= 2) {
+        // measured: worst anchor disagreement with the current fit (seconds)
+        const errs = s.anchors.map((a) => Math.abs(subMapCore(a.cue) - a.wall));
+        residual = Math.max.apply(null, errs);
+      }
+      const kv = (k, v) => "<div><b style='color:#9BA8BA'>" + k + ":</b> " + v + "</div>";
+      diag.innerHTML =
+        kv("Applied offset", (s.offset >= 0 ? "+" : "") + s.offset.toFixed(3) + "s")
+        + kv("Applied scale", s.scale.toFixed(6) + (s.scale === 1 ? " (none)" : ""))
+        + kv("Segments", segs ? segs + " piecewise" : "none")
+        + kv("Anchors", anchorN + (anchorN ? " (last " + (s.anchors[anchorN - 1].cue | 0) + "s)" : ""))
+        + kv("Verification", s.verifiedBy || "none")
+        + kv("Residual error", residual == null ? "Unknown (need 2+ anchors)" : residual.toFixed(3) + "s")
+        + kv("Clock source", "monotonic media estimator v5");
+    }
   } catch(e){}
 }
 /* Caption style (house rule: 12-26sp / white-yellow-cyan / bg None-Semi-Solid
@@ -9084,23 +9183,20 @@ function paintSubsUI(){
   try { paintCapStyleUI(); } catch(e){}
 }
 function capNow(){
-  // Media-clock ESTIMATOR v4 (fixes "subtitles so fast / ahead of voices"):
-  // v2's per-message yank caused delay+early-flash; v3's free-run trusted a
-  // CLAIMED rate and its every-tick correction fought free-run. v4 composes
-  // the proven parts:
-  //   - MEASURED speed: d(cur)/d(wall) from provider messages wins over any
-  //     claimed rate (kills rate-lie runaway; follows real 1.5x/2x playback)
-  //   - EVIDENCE-BASED stall freeze: provider actively messaging yet the
-  //     position not moving = real stall -> clock freezes with the picture;
-  //     sparse-but-healthy providers (quiet between messages) NEVER freeze
-  //   - MESSAGE-GATED correction toward cur + learned transport lag (EMA):
-  //     smooth, never a yank, and never runs between messages (that would
-  //     fight free-run)
-  //   - snap-to-truth only for real jumps (|innov| > 2.5) with fast
-  //     re-measurement after; absolute monotonic clamp while playing
+  // Media-clock ESTIMATOR v5 (v4 + the QA-era fixes):
+  //   - MONOTONIC elapsed time: all deltas run on performance.now() (immune
+  //     to device clock changes - the v4 Date.now() math could be destroyed
+  //     by a wall-clock jump)
+  //   - STALE/OUT-OF-ORDER message rejection: a slightly-BACKWARD measurement
+  //     that is not a seek is an old message arriving late - it must never
+  //     steer the clock (real backward seeks snap via the innovation gate)
+  //   - BOUNDED backward correction: the v4 absolute monotonic clamp turned a
+  //     transient overshoot into a permanent one (captions pinned early until
+  //     a snap). Backward creep is now allowed at <=15%/s toward the measured
+  //     truth - imperceptible, never a yank
   try {
     const cur = pState.cur || 0;
-    const now = Date.now();
+    const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
     if (pState.paused || pState.seeking) {
       window._capClock = { est: cur, at: now, raw: cur, rawAt: now, lastMsgAt: now, lag: 0, last: cur, rateEst: 0, rateN: 0 };
       return cur;
@@ -9118,6 +9214,12 @@ function capNow(){
     let est = stalled ? c.est : c.est + ((now - c.at) / 1000) * rateBefore;
     if (cur !== c.raw) {
       // ---- a REAL provider measurement arrived (message-gated) ----
+      // v5: a small BACKWARD step with no seek in progress is a stale/out-of-
+      // order message (old timeupdate arriving late) - ignore it entirely
+      const backward = cur < c.raw - 0.05;
+      if (backward && !pState.seeking && Math.abs(cur - c.raw) < 2.5) {
+        // swallow: free-run keeps truth better than a late echo
+      } else {
       const dw = (now - (c.rawAt || now)) / 1000;
       const dc = cur - c.raw;
       if (dw > 0.05 && dw < 10 && dc >= 0 && dc / dw < 8) {
@@ -9146,10 +9248,18 @@ function capNow(){
       c.raw = cur;
       c.rawAt = now;
       c.lastMsgAt = now;
+      }
     }
-    // ABSOLUTE monotonic guarantee while playing: a rogue/echoed message can
-    // never pull captions backward (only a real seek snap can)
-    if (c.last != null && est < c.last) est = c.last;
+    // MONOTONIC WITH BOUNDED BACKWARD CREEP (v5): a rogue echo can never yank
+    // captions backward, but a transient overshoot (e.g. an overestimated lag
+    // EMA after stalls) can now heal back toward the measured truth at
+    // <=15% of real speed - imperceptible, and the old permanent-pinning bug
+    // is gone. Only a real seek snap (above) moves instantly.
+    if (c.last != null && est < c.last) {
+      const elapsed = Math.max(0, (now - c.at) / 1000);
+      const maxBack = 0.15 * elapsed;
+      est = Math.max(c.last - maxBack, est);
+    }
     c.last = est;
     c.est = est; c.at = now;
     return est;
@@ -9163,11 +9273,23 @@ function paintCaps(force){
       && !document.getElementById("watchView").classList.contains("hidden")
       && (mirror === "cinesrc" || mirror === "vidbolt" || mirror === "anipm")) {
     const t = subMapTime(capNow()); // smart sync transform (cues stay immutable)
-    for (let i = 0; i < subFile.cues.length; i++) {
-      const c = subFile.cues[i];
-      if (t >= c.s && t <= c.e) { html = c.text.split("\n").map(escapeHtml).join("<br>"); break; }
-      if (c.s > t) break;
+    const cues = subFile.cues;
+    // O(log n + k) lookup: binary search for the last start <= t, then a
+    // bounded overlap walk (real subtitle files overlap <=4 cues; the walk is
+    // capped at 32 candidates so one pathological file can never cost more)
+    let lo = 0, hi = cues.length - 1, idx = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (cues[mid].s <= t) { idx = mid; lo = mid + 1; } else hi = mid - 1;
     }
+    const act = [];
+    for (let i = idx, steps = 0; i >= 0 && act.length < 8 && steps < 32; i--, steps++) {
+      const c = cues[i];
+      if (t >= c.s && t <= c.e) act.push(c);
+    }
+    // render every active cue (overlapping dialogue / multiple speakers are
+    // real subtitle content - the old first-match break dropped them)
+    html = act.reverse().map((c) => c.text.split("\n").map(escapeHtml).join("<br>")).join("<br>");
   }
   if (force || ov.dataset.h !== html) {
     ov.dataset.h = html;
@@ -9195,17 +9317,37 @@ function paintCaps(force){
     ov.classList.remove("floating");
   }
 }
-// caption ticker: repaint on a short cadence so the extrapolated cues land ON
-// TIME even while provider timeupdates crawl (~4Hz on weak devices). The
-// dataset.h guard above makes this a no-op unless the visible text changed.
-setInterval(() => {
+// caption ticker (v2): ONE adaptive self-rescheduling timer (never competing
+// timers). 150ms cadence near cue boundaries so short cues can never be
+// missed; 400ms in quiet stretches. The dataset guards make each tick a
+// no-op unless visible text/style changed.
+let _capTickT = 0;
+function capTick(){
   try {
-    if (typeof subsOn !== "undefined" && subsOn && typeof subFile !== "undefined" && subFile
-        && subFile.cues && subFile.cues.length
-        && !document.getElementById("watchView").classList.contains("hidden")
-        && typeof pState !== "undefined" && !pState.paused) paintCaps();
-  } catch(e){}
-}, 150);
+    const wantPaint = typeof subsOn !== "undefined" && subsOn && typeof subFile !== "undefined" && subFile
+      && subFile.cues && subFile.cues.length
+      && !document.getElementById("watchView").classList.contains("hidden")
+      && typeof pState !== "undefined" && !pState.paused;
+    if (wantPaint) paintCaps();
+    let next = 400;
+    if (wantPaint) {
+      try {
+        const t = subMapTime(capNow());
+        const cues = subFile.cues;
+        let lo = 0, hi = cues.length - 1, idx = -1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (cues[mid].s <= t) { idx = mid; lo = mid + 1; } else hi = mid - 1;
+        }
+        const inCue = idx >= 0 && t <= cues[idx].e;
+        const nextStart = (idx + 1 < cues.length) ? cues[idx + 1].s : Infinity;
+        if (inCue || nextStart - t < 1.2) next = 150;
+      } catch(e){}
+    }
+    _capTickT = setTimeout(capTick, next);
+  } catch(e){ _capTickT = setTimeout(capTick, 400); }
+}
+capTick();
 /* episodes drawer — browsing seasons NEVER touches playback: the drawer
    keeps its own season cursor (drawerS); only tapping an episode plays. */
 let drawerEps = [], drawerRevealed = new Set(), spoilerOn = false, drawerS = 1;
@@ -14940,12 +15082,100 @@ function subMapTime(t){
   return subMapCore(t) + ((subFile && subFile.offset) || 0);
 }
 function subSyncNudge(d){
+  subUndoPush();
   SUB.sync.offset += d;
   SUB.sync.label = "Timing corrected (manual)";
   SUB.sync.verifiedBy = "user";
   try { paintCaps(true); } catch(e){}
   subStatus("Timing correction applied.");
   subSyncSave();
+}
+/* ---- 2.0: adjustment steps, undo, reference alignment ---- */
+const SUB_STEPS = [0.05, 0.1, 0.25, 0.5, 1, 5]; // 50ms / 100ms / 250ms / 500ms / 1s / 5s
+function subStep(){
+  try {
+    const i = SUB._stepIdx || 0;
+    return SUB_STEPS[Math.min(SUB_STEPS.length - 1, Math.max(0, i))];
+  } catch(e){ return 0.25; }
+}
+function subStepCycle(dir){
+  try {
+    SUB._stepIdx = Math.min(SUB_STEPS.length - 1, Math.max(0, (SUB._stepIdx || 0) + (dir > 0 ? 1 : -1)));
+    const lbl = document.getElementById("subStepLabel");
+    const v = subStep();
+    if (lbl) lbl.textContent = v < 1 ? (v * 1000) + "ms" : v + "s";
+  } catch(e){}
+}
+function subUndoPush(){
+  try {
+    SUB._undo = SUB._undo || [];
+    SUB._undo.push({ offset: SUB.sync.offset, scale: SUB.sync.scale, segments: (SUB.sync.segments || []).slice(), label: SUB.sync.label, verifiedBy: SUB.sync.verifiedBy });
+    if (SUB._undo.length > 20) SUB._undo.shift();
+  } catch(e){}
+}
+function subSyncUndo(){
+  try {
+    const u = (SUB._undo || []).pop();
+    if (!u) { subStatus("Nothing to undo."); return; }
+    SUB.sync.offset = u.offset; SUB.sync.scale = u.scale; SUB.sync.segments = u.segments;
+    SUB.sync.label = u.label; SUB.sync.verifiedBy = u.verifiedBy;
+    try { paintCaps(true); } catch(e){}
+    subStatus("Last correction undone.");
+    subSyncSave();
+  } catch(e){}
+}
+/* Reference alignment (2.0): align THIS subtitle to a correctly timed file
+   of the same language. Same-language text matching only (subFuzzyMatch);
+   the reference's cue times become the anchors. The original file is never
+   modified - the correction rides at lookup time like every other fix. */
+function subRefAlign(input){
+  const f = input.files && input.files[0];
+  if (!f) return;
+  if (!subFile || !subFile.cues || !subFile.cues.length) { subStatus("Load your subtitle first, then the reference."); input.value = ""; return; }
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const ref = parseSubs(decodeSubBytes(rd.result));
+      if (ref.length < 2) { subStatus("Couldn't read that reference file."); return; }
+      // match REFERENCE cues to OUR cues by text (same-language evidence)
+      const pairs = [];
+      for (let i = 0; i < ref.length && pairs.length < 40; i++) {
+        let best = 0, bestJ = -1;
+        for (let j = 0; j < subFile.cues.length; j++) {
+          const sc = subFuzzyMatch(ref[i].text, subFile.cues[j].text);
+          if (sc > best) { best = sc; bestJ = j; }
+        }
+        if (best >= 0.82 && bestJ >= 0) pairs.push({ cue: subFile.cues[bestJ].s, wall: ref[i].s, score: best });
+      }
+      if (pairs.length < 2) {
+        subStatus("Not enough matching lines to align - is the reference the same language?");
+        return;
+      }
+      subUndoPush();
+      pairs.sort((a, b) => a.cue - b.cue);
+      const A = pairs[0], B = pairs[pairs.length - 1];
+      const dc = B.cue - A.cue, dw = B.wall - A.wall;
+      if (Math.abs(dc) < 20) { subStatus("Matching lines are too close together to align."); return; }
+      const scale = dw / dc;
+      if (!(scale > 0.85 && scale < 1.18)) {
+        subStatus("That reference looks like a different version - not applied.");
+        return;
+      }
+      SUB.sync.scale = scale;
+      SUB.sync.offset = A.wall - A.cue * scale;
+      SUB.sync.anchors = pairs.slice(-4).map((p) => ({ cue: p.cue, wall: p.wall }));
+      SUB.sync.verifiedBy = "reference";
+      // honest label: reference-aligned is NOT audio-verified
+      const errs = pairs.map((p) => Math.abs(p.cue * scale + SUB.sync.offset - p.wall));
+      const worst = Math.max.apply(null, errs);
+      SUB.sync.label = "Reference Aligned (max residual " + worst.toFixed(2) + "s)";
+      try { paintCaps(true); } catch(e){}
+      subStatus("Aligned to your reference - " + pairs.length + " matched lines.");
+      subSyncSave();
+    } catch(e){ subStatus("Couldn't align to that file."); }
+  };
+  rd.readAsArrayBuffer(f);
+  input.value = "";
 }
 function subCalOne(){
   // "Sync This Line Now": the cue currently on screen should be spoken NOW
@@ -14958,6 +15188,7 @@ function subCalOne(){
       if (m <= t && subMapCore(c.e) >= t) { active = c; break; }
     }
     if (!active) { subStatus("No subtitle line on screen to sync."); return; }
+    subUndoPush();
     const target = t - ((subFile && subFile.offset) || 0);
     SUB.sync.anchors.push({ cue: active.s, wall: target });
     if (SUB.sync.anchors.length > 1) { subCalTwo(); return; }
@@ -14985,12 +15216,16 @@ function subCalTwo(){
     SUB.sync.anchors.pop();
     return;
   }
-  // frame-rate hints: snap ONLY with strong evidence (never assumed)
-  const FPS_R = [1, 24000 / 24000, 24000 / 23976, 25 / 23.976, 25 / 24, 30000 / 29970, 30 / 25, 25 / 23.976 * 23.976 / 24];
+  subUndoPush();
+  // frame-rate hints: snap ONLY with strong, UNAMBIGUOUS evidence (never
+  // assumed). If several standard ratios are equally close, the drift is not
+  // a frame-rate artifact - keep the exact fit instead of hijacking it
+  // (the old last-match-wins loop snapped genuine 1.0037 drift to 1.001 and
+  // broke the anchor fit - residual error jumped to ~1.5s at 600s).
   let snapped = null;
-  [1, 24000 / 23976, 25 / 23.976, 25 / 24, 30 / 25, 24 / 25, 23.976 / 25].forEach((r) => {
-    if (Math.abs(scale - r) < 0.006) snapped = r;
-  });
+  const near = [1, 24000 / 23976, 25 / 23.976, 25 / 24, 30 / 25, 24 / 25, 23.976 / 25]
+    .filter((r) => Math.abs(scale - r) < 0.006);
+  if (near.length === 1) snapped = near[0]; // unambiguous ONLY - the exact fit wins otherwise
   if (snapped) scale = snapped;
   SUB.sync.scale = scale;
   SUB.sync.offset = A.wall - A.cue * scale;
@@ -15123,7 +15358,12 @@ function subDialogueSupported(){
   return owned && SUB.sttEndpoint && SUB.sttConsent;
 }
 function subFuzzyMatch(a, b){
-  const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+  // Unicode-aware normalization (2.0): keep letters/digits of EVERY script
+  // (Japanese kana/kanji, Korean Hangul, Arabic, CJK) - the old ASCII-only
+  // strip made cross-language and CJK matching meaningless. NFKC folds
+  // compatibility forms; punctuation/speaker brackets become spaces.
+  const norm = (x) => String(x || "").normalize("NFKC").toLowerCase()
+    .replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
   const A = norm(a), B = norm(b);
   if (!A.length || !B.length) return 0;
   if (A === B) return 1;
