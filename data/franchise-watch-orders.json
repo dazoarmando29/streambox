@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "verifiedOn": "2026-12-05",
+  "maintainerGuide": "Every entry below was verified against the TMDB API on the verification date (ids resolve, membership confirmed via /collection/{id} parts or /movie|/tv/{id} + external_ids). To add a franchise: resolve its official collection id via /search/collection, list member movie ids from /collection/{id}.parts, and add a 'story' timeline ONLY when the in-universe order is documented by a citable source. Never guess ids, never merge reboots/alternate timelines, never invent chronology.",
+  "franchises": [
+    {
+      "id": "hunger-games",
+      "name": "The Hunger Games",
+      "collectionIds": [131635, 1701563],
+      "source": "tmdb:/collection/131635 + tmdb:/collection/1701563",
+      "verified": "2026-12-05",
+      "orders": [
+        {
+          "id": "story",
+          "label": "Story Timeline",
+          "kind": "chronological",
+          "note": "Prequels first - the Ballad of Songbirds & Snakes is set decades before Katniss's Games, Sunrise on the Reaping during the 50th Games (24 years before). Spoiler-free.",
+          "source": "Suzanne Collins novels' stated time settings; TMDB collection overviews",
+          "entries": [
+            { "type": "movie", "id": 695721, "rel": "prequel" },
+            { "type": "movie", "id": 1300968, "rel": "prequel" },
+            { "type": "movie", "id": 70160, "rel": "main" },
+            { "type": "movie", "id": 101299, "rel": "main" },
+            { "type": "movie", "id": 131631, "rel": "main" },
+            { "type": "movie", "id": 131634, "rel": "main" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "star-wars",
+      "name": "Star Wars",
+      "collectionIds": [10],
+      "source": "tmdb:/collection/10 + tmdb:/movie/330459 + tmdb:/movie/348350",
+      "verified": "2026-12-05",
+      "notes": "Rogue One and Solo carry no belongs_to_collection in TMDB; they are verified Star Wars Story entries (Anthology) placed between Episodes III and IV per their stated settings. LEGO/Robot Chicken collections are separate products and are NOT merged.",
+      "orders": [
+        {
+          "id": "story",
+          "label": "Story Timeline",
+          "kind": "chronological",
+          "note": "The saga's own episode numbering is the canon timeline; the Anthology films sit between Episodes III and IV. Spoiler-free.",
+          "source": "Episode numbering in official titles; film release materials for the Anthology placement",
+          "entries": [
+            { "type": "movie", "id": 1893, "rel": "main" },
+            { "type": "movie", "id": 1894, "rel": "main" },
+            { "type": "movie", "id": 1895, "rel": "main" },
+            { "type": "movie", "id": 348350, "rel": "anthology" },
+            { "type": "movie", "id": 330459, "rel": "anthology" },
+            { "type": "movie", "id": 11, "rel": "main" },
+            { "type": "movie", "id": 1891, "rel": "main" },
+            { "type": "movie", "id": 1892, "rel": "main" },
+            { "type": "movie", "id": 140607, "rel": "main" },
+            { "type": "movie", "id": 181808, "rel": "main" },
+            { "type": "movie", "id": 181812, "rel": "main" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "middle-earth",
+      "name": "Middle-earth",
+      "collectionIds": [121938, 119],
+      "source": "tmdb:/collection/121938 + tmdb:/collection/119",
+      "verified": "2026-12-05",
+      "notes": "The Hobbit and The Lord of the Rings are separate TMDB collections but one documented story: The Hobbit's quest precedes the War of the Ring by ~60 years (Tolkien's appendices). The animated 1978 collection (141290) is a different adaptation and is NOT merged.",
+      "orders": [
+        {
+          "id": "story",
+          "label": "Story Timeline",
+          "kind": "chronological",
+          "note": "Bilbo's quest first, then the War of the Ring. Spoiler-free.",
+          "source": "Tolkien's stated chronology (prologue/appendices); the films' on-screen dating",
+          "entries": [
+            { "type": "movie", "id": 49051, "rel": "prequel" },
+            { "type": "movie", "id": 57158, "rel": "prequel" },
+            { "type": "movie", "id": 122917, "rel": "prequel" },
+            { "type": "movie", "id": 120, "rel": "main" },
+            { "type": "movie", "id": 121, "rel": "main" },
+            { "type": "movie", "id": 122, "rel": "main" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fast-furious",
+      "name": "Fast & Furious",
+      "collectionIds": [9485],
+      "source": "tmdb:/collection/9485",
+      "verified": "2026-12-05",
+      "notes": "Tokyo Drift (2006) is set after Fast & Furious 6 in the story timeline - a documented continuity decision carried by later films. Hobbs & Shaw is an official spin-off (optional content).",
+      "orders": [
+        {
+          "id": "story",
+          "label": "Story Timeline",
+          "kind": "chronological",
+          "note": "The documented continuity order - Tokyo Drift's events land later than its release year suggests. Spoiler-free.",
+          "source": "Series continuity as established by the films themselves (Han's arc) and the franchise's published timeline",
+          "entries": [
+            { "type": "movie", "id": 9799, "rel": "main" },
+            { "type": "movie", "id": 584, "rel": "main" },
+            { "type": "movie", "id": 13804, "rel": "main" },
+            { "type": "movie", "id": 51497, "rel": "main" },
+            { "type": "movie", "id": 82992, "rel": "main" },
+            { "type": "movie", "id": 9615, "rel": "main" },
+            { "type": "movie", "id": 168259, "rel": "main" },
+            { "type": "movie", "id": 337339, "rel": "main" },
+            { "type": "movie", "id": 384018, "rel": "spin-off", "optional": true },
+            { "type": "movie", "id": 385128, "rel": "main" },
+            { "type": "movie", "id": 385687, "rel": "main" },
+            { "type": "movie", "id": 755679, "rel": "main" }
+          ]
+        }
+      ]
+    }
+  ],
+  "evaluations": [
+    {
+      "id": "x-men",
+      "name": "X-Men",
+      "collectionIds": [748],
+      "decision": "release-only",
+      "reason": "Verified evaluation: the series resets its own timeline (Days of Future Past rewrites continuity) and no single documented in-universe order covers the reboot/prequel entries without merging alternate timelines. Release Order stays available; Chronological is not offered. tmdb:/collection/748 verified 2026-12-05."
+    },
+    {
+      "id": "conjuring",
+      "name": "The Conjuring",
+      "collectionIds": [313086],
+      "decision": "release-only",
+      "reason": "Verified evaluation: the official TMDB collection covers only the main Warren-case series, whose story order equals release order. The wider Conjuring Universe (Annabelle, The Nun) lives in separate collections and editorial chronological lists disagree; no curated chronology is offered. tmdb:/collection/313086 verified 2026-12-05."
+    },
+    {
+      "id": "jurassic",
+      "name": "Jurassic Park / Jurassic World",
+      "collectionIds": [328],
+      "decision": "release-only",
+      "reason": "Verified evaluation: story order equals release order across both trilogies - no distinct chronology to offer. tmdb:/collection/328 verified 2026-12-05 (includes one dated upcoming entry and one with no release date, which the engine labels 'Release date unconfirmed')."
+    },
+    {
+      "id": "planet-of-the-apes",
+      "name": "Planet of the Apes",
+      "collectionIds": [173710, 1709],
+      "decision": "release-only",
+      "reason": "Verified evaluation: the reboot continuity (173710) runs in release order and the 1968 originals (1709) are a separate continuity that must not be merged into it. tmdb:/collection/173710 + 1709 verified 2026-12-05."
+    },
+    {
+      "id": "marvel-cinematic-universe",
+      "name": "Marvel Cinematic Universe",
+      "collectionIds": [],
+      "decision": "no-official-collection",
+      "reason": "Verified evaluation: TMDB exposes no official Marvel Cinematic Universe collection id (searched 2026-12-05). Individual films may still show their own verified sub-collections (e.g. Avengers) via belongs_to_collection. No invented MCU membership or order."
+    }
+  ]
+}

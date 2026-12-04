@@ -838,6 +838,53 @@
     border-radius: 999px; pointer-events: none; white-space: nowrap;
   }
   body.fs-rotate #fsRotateHint { display: block; }
+  /* ===== Smart Watch Order & Up Next (Obsidian Glow) ===== */
+  #endScreen { background: rgba(5, 8, 14, .82); backdrop-filter: blur(14px) saturate(1.2);
+    display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #endScreen.hidden { display: none !important; }
+  .end-card { width: min(760px, 100%); max-height: 92vh; overflow-y: auto;
+    background: linear-gradient(180deg, #141C2C, #0F1622);
+    border: 1px solid rgba(255,255,255,.12); border-radius: 22px;
+    box-shadow: 0 30px 80px rgba(0,0,0,.6); animation: endIn .25s ease; }
+  @keyframes endIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  .end-art { position: relative; height: 210px; overflow: hidden; }
+  .end-art img { width: 100%; height: 100%; object-fit: cover; }
+  .end-scrim { position: absolute; inset: 0;
+    background: linear-gradient(to top, #141C2C 4%, rgba(20,28,44,.5) 62%, transparent); }
+  .end-body { padding: 16px 22px 22px; margin-top: -44px; position: relative; }
+  .end-kick { font-size: 11px; font-weight: 900; letter-spacing: .22em; color: #00F0B5; }
+  .end-title { font-size: 23px; font-weight: 900; letter-spacing: -.01em; margin: 6px 0 2px; color: #F4F7FA; }
+  .end-next { display: flex; gap: 12px; align-items: center; margin-top: 12px;
+    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 14px; padding: 10px 12px; }
+  .end-poster { width: 56px; aspect-ratio: 2/3; object-fit: cover; border-radius: 8px; }
+  .end-next-title { font-size: 15px; font-weight: 800; color: #F4F7FA; }
+  .end-year { font-size: 11px; color: #9BA8BA; font-weight: 700; }
+  .end-next-sub { font-size: 12px; color: #9BA8BA; margin-top: 2px; }
+  .end-prog { margin-top: 12px; }
+  .end-prog-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.14); overflow: hidden; }
+  .end-prog-bar > div { height: 6px; border-radius: 99px; background: #00F0B5; }
+  .end-prog-txt { font-size: 11px; color: #9BA8BA; margin-top: 5px; font-weight: 600; }
+  .end-count { font-size: 13px; color: #F4F7FA; margin-top: 12px; }
+  .end-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .end-btn { min-height: 42px; padding: 0 18px; border-radius: 999px; font-weight: 800; font-size: 13px;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #F4F7FA;
+    cursor: pointer; transition: background .12s ease, transform .12s ease; }
+  .end-btn:hover { background: rgba(255,255,255,.16); }
+  .end-btn.primary { background: #00F0B5; color: #0B111E; border-color: transparent; }
+  .end-btn.primary:hover { filter: brightness(1.08); }
+  .end-btn.ghost { background: transparent; }
+  .end-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .end-btn:focus-visible { outline: 2px solid #00F0B5; outline-offset: 2px; }
+  body.calm .end-card, body.calm .end-btn { animation: none !important; transition: none !important; }
+  body.calm #endScreen { backdrop-filter: none; background: rgba(5, 8, 14, .94); }
+  @media (prefers-reduced-motion: reduce) {
+    .end-card { animation: none !important; }
+    .end-btn { transition: none !important; }
+    #endScreen { backdrop-filter: none; }
+  }
+  .tv-mode .end-btn { min-height: 52px; font-size: 15px; }
+  .tv-mode .end-title { font-size: 30px; }
+  .tv-mode .end-card { width: min(980px, 100%); }
   /* cinema shows ONLY video + bar: everything else would peek through */
   body.video-fs .no-cinema { display: none !important; }
   /* popups float above cinema mode so settings/episodes/search/sheets open in
@@ -1356,7 +1403,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 257; // bump every release alongside version.txt
+  const BUILD_NUM = 258; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -1944,9 +1991,36 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
         <p id="upNextMeta" class="text-[11px] text-gray-500 mt-0.5"></p>
         <button id="upNextPlay" onclick="nextEpisode(1)" class="mt-3 bg-teal-500 hover:bg-teal-300 font-bold px-5 py-2 rounded-full text-sm">Play Now</button>
       </div>
+      <!-- Smart Watch Order & Up Next: franchise/series continuation below
+           the My List / Share / Watch Party actions (compact, collapsible,
+           never louder than the video). Filled by contPaintPanel(). -->
+      <div id="contSection" class="no-cinema" aria-label="Collection and series continuation"></div>
     </aside>
   </div>
 </div>
+
+<!-- SMART WATCH ORDER: dedicated collection / series page (Obsidian Glow).
+     z-index + background ride INLINE styles on purpose: the prebuilt
+     tailwind.css lacks arbitrary z-*/bg-[] utilities (verified) and a
+     transparent overlay reads as "nav bleeds through the page". -->
+<div id="collView" class="hidden fixed inset-0" style="z-index:92;background:#090D14" role="dialog" aria-label="Collection">
+  <div class="h-full overflow-y-auto">
+    <div class="max-w-6xl mx-auto p-4 md:p-8">
+      <div class="flex items-center gap-3 mb-4">
+        <button onclick="contCloseCollection()" aria-label="Back" class="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-lg">&#x2190;</button>
+        <p class="text-sm font-bold tracking-[.2em] text-gray-400">COLLECTION</p>
+      </div>
+      <div id="collBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SMART WATCH ORDER: cinematic end-of-playback screen. Appears ONLY on
+     genuine ended events (never on buffering/reload/dispose/background) and
+     never forces the next entry: explicit action or a cancellable countdown.
+     (Inline z-index: arbitrary z-[] utilities are absent from the prebuilt
+     tailwind.css.) -->
+<div id="endScreen" class="hidden fixed inset-0" style="z-index:96" role="dialog" aria-label="Up Next"></div>
 
 <!-- RESUME PROMPT: our own Continue / Start-over card. The player's own
   in-frame prompt can't be driven by a TV remote, so we own the choice. -->
@@ -1977,6 +2051,9 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
         <button id="mListBtn" onclick="addToList()" class="icbtn h-12 px-6 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/10 text-sm font-semibold glass-pill"><svg class="ico ico-sm"><use href="#i-plus"/></svg>My List</button>
         <button id="mPartyBtn" onclick="partyOpen('join')" class="h-12 px-6 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/10 text-sm font-semibold glass-pill">Watch Party</button>
       </div>
+      <!-- Smart Watch Order: franchise collection carousel (movies) / related
+           & watch-order strip (series) directly below the primary actions -->
+      <div id="mCollSection"></div>
       <div id="mSeasons" class="mt-6 hidden">
         <div class="flex flex-wrap items-center gap-2">
           <div id="mSeasonChips" class="flex flex-wrap gap-2"></div>
@@ -2215,6 +2292,22 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
       <div id="sleepRow" class="flex flex-wrap gap-2 mb-3"></div>
       <button id="sleepEndBtn" onclick="sleepEndToggle()" class="w-full py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-sm mb-1">Sleep when video ends: Off</button>
       <p class="text-[11px] text-gray-500">Timer pauses playback after the set time. TV-safe: survives channel surfing within this page.</p>
+      <!-- Smart Watch Order: continuation preferences (§26). Defaults are
+           deliberately conservative - movie auto-continue and marathons are
+           opt-in; every countdown is cancellable; changing these NEVER sends
+           playback commands. -->
+      <p class="text-xs text-gray-400 font-bold mt-5 mb-2">CONTINUATION &amp; UP NEXT</p>
+      <div class="space-y-2 mb-3">
+        <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer"><input type="checkbox" id="contOptMovie" class="switch" onchange="contSavePrefs({nextMovie:this.checked})"> Auto-play next movie (franchise)</label>
+        <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer"><input type="checkbox" id="contOptSeason" class="switch" onchange="contSavePrefs({nextSeason:this.checked})"> Continue to next season</label>
+        <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer"><input type="checkbox" id="contOptSequel" class="switch" onchange="contSavePrefs({nextSequel:this.checked})"> Offer verified sequel series</label>
+        <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer"><input type="checkbox" id="contOptOptional" class="switch" onchange="contSavePrefs({optional:this.checked})"> Include optional specials &amp; spin-offs</label>
+        <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer"><input type="checkbox" id="contOptMarathonM" class="switch" onchange="contSavePrefs({marathonMovies:this.checked})"> Franchise Marathon (movie to movie)</label>
+        <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer"><input type="checkbox" id="contOptMarathonE" class="switch" onchange="contSavePrefs({marathonEpisodes:this.checked})"> Series Marathon (season to season)</label>
+      </div>
+      <p class="text-xs text-gray-400 font-bold mb-2">CONTINUE COUNTDOWN</p>
+      <div id="contCountRow" class="flex flex-wrap gap-2 mb-3"></div>
+      <p class="text-[11px] text-gray-500">The countdown runs only when auto-continuation applies, and Cancel always stops it. Episode auto-play is the "Autoplay Next" toggle on the player. Changing these never touches playback.</p>
     </div>
 
     <div id="paneSubs" class="hidden">
@@ -4713,6 +4806,7 @@ async function openDetail(type, id){
   // episode cards STREAM IN behind the open modal (the open used to wait a
   // second network round trip before anything was visible)
   if (type === "tv") { try { await loadModalEpisodes(); } catch(e){} }
+  try { contPaintDetail(); } catch(e){} // Smart Watch Order: collection/related section
 }
 function updateModalSeasonLabel(){
   // design-pack season chips (Season 1 / Season 2 (2025) / ...)
@@ -4740,9 +4834,18 @@ function updateModalEpLabel(){
   const wrap = document.getElementById("mEpCards");
   if (!wrap) return;
   wrap.innerHTML = "";
+  // Smart Watch Order: first unwatched AIREDEpisode of this season gets the
+  // Up Next marker; genuinely completed episodes get a Watched marker
+  const _sn = (modalSeasons[modalSeasonIdx] || {}).season_number;
+  let _nf = null;
+  for (const _e of modalEpisodes.slice(0, 24)) {
+    if (epUnaired(_e)) continue;
+    try { if (!contIsWatched("tv", currentDetail.id, _sn, _e.episode_number)) { _nf = _e.episode_number; break; } } catch(_e2){}
+  }
   modalEpisodes.slice(0, 24).forEach((e, i) => {
     const un = epUnaired(e);
     const cur = i === modalEpIdx;
+    const seen = (() => { try { return contIsWatched("tv", currentDetail.id, _sn, e.episode_number); } catch(_e3){ return false; } })();
     let pos = 0;
     try { pos = savedPosFor("tv", currentDetail.id, (modalSeasons[modalSeasonIdx] || {}).season_number, e.episode_number); } catch(err){}
     const card = document.createElement("button");
@@ -4753,7 +4856,7 @@ function updateModalEpLabel(){
       <div class="relative">
         ${e.still_path ? `<img loading="lazy" decoding="async" src="${IMG(e.still_path, "w300")}" class="w-full aspect-video object-cover" onerror="this.style.display='none'">` : `<div class="w-full aspect-video bg-white/5"></div>`}
         ${!un ? `<span class="absolute inset-0 grid place-items-center"><span class="w-9 h-9 rounded-full bg-teal-400 text-[#0B111E] grid place-items-center shadow-[0_0_18px_rgba(0,240,181,0.5)]">&#x25B6;</span></span>` : ""}
-        ${pos > 0 ? `<span class="absolute top-2 left-2 text-[10px] font-bold bg-teal-400 text-[#0B111E] px-2 py-0.5 rounded-full">Resume</span>` : ""}
+        ${pos > 0 ? `<span class="absolute top-2 left-2 text-[10px] font-bold bg-teal-400 text-[#0B111E] px-2 py-0.5 rounded-full">Resume</span>` : seen ? `<span class="absolute top-2 left-2 text-[10px] font-bold bg-white/85 text-[#0B111E] px-2 py-0.5 rounded-full">&#x2713; Watched</span>` : e.episode_number === _nf ? `<span class="absolute top-2 left-2 text-[10px] font-bold bg-teal-400/85 text-[#0B111E] px-2 py-0.5 rounded-full">Up Next</span>` : ""}
       </div>
       <div class="p-2.5">
         <p class="text-xs font-bold truncate">${e.episode_number}. ${escapeHtml(e.name || "")}</p>
@@ -4949,6 +5052,7 @@ async function openWatch(type, id, s=1, e=1, t=0){
     paintEngineLabel();
   } catch(e){}
   try { paintWatchListBtn(); } catch(e){}
+  try { contLoadData(); contPaintPanel(); } catch(e){} // Smart Watch Order: continuation section
   try {
     document.getElementById("watchCrumb").textContent =
       (type === "movie" ? "Movies" : watchState.anime ? "Anime" : watchState.ko ? "KDrama" : "TV Shows")
@@ -5087,6 +5191,7 @@ async function loadEpisodes(s){
     grid.appendChild(b);
   });
   window._watchEps = { s: sv, eps: d.episodes || [] }; // Next-Ep guard consults this
+  try { contPaintPanel(); } catch(e){} // episode data refreshes the Up Next decision
   refocusAfterRerender(grid, gridHadFocus);
   if (mirror === "vidrift" && sv === watchState.s) vidriftNextup(d.episodes || []); // our list steers their Up Next
   const box = document.getElementById("upNext");
@@ -5133,27 +5238,25 @@ function autoNextOn(){
 }
 function maybeUpNext(){
   try {
-    if (watchState.type !== "tv") return; // movies never auto-advance
     if (mirror === "hls") return; // dormant HLS test slot owns its own endgame
     if (document.getElementById("watchView").classList.contains("hidden")) return;
+    // Movies: never auto-advance by default (prefs.nextMovie is opt-in) -
+    // the cinematic end screen decides (countdown only when enabled).
+    if (watchState.type !== "tv") { contEndShow(); return; }
     if (autoNextOn()) {
       if (window._endedHandled) return; // one advance per load
       if (!pastSyncGrace()) return; // stale ended from a just-switched stream
       window._endedHandled = true;
-      advanceEpisode();
+      // within-season episode chains auto-advance exactly as before; season
+      // boundaries cross instantly only in Series Marathon mode (the classic
+      // behavior) - otherwise the Season Completed screen waits; sequel
+      // jumps and completion states ALWAYS wait for the user
+      const d = contUpNextEpisode();
+      if (contInstantChain(d)) { advanceEpisode(); return; }
+      contEndShow();
       return;
     }
-    const nxt = nextAiredEp();
-    if (!nxt) return;
-    document.getElementById("upNextCTitle").textContent = "S" + watchState.s + " E" + nxt.episode_number + " \u2022 " + (nxt.name || "");
-    document.getElementById("upNextCMeta").textContent = nxt.runtime ? nxt.runtime + "m" : "";
-    window._upNextEnd = 0; // Auto-next is OFF: no countdown, Play Next on demand
-    document.getElementById("upNextCard").classList.remove("hidden");
-    capLiftRefresh(); // captions lift clear of the Up Next card
-    tickUpNext();
-    if (document.body.classList.contains("tv-mode") || document.body.classList.contains("tv-app")) {
-      setTimeout(() => safeFocus(document.getElementById("upNextPlay2")), 80);
-    }
+    contEndShow(); // auto-next OFF: the Up Next end screen waits for the user
   } catch(e){}
 }
 function tickUpNext(){
@@ -5173,7 +5276,913 @@ function hideUpNext(){
   clearTimeout(window._upNextT);
   window._upNextEnd = 0;
   try { document.getElementById("upNextCard").classList.add("hidden"); } catch(e){}
+  try { contEndHide(); } catch(e){} // one hide path: content changes kill the end screen + countdown
   capLiftRefresh(); // card gone: captions settle back toward the bar
+}
+/* ============ Smart Watch Order & Up Next Engine 2.0 (CONT) ============
+   Shared media-relationship + continuation engine for movies, franchises,
+   TV shows, anime and K-dramas. Ground rules (house rules):
+   - official relationships only: TMDB collection membership + the curated
+     data files (data/franchise-watch-orders.json, data/series-watch-orders.json,
+     every entry API-verified with source refs). NEVER title-similarity joins.
+   - curated chronology/recommended orders appear ONLY where verified;
+     unverified chronology disables the option and Release Order stays.
+   - the engine DECIDES and RENDERS; it never sends playback commands by
+     itself - only explicit navigation (openWatch/applyEpisodeSwitch) plays.
+   - viewing progress lives in streambox_watched (completed entries, written
+     ONLY from genuine ended events via markWatched) + the existing Continue
+     store for resume points. Never a second conflicting history. */
+const CONT = { F: [], S: [], EV: [], IG: [], loaded: false, loading: null, _w: null, _p: null };
+function contLoadData(){
+  // metadata only, off the playback critical path: one fetch per file,
+  // in-memory for the session, graceful failure (the engine still does
+  // release order from belongs_to_collection without curated data)
+  if (CONT.loaded || CONT.loading) return CONT.loading;
+  CONT.loading = Promise.all([
+    fetch("./data/franchise-watch-orders.json").then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch("./data/series-watch-orders.json").then(r => r.ok ? r.json() : null).catch(() => null),
+  ]).then(([f, s]) => {
+    if (f) { CONT.F = f.franchises || []; CONT.EV = f.evaluations || []; }
+    if (s) { CONT.S = s.series || []; CONT.IG = s.ignored || []; }
+    CONT.loaded = true;
+    try { contPaintPanel(); } catch(e){}
+    try { contPaintDetail(); } catch(e){}
+    try { if (CONT._view) contPaintCollection(); } catch(e){}
+    return true;
+  }).catch(() => { CONT.loaded = true; return false; });
+  return CONT.loading;
+}
+/* ---- preferences (schema-versioned, safe migration) ---- */
+const CONT_PREF_DEF = { v: 2, order: "release", scope: "main", nextMovie: false, nextSeason: true, nextSequel: true, optional: false, marathonMovies: false, marathonEpisodes: true, countdown: 10 };
+function contPrefs(){
+  if (CONT._p) return CONT._p;
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem("streambox_cont") || "null"); } catch(e){}
+  const out = Object.assign({}, CONT_PREF_DEF);
+  if (p && typeof p === "object") {
+    // migration: copy known keys only, clamp enums (a hand-edited or older
+    // schema can never smuggle junk into the order engine)
+    if (["release", "chrono", "recommended"].includes(p.order)) out.order = p.order;
+    if (["main", "complete"].includes(p.scope)) out.scope = p.scope;
+    ["nextMovie", "nextSeason", "nextSequel", "optional", "marathonMovies", "marathonEpisodes"].forEach(k => { if (typeof p[k] === "boolean") out[k] = p[k]; });
+    if ([0, 5, 10, 15, 30].includes(Number(p.countdown))) out.countdown = Number(p.countdown);
+    out.v = CONT_PREF_DEF.v;
+  }
+  CONT._p = out;
+  return out;
+}
+function contSavePrefs(patch){
+  const p = Object.assign(contPrefs(), patch || {});
+  CONT._p = p;
+  try { localStorage.setItem("streambox_cont", JSON.stringify(p)); } catch(e){}
+  // order/scope changes are UI-only: repaint continuation surfaces and send
+  // ZERO playback commands (locked by regression test)
+  try { contPaintPanel(); } catch(e){}
+  try { contPaintDetail(); } catch(e){}
+  try { if (!document.getElementById("collView").classList.contains("hidden")) contPaintCollection(); } catch(e){}
+  return p;
+}
+/* ---- completed-entry store (genuine completions only) ---- */
+function contWatchedArr(){
+  if (CONT._w) return CONT._w;
+  let arr = null;
+  try { arr = JSON.parse(localStorage.getItem("streambox_watched") || "[]"); } catch(e){}
+  CONT._w = Array.isArray(arr) ? arr : [];
+  return CONT._w;
+}
+function contWKey(type, id, s, e){ return type + "/" + id + "/" + (s || 1) + "/" + (e || 1); }
+function contIsWatched(type, id, s, e){
+  try { return contWatchedArr().some(x => x && x.k === contWKey(type, id, s, e)); } catch(e2){ return false; }
+}
+function contMarkWatched(type, id, s, e){
+  // ONLY called from markWatched() (the genuine ended-event sink). Opening a
+  // details page never completes anything.
+  try {
+    if (id == null) return;
+    const k = contWKey(type, id, s, e);
+    const arr = contWatchedArr();
+    if (arr.some(x => x && x.k === k)) return;
+    arr.unshift({ k, t: Date.now() });
+    if (arr.length > 3000) arr.length = 3000; // bounded store
+    localStorage.setItem("streambox_watched", JSON.stringify(arr));
+    CONT._w = arr;
+    try { contPaintPanel(); } catch(e2){}
+    try { contPaintDetail(); } catch(e2){}
+  } catch(e){}
+}
+function contUnwatch(type, id, s, e){
+  try {
+    const k = contWKey(type, id, s, e);
+    CONT._w = contWatchedArr().filter(x => !x || x.k !== k);
+    localStorage.setItem("streambox_watched", JSON.stringify(CONT._w));
+    try { contPaintPanel(); } catch(e2){}
+  } catch(e){}
+}
+/* ---- relationship resolution (verified membership only) ---- */
+function contFranchiseOf(type, id, detail){
+  if (type !== "movie") return null;
+  let coll = (detail && detail.belongs_to_collection) || null;
+  let def = null;
+  for (const f of CONT.F) {
+    if ((f.collectionIds || []).includes(coll && coll.id)) { def = f; break; }
+  }
+  if (!def) {
+    for (const f of CONT.F) {
+      for (const o of (f.orders || [])) {
+        if ((o.entries || []).some(e2 => e2.type === "movie" && e2.id === id)) { def = f; break; }
+      }
+      if (def) break;
+    }
+  }
+  if (!def && !coll) return null; // standalone movie: no official collection
+  return { def, coll, movieId: id, name: (def && def.name) || (coll && coll.name) || "", official: !!coll || !!def };
+}
+function contSeriesDef(id){
+  for (const s of CONT.S) {
+    if (s.rootTmdb === id) return s;
+    if ((s.chain || []).some(c => c.tmdb === id)) return s;
+    if ((s.optional || []).some(c => c.tmdb === id)) return s;
+  }
+  return null;
+}
+function contSeriesNext(def, id, prefs){
+  // the verified chain entry that follows [id] - optional entries join only
+  // when the user opted in. Duplicates never appear.
+  const chain = (def.chain || []).filter(c => !c.optional || prefs.optional);
+  const all = [{ tmdb: def.rootTmdb }].concat(chain);
+  const i = all.findIndex(c => c.tmdb === id);
+  if (i < 0 || i + 1 >= all.length) return null;
+  return chain[i] || null;
+}
+/* ---- order engine ---- */
+function contReleaseSort(a, b){
+  const da = a.release_date || "9999-99-99", db = b.release_date || "9999-99-99";
+  if (da !== db) return da < db ? -1 : 1;
+  return a.id - b.id; // deterministic tiebreak (same-day releases, duplicates)
+}
+function contIsReleased(part){
+  const d = part.release_date;
+  return !!(d && d <= new Date().toISOString().slice(0, 10));
+}
+function contOrderModes(fctx){
+  // which order modes are VERIFIED for this franchise. Chronological and
+  // Recommended appear only when curated data supports them (never invented).
+  const modes = [{ id: "release", label: "Release Order", available: true, kind: "release" }];
+  const def = fctx && fctx.def;
+  const chrono = (def && (def.orders || []).find(o => o.kind === "chronological")) || null;
+  const rec = (def && (def.orders || []).find(o => o.kind === "recommended")) || null;
+  modes.push({ id: "chrono", label: chrono ? chrono.label : "Story Timeline", available: !!chrono, kind: "chronological", note: chrono ? chrono.note : "Chronology unverified for this collection - Release Order stays." });
+  modes.push({ id: "recommended", label: rec ? rec.label : "Recommended Order", available: !!rec, kind: "recommended", note: rec ? rec.note : "No verified recommendation for this collection." });
+  return modes;
+}
+function contEntries(fctx, mode, scope, collectionData){
+  // unified ordered entries with per-entry viewing state. Never hides
+  // content: collection parts missing from a curated timeline append in
+  // release order (flagged "related").
+  const prefs = contPrefs();
+  const out = [];
+  const seen = new Set();
+  const push = (o) => { if (!seen.has(o.id)) { seen.add(o.id); out.push(o); } };
+  const mk = (p, rel, optional) => ({
+    type: "movie", id: p.id, title: p.title || p.name || "", year: (p.release_date || "").slice(0, 4),
+    date: p.release_date || "", poster: p.poster_path || "", overview: p.overview || "",
+    rel: rel || "main", optional: !!optional, released: contIsReleased(p), noDate: !p.release_date,
+    watched: contIsWatched("movie", p.id, 1, 1), partial: savedPosFor("movie", p.id, 1, 1) > 0,
+  });
+  const parts = ((collectionData && collectionData.parts) || []).slice();
+  const def = fctx && fctx.def;
+  const curated = mode === "chrono" ? ((def && (def.orders || []).find(o => o.kind === "chronological")) || null)
+    : mode === "recommended" ? ((def && (def.orders || []).find(o => o.kind === "recommended")) || null)
+    : null;
+  if (curated) {
+    for (const e2 of (curated.entries || [])) {
+      const p = parts.find(x => x.id === e2.id) || { id: e2.id, title: e2.label || ("Movie " + e2.id), release_date: e2.date || "", poster_path: e2.poster || "" };
+      push(mk(p, e2.rel, e2.optional));
+    }
+    parts.slice().sort(contReleaseSort).forEach(p => { if (!seen.has(p.id)) push(mk(p, "related", false)); });
+  } else {
+    parts.slice().sort(contReleaseSort).forEach(p => push(mk(p, "main", false)));
+    // curated-only members (e.g. Star Wars Anthology films outside the TMDB
+    // collection) still appear in Release Order - never hidden content
+    if (def) for (const o of (def.orders || [])) for (const e2 of (o.entries || [])) {
+      if (!seen.has(e2.id) && e2.type === "movie") push(mk({ id: e2.id, title: e2.label || "", release_date: e2.date || "", poster_path: e2.poster || "" }, e2.rel, e2.optional));
+    }
+  }
+  return out.filter(x => scope === "complete" ? true : !x.optional);
+}
+function contProgress(entries){
+  // completed / released-known. Unreleased entries NEVER count in the
+  // denominator (house rule).
+  const released = entries.filter(x => x.released);
+  const watched = released.filter(x => x.watched).length;
+  return { watched, total: released.length, upcoming: entries.length - released.length, pct: released.length ? Math.round(watched / released.length * 100) : 0, next: released.find(x => !x.watched) || null };
+}
+/* ---- Up Next decision engine (pure: decides, never plays) ---- */
+function contContentKey(){
+  return (watchState ? watchState.type + "/" + watchState.id + "/" + (watchState.s || 1) + "/" + (watchState.e || 1) : "");
+}
+function contUpNext(){
+  try {
+    if (!watchState || watchState.id == null) return Promise.resolve(null);
+    if (watchState.type !== "movie") return Promise.resolve(contUpNextEpisode());
+    // curated data first (fast, local): the decision must see verified
+    // timelines and merged collections, never a pre-data race
+    return Promise.resolve(contLoadData()).then(() => {
+      const fctx = contFranchiseOf("movie", watchState.id, currentItem);
+      if (!fctx || !fctx.official) return { kind: "standalone" };
+      return contCollFor(fctx).then(coll => contUpNextMovie(fctx, coll));
+    });
+  } catch(e){ return Promise.resolve(null); }
+}
+function contUpNextMovie(fctx, coll){
+  const prefs = contPrefs();
+  const entries = contEntries(fctx, prefs.order, prefs.scope, coll);
+  const i = entries.findIndex(x => x.id === watchState.id);
+  if (i < 0) return { kind: "standalone" };
+  const n = entries[i + 1] || null;
+  const pr = contProgress(entries);
+  const base = { franchise: fctx, entries, progress: pr, mode: prefs.order };
+  if (!n) return Object.assign(base, { kind: "completed" });
+  if (!n.released) return Object.assign(base, { kind: "upcoming", next: n });
+  return Object.assign(base, { kind: "movie", next: n });
+}
+function contUpNextEpisode(){
+  const prefs = contPrefs();
+  const s0 = watchState.s, e0 = watchState.e;
+  const eps = (window._watchEps && window._watchEps.s === s0) ? (window._watchEps.eps || []) : null;
+  // 1) next episode in this season, aired only
+  const cand = eps ? eps.find(x => x.episode_number === e0 + 1) : null;
+  const count = seasonEpisodeCount(s0);
+  const exists = cand ? true : (count > 0 ? e0 + 1 <= count : false);
+  if (exists && (!cand || !epUnaired(cand))) {
+    return { kind: "episode", s: s0, e: e0 + 1, ep: cand || null };
+  }
+  // 2) next released season (first episode)
+  const seasons = ((currentItem && currentItem.seasons) || []).filter(x => x.season_number > 0);
+  const ns = seasons.find(x => x.season_number === s0 + 1 && x.episode_count > 0) || null;
+  const nsReleased = !!(ns && ns.air_date && ns.air_date <= new Date().toISOString().slice(0, 10));
+  if (ns && nsReleased) return { kind: "season", s: ns.season_number, e: 1, season: ns };
+  // 3) verified sequel SERIES (different catalog title) - explicit only
+  const def = contSeriesDef(watchState.id);
+  const sequel = def ? contSeriesNext(def, watchState.id, prefs) : null;
+  if (sequel && prefs.nextSequel) {
+    return Object.assign({ kind: "sequel", def, entry: sequel }, ns ? { pendingSeason: ns } : {});
+  }
+  // 4) completion states (never imply an ongoing series has ended)
+  const ended = !!(currentItem && String(currentItem.status || "").toLowerCase() === "ended");
+  if (ns && !nsReleased) return { kind: "upcoming", season: ns, s: ns.season_number, e: 1, date: ns.air_date || "" };
+  return { kind: ended ? "completed" : "allwatched" };
+}
+/* ---- cinematic end-of-playback screen (genuine ended events only) ----
+   Rides maybeUpNext() (the one endgame router every provider's ended handler
+   calls). Countdown only when auto-continuation applies to this content;
+   every countdown fire re-validates content + prefs + view (a stale timer can
+   never start unexpected playback). In a Watch Party the HOST decides (and
+   the broadcast rides the existing authoritative content message); guests see
+   a waiting state and can never double-advance the room. */
+function contEndAuto(d){
+  // when MAY auto-continuation run a countdown for this end state?
+  // (marathon semantics: Series Marathon = instant back-to-back chaining
+  // across season boundaries - ON by default, preserving the classic
+  // auto-next behavior. Franchise Marathon = movie auto-continue implied.
+  // Cross-title sequel jumps and completion states ALWAYS wait for the user.)
+  const prefs = contPrefs();
+  if (d.kind === "movie") return !!prefs.nextMovie || !!prefs.marathonMovies;
+  if (d.kind === "episode") return !!autoNextOn();
+  if (d.kind === "season") return !!autoNextOn() && !!prefs.nextSeason;
+  return false;
+}
+function contInstantChain(d){
+  // marathon mode: the boundary is crossed WITHOUT stopping at the end
+  // screen (used by the auto-advance path in maybeUpNext)
+  const prefs = contPrefs();
+  if (d.kind === "episode") return !!autoNextOn();
+  if (d.kind === "season") return !!autoNextOn() && !!prefs.nextSeason && !!prefs.marathonEpisodes;
+  return false;
+}
+function contEndShow(){
+  try {
+    const inRoom = (typeof PARTY !== "undefined" && PARTY.inRoom && PARTY.inRoom());
+    const host = inRoom && (!PARTY.isHost || PARTY.isHost());
+    Promise.resolve(contUpNext()).then(d => {
+      if (!d) return;
+      window._endDecision = d;
+      window._endKey = contContentKey();
+      const scr = document.getElementById("endScreen");
+      if (!scr) return;
+      const auto = contEndAuto(d) && !(inRoom && !host);
+      const secs = Math.max(0, Number(contPrefs().countdown) || 0);
+      const cd = auto && secs > 0;
+      scr.innerHTML = contEndHtml(d, { inRoom, host, auto, cd, secs });
+      scr.classList.remove("hidden");
+      document.body.classList.add("modal-open");
+      clearTimeout(window._endT);
+      window._endLeft = secs;
+      if (cd) contEndTick();
+      else {
+        const c = document.getElementById("endCount");
+        if (c) c.textContent = auto ? "Continuing…" : (inRoom && !host ? "Waiting for the host…" : "Ready when you are");
+      }
+      // TV/remote: focus the primary action - never autoplay from focus alone
+      setTimeout(() => {
+        const b = document.querySelector("#endScreen [data-end-primary]") || document.querySelector("#endScreen button");
+        if (b) safeFocus(b);
+      }, 80);
+      try { capLiftRefresh(); } catch(e){}
+    }).catch(() => {});
+  } catch(e){}
+}
+function contEndHtml(d, o){
+  const img = (p, size) => { try { return p ? IMG(p, size || "w500") : ""; } catch(e){ return ""; } };
+  const esc = escapeHtml;
+  const prog = d.progress ? `<div class="end-prog"><div class="end-prog-bar"><div style="width:${d.progress.pct}%"></div></div><p class="end-prog-txt">${d.progress.watched} of ${d.progress.total} watched &middot; ${d.progress.pct}%${d.progress.upcoming ? ` &middot; ${d.progress.upcoming} upcoming` : ""}</p></div>` : "";
+  const cdLine = `<p class="end-count" id="endCount" aria-live="polite">${o.cd ? `Continuing in <b>${o.secs}</b>…` : ""}</p>`;
+  const cancelRow = `
+    <div class="end-actions">
+      ${o.auto ? `<button class="end-btn ghost" onclick="contEndHide()">Cancel</button>` : ""}
+      ${d.kind === "movie" || d.kind === "episode" || d.kind === "season" ? `<button class="end-btn ghost" onclick="contEndReplay()">&#x21BB; Replay</button>` : ""}
+      ${d.kind !== "upcoming" && d.kind !== "completed" && d.kind !== "allwatched" ? `<button class="end-btn ghost" onclick="contEndHide()">Not Now</button>` : `<button class="end-btn ghost" onclick="contEndHide()">Close</button>`}
+      ${o.inRoom && !o.host ? `<button class="end-btn ghost" onclick="contEndHide()">Keep Watching</button>` : ""}
+    </div>`;
+  if (d.kind === "movie") {
+    const n = d.next;
+    return `
+      <div class="end-card">
+        <div class="end-art">${n.poster ? `<img src="${img(n.poster, "w780")}" alt="">` : ""}<div class="end-scrim"></div></div>
+        <div class="end-body">
+          <p class="end-kick">&#x2713; MOVIE COMPLETED</p>
+          <h2 class="end-title">Up Next in ${esc(d.franchise.name)}</h2>
+          <div class="end-next">
+            ${n.poster ? `<img class="end-poster" src="${img(n.poster, "w185")}" alt="">` : ""}
+            <div><p class="end-next-title">${esc(n.title)} <span class="end-year">${esc(n.year || "")}</span></p>
+            <p class="end-next-sub">${o.inRoom && !o.host ? "The host picks what plays next" : (o.auto ? "Auto-continuing" : "Watch next in " + (d.mode === "chrono" ? "story" : d.mode === "recommended" ? "recommended" : "release") + " order")}</p></div>
+          </div>
+          ${prog}
+          ${cdLine}
+          ${cancelRow}
+          <div class="end-actions">
+            <button class="end-btn primary" data-end-primary onclick="contEndPlay()">Watch Next</button>
+            <button class="end-btn" onclick="contEndHide();contOpenCollection('movie', ${Number(d.franchise.movieId) | 0})">View Full Collection</button>
+          </div>
+        </div>
+      </div>`;
+  }
+  if (d.kind === "episode" || d.kind === "season") {
+    const isSeason = d.kind === "season";
+    return `
+      <div class="end-card">
+        <div class="end-art">${d.ep && d.ep.still_path ? `<img src="${img(d.ep.still_path, "w780")}" alt="">` : ""}<div class="end-scrim"></div></div>
+        <div class="end-body">
+          <p class="end-kick">&#x2713; ${isSeason ? "SEASON COMPLETED" : "EPISODE COMPLETED"}</p>
+          <h2 class="end-title">${esc(titleOf(currentItem || {}) || "Series")}</h2>
+          <div class="end-next">
+            <div><p class="end-next-title">${isSeason ? "Next Season &#x00B7; " : ""}S${d.s} E${d.e}${d.ep && d.ep.name ? " &middot; " + esc(d.ep.name) : ""}</p>
+            <p class="end-next-sub">${d.ep && d.ep.runtime ? d.ep.runtime + "m" : ""}${isSeason ? " &#x00B7; Next Season" : ""}${o.inRoom && !o.host ? " &#x00B7; The host picks what plays next" : (o.auto ? " &#x00B7; Auto-continuing" : "")}</p></div>
+          </div>
+          ${cdLine}
+          ${cancelRow}
+          <div class="end-actions">
+            ${o.inRoom && !o.host ? "" : `<button class="end-btn primary" data-end-primary onclick="contEndPlay()">${isSeason ? "Continue to Next Season" : "Watch Next Episode"}</button>`}
+            <button class="end-btn" onclick="contEndHide();openEpisodes()">View Episodes</button>
+          </div>
+        </div>
+      </div>`;
+  }
+  if (d.kind === "sequel") {
+    return `
+      <div class="end-card">
+        <div class="end-art"><div class="end-scrim"></div></div>
+        <div class="end-body">
+          <p class="end-kick">&#x2713; EPISODE COMPLETED</p>
+          <h2 class="end-title">Continue the Story</h2>
+          <div class="end-next"><div><p class="end-next-title">${esc(d.entry.label)} <span class="end-year">${esc(d.entry.rel || "sequel")}</span></p>
+          <p class="end-next-sub">Verified ${esc(d.entry.rel || "sequel")} of ${esc((d.def && d.def.name) || "this series")}</p></div></div>
+          ${cdLine}
+          ${cancelRow}
+          <div class="end-actions">
+            <button class="end-btn primary" data-end-primary onclick="contEndPlay()">Watch Next Series</button>
+            <button class="end-btn" onclick="contEndHide();openDetail('tv', ${Number(d.entry.tmdb) | 0})">View Series</button>
+          </div>
+        </div>
+      </div>`;
+  }
+  if (d.kind === "standalone") {
+    // standalone movie: no fake next entry ever - honest completion + the
+    // recommendations live on the details page (§5 row 2)
+    return `
+      <div class="end-card">
+        <div class="end-art"><div class="end-scrim"></div></div>
+        <div class="end-body">
+          <p class="end-kick">&#x2713; MOVIE COMPLETED</p>
+          <h2 class="end-title">${esc(titleOf(currentItem || {}) || "Movie")}</h2>
+          <p class="end-next-sub">This movie has no verified collection - there is no next entry to continue to. Related picks live on its details page.</p>
+          ${cancelRow}
+          <div class="end-actions">
+            <button class="end-btn primary" data-end-primary onclick="contEndHide()">Browse Related</button>
+            <button class="end-btn" onclick="contEndReplay()">&#x21BB; Replay</button>
+          </div>
+        </div>
+      </div>`;
+  }
+  if (d.kind === "upcoming") {
+    const when = d.date ? (d.date > new Date().toISOString().slice(0, 10) ? "Arrives " + esc(d.date) : "") : (d.next && d.next.noDate ? "Release date unconfirmed" : "");
+    return `
+      <div class="end-card">
+        <div class="end-art"><div class="end-scrim"></div></div>
+        <div class="end-body">
+          <p class="end-kick">&#x2713; COMPLETED</p>
+          <h2 class="end-title">You're all caught up</h2>
+          <div class="end-next"><div><p class="end-next-title">${esc((d.next && d.next.title) || (d.season ? "Season " + d.s : "Next entry"))} <span class="end-year">UPCOMING</span></p>
+          <p class="end-next-sub">${when || "Release date unconfirmed"} &middot; not playable yet</p></div></div>
+          ${cancelRow}
+        </div>
+      </div>`;
+  }
+  // completed / allwatched
+  const ongoing = d.kind === "allwatched";
+  const doneLabel = ongoing ? "ALL RELEASED EPISODES WATCHED" : (d.franchise ? "COLLECTION COMPLETED" : "SERIES COMPLETED");
+  return `
+    <div class="end-card">
+      <div class="end-art"><div class="end-scrim"></div></div>
+      <div class="end-body">
+        <p class="end-kick">&#x2713; ${doneLabel}</p>
+        <h2 class="end-title">${esc(titleOf(currentItem || {}) || (d.franchise && d.franchise.name) || "")}</h2>
+        ${prog}
+        <p class="end-next-sub">${ongoing ? "New episodes will appear here when they air - the story isn't over." : "Every released entry is watched."}</p>
+        ${cancelRow}
+        <div class="end-actions">
+          <button class="end-btn primary" data-end-primary onclick="contEndHide()">Browse Related</button>
+          ${d.franchise ? `<button class="end-btn" onclick="contEndHide();contOpenCollection('movie', ${Number(d.franchise.movieId) | 0})">View Full Collection</button>` : ""}
+          ${ongoing ? "" : `<button class="end-btn" onclick="contEndRewatch()">Rewatch</button>`}
+        </div>
+      </div>
+    </div>`;
+}
+function contEndTick(){
+  clearTimeout(window._endT);
+  const c = document.getElementById("endCount");
+  const left = window._endLeft == null ? 0 : window._endLeft;
+  if (c) c.innerHTML = "Continuing in <b>" + left + "</b>…";
+  if (left <= 0) { contEndPlay(); return; }
+  window._endLeft = left - 1;
+  window._endT = setTimeout(contEndTick, 1000);
+}
+function contEndPlay(){
+  const d = window._endDecision;
+  contEndHide();
+  if (!d) return;
+  // stale-timer guards (§26/§56): the content must not have changed, the
+  // player must still be open, and the auto preference must still allow it
+  try {
+    if (window._endKey !== contContentKey()) return;
+    const wv = document.getElementById("watchView");
+    if (!wv || wv.classList.contains("hidden")) return;
+    if (typeof PARTY !== "undefined" && PARTY.inRoom && PARTY.inRoom() && PARTY.suppressAutoAdvance && PARTY.suppressAutoAdvance()) return;
+  } catch(e){ return; }
+  if (d.kind === "movie" && d.next) {
+    openWatch("movie", d.next.id); // explicit navigation: the room follows via the existing content message
+  } else if (d.kind === "episode" && d.s) {
+    watchState.s = d.s; watchState.e = d.e;
+    applyEpisodeSwitch();
+  } else if (d.kind === "season" && d.s) {
+    watchState.s = d.s; watchState.e = 1;
+    applyEpisodeSwitch();
+  } else if (d.kind === "sequel" && d.entry) {
+    openWatch("tv", d.entry.tmdb, 1, 1);
+  }
+}
+function contEndReplay(){
+  const d = window._endDecision;
+  contEndHide();
+  try {
+    if (watchState.type === "movie") { watchState.t = 0; resumeAt = -1; loadPlayer(); }
+    else { watchState.t = 0; resumeAt = -1; loadPlayer(); }
+  } catch(e){}
+}
+function contEndRewatch(){
+  const d = window._endDecision;
+  contEndHide();
+  try {
+    if (d && d.entries && d.entries.length) {
+      const first = d.entries[0];
+      contUnwatch("movie", first.id, 1, 1);
+      openWatch("movie", first.id);
+    } else {
+      contUnwatch(watchState.type, watchState.id, watchState.s, watchState.e);
+      watchState.t = 0; resumeAt = -1; loadPlayer();
+    }
+  } catch(e){}
+}
+function contEndHide(){
+  clearTimeout(window._endT);
+  window._endT = 0;
+  try {
+    const scr = document.getElementById("endScreen");
+    if (scr) { scr.classList.add("hidden"); scr.innerHTML = ""; }
+    if (!topPopup()) document.body.classList.remove("modal-open");
+  } catch(e){}
+}
+/* ---- collection metadata (cached, one fetch per collection id) ---- */
+function contCollFor(fctx){
+  // merged parts across the franchise's official collection ids (Middle-earth
+  // spans two TMDB collections). tmdb() dedupes/caches; failure degrades to
+  // the curated entries only (never blocks anything).
+  if (!fctx) return Promise.resolve(null);
+  const key = (fctx.def && fctx.def.id) || ("coll:" + (fctx.coll && fctx.coll.id));
+  CONT._collCache = CONT._collCache || {};
+  if (CONT._collCache[key]) return CONT._collCache[key];
+  const ids = (fctx.def && (fctx.def.collectionIds || []).length) ? fctx.def.collectionIds : (fctx.coll ? [fctx.coll.id] : []);
+  const p = Promise.all(ids.map(id => tmdb("/collection/" + id).catch(() => null))).then(list => {
+    const merged = { id: ids[0], name: fctx.name, overview: "", poster_path: "", backdrop_path: "", parts: [] };
+    const seen = new Set();
+    list.forEach(c => {
+      if (!c) return;
+      if (!merged.overview && c.overview) merged.overview = c.overview;
+      if (!merged.poster_path && c.poster_path) merged.poster_path = c.poster_path;
+      if (!merged.backdrop_path && c.backdrop_path) merged.backdrop_path = c.backdrop_path;
+      (c.parts || []).forEach(pt => { if (!seen.has(pt.id)) { seen.add(pt.id); merged.parts.push(pt); } });
+    });
+    return merged;
+  }).catch(() => null);
+  CONT._collCache[key] = p;
+  return p;
+}
+function contEnsurePanel(){
+  // panel/detail painters re-run once collection metadata lands
+  try {
+    const wv = document.getElementById("watchView");
+    if (wv && !wv.classList.contains("hidden")) contPaintPanel();
+  } catch(e){}
+  try {
+    const m = document.getElementById("modal");
+    if (m && !m.classList.contains("hidden")) contPaintDetail();
+  } catch(e){}
+}
+/* ---- watch-view continuation section (§16) ---- */
+async function contPaintPanel(){
+  const box = document.getElementById("contSection");
+  if (!box) return;
+  try { await contLoadData(); } catch(e){} // curated data first (fast, local) - no locked-chip race
+  try {
+    if (!watchState || watchState.id == null || document.getElementById("watchView").classList.contains("hidden")) { box.innerHTML = ""; return; }
+  } catch(e){ return; }
+  if (watchState.type === "movie") {
+    const fctx = contFranchiseOf("movie", watchState.id, currentItem);
+    if (!fctx || !fctx.official) { box.innerHTML = contPanelStandalone(); return; }
+    const coll = await contCollFor(fctx);
+    const prefs = contPrefs();
+    const entries = contEntries(fctx, prefs.order, prefs.scope, coll);
+    const pr = contProgress(entries);
+    const i = entries.findIndex(x => x.id === watchState.id);
+    const cur = entries[i] || null, next = entries[i + 1] || null;
+    box.innerHTML = `
+      <p class="text-[11px] font-bold tracking-widest text-gray-500 uppercase mt-4">Franchise Collection</p>
+      <div class="mt-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+        <div class="flex items-center justify-between gap-2">
+          <p class="font-bold text-sm truncate">${esc2(fctx.name)}</p>
+          <button class="text-[11px] font-bold text-teal-300 hover:text-teal-200 shrink-0" onclick="contOpenCollection('movie', ${Number(watchState.id) | 0})">View Full Collection</button>
+        </div>
+        ${contProgHtml(pr)}
+        <div class="flex flex-wrap gap-1.5 mt-2">${contOrderChips(fctx)}</div>
+        <div class="flex gap-2 mt-2">
+          ${cur ? contMiniCard(cur, "Now Watching") : ""}
+          ${next ? contMiniCard(next, next.released ? "Up Next" : "Upcoming") : ""}
+        </div>
+        <div class="flex gap-2 mt-2">
+          <button class="end-btn ghost" style="flex:1" onclick="contGoMovie(-1)" ${i <= 0 ? "disabled" : ""}>&#x23EA; Previous</button>
+          <button class="end-btn ghost" style="flex:1" onclick="contGoMovie(1)" ${!next || !next.released ? "disabled" : ""}>Next &#x23E9;</button>
+        </div>
+      </div>`;
+    return;
+  }
+  // episodic (TV / anime / K-drama)
+  const d = await contUpNext();
+  const sd = contSeriesDef(watchState.id);
+  const watchedCount = contWatchedArr().filter(x => x && x.k && x.k.indexOf("tv/" + watchState.id + "/") === 0).length;
+  const seasons = ((currentItem && currentItem.seasons) || []).filter(x => x.season_number > 0);
+  box.innerHTML = `
+    <p class="text-[11px] font-bold tracking-widest text-gray-500 uppercase mt-4">Continue the Series</p>
+    <div class="mt-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+      <div class="flex items-center justify-between gap-2">
+        <p class="font-bold text-sm truncate">${esc2(titleOf(currentItem || {}) || "Series")}</p>
+        <button class="text-[11px] font-bold text-teal-300 hover:text-teal-200 shrink-0" onclick="openEpisodes()">View All Episodes</button>
+      </div>
+      <p class="text-[11px] text-gray-500 mt-0.5">${watchedCount} episode${watchedCount === 1 ? "" : "s"} watched &middot; ${seasons.length} season${seasons.length === 1 ? "" : "s"}</p>
+      ${d ? contEpNextHtml(d) : ""}
+      <div class="flex gap-2 mt-2">
+        <button class="end-btn ghost" style="flex:1" onclick="nextEpisode(-1)">&#x23EA; Previous</button>
+        <button class="end-btn ghost" style="flex:1" onclick="nextEpisode(1)" ${(d && (d.kind === "episode" || d.kind === "season")) ? "" : "disabled"}>Next &#x23E9;</button>
+      </div>
+      ${sd ? `<div class="mt-2"><p class="text-[10px] font-bold tracking-widest text-gray-500 uppercase">Related &amp; Watch Order</p><div class="flex flex-wrap gap-1.5 mt-1">${contRelatedChips(sd)}</div></div>` : ""}
+    </div>`;
+}
+function esc2(s){ try { return escapeHtml(String(s || "")); } catch(e){ return ""; } }
+function contPanelStandalone(){
+  return `<p class="text-[11px] font-bold tracking-widest text-gray-500 uppercase mt-4">Franchise Collection</p>
+    <p class="text-[11px] text-gray-500 mt-1">This movie has no verified collection - recommendations live on its details page.</p>`;
+}
+function contProgHtml(pr){
+  return `<div class="end-prog"><div class="end-prog-bar"><div style="width:${pr.pct}%"></div></div>
+    <p class="end-prog-txt">${pr.watched} of ${pr.total} watched &middot; ${pr.pct}%${pr.upcoming ? ` &middot; ${pr.upcoming} upcoming` : ""}</p></div>`;
+}
+function contMiniCard(e2, label){
+  const cls = e2.current ? "border-teal-400/70" : label === "Up Next" ? "border-teal-400/40" : "border-white/10";
+  return `<button class="flex-1 min-w-0 rounded-lg border ${cls} bg-white/[0.03] p-2 text-left" onclick="contGoEntry(${Number(e2.id) | 0})" aria-label="${esc2(e2.title)} - ${esc2(label)}">
+    ${e2.poster ? `<img loading="lazy" decoding="async" src="${IMG(e2.poster, "w185")}" class="w-full aspect-[2/3] object-cover rounded-md" alt="" onerror="this.style.display='none'">` : `<div class="w-full aspect-[2/3] rounded-md bg-white/5"></div>`}
+    <p class="text-[10px] font-bold truncate mt-1">${esc2(e2.title)}</p>
+    <p class="text-[9px] ${e2.watched ? "text-gray-500" : "text-teal-300"} font-bold">${e2.watched ? "&#x2713; " : ""}${esc2(label)}${e2.year ? " · " + e2.year : ""}</p>
+  </button>`;
+}
+function contOrderChips(fctx){
+  const prefs = contPrefs();
+  return contOrderModes(fctx).map(m => `
+    <button class="px-2.5 py-1 rounded-full text-[10px] font-bold ${prefs.order === m.id ? "bg-teal-400 text-[#0B111E]" : m.available ? "bg-white/10 text-gray-200 hover:bg-white/20" : "bg-white/5 text-gray-600"}"
+      ${m.available ? `onclick="contSavePrefs({order:'${m.id}'})"` : `disabled aria-disabled="true" title="${esc2(m.note)}"`}>
+      ${esc2(m.label)}${m.available ? "" : " &#x1F512;"}</button>`).join("");
+}
+function contEpNextHtml(d){
+  const t = (a, b) => `<div class="flex items-center gap-2 mt-2 rounded-lg border border-teal-400/40 bg-white/[0.04] p-2">
+    <div class="min-w-0"><p class="text-[11px] font-bold truncate">${a}</p><p class="text-[10px] text-gray-500">${b}</p></div></div>`;
+  if (d.kind === "episode") return t(`Up Next &#x00B7; S${d.s} E${d.e}${d.ep && d.ep.name ? " · " + esc2(d.ep.name) : ""}`, d.ep && d.ep.runtime ? d.ep.runtime + "m" : "");
+  if (d.kind === "season") return t(`Up Next &#x00B7; Season ${d.s}`, "Next season");
+  if (d.kind === "sequel") return t(`Continue the Story &#x00B7; ${esc2(d.entry.label)}`, "Verified " + esc2(d.entry.rel || "sequel"));
+  if (d.kind === "upcoming") return t(`Upcoming &#x00B7; ${esc2((d.season ? "Season " + d.s : "next entry"))}`, d.date ? (d.date > new Date().toISOString().slice(0, 10) ? "Arrives " + esc2(d.date) : "Release date unconfirmed") : "Release date unconfirmed");
+  if (d.kind === "completed") return t("Series Completed", "Every released episode watched");
+  if (d.kind === "allwatched") return t("All Released Episodes Watched", "The story isn't over - new episodes land here");
+  return "";
+}
+function contRelatedChips(sd){
+  const prefs = contPrefs();
+  const chain = (sd.chain || []).map(c => ({ ...c, main: true }));
+  const opt = (sd.optional || []).filter(c => prefs.optional || true);
+  return chain.concat(opt).map(c => `
+    <button class="px-2.5 py-1 rounded-full text-[10px] font-bold ${c.optional ? "bg-white/5 text-gray-400 border border-white/10" : "bg-white/10 text-gray-200 hover:bg-white/20"}"
+      onclick="openDetail('tv', ${Number(c.tmdb) | 0})" title="Verified ${esc2(c.rel || "related")}">${esc2(c.label)} <span class="opacity-60">${esc2(c.rel || "")}</span></button>`).join("");
+}
+/* ---- navigation helpers (explicit user actions only) ---- */
+function contGoMovie(dir){
+  // previous/next movie in the SELECTED order - explicit navigation
+  try {
+    const fctx = contFranchiseOf("movie", watchState.id, currentItem);
+    if (!fctx || !fctx.official) return;
+    contCollFor(fctx).then(coll => {
+      const prefs = contPrefs();
+      const entries = contEntries(fctx, prefs.order, prefs.scope, coll);
+      const i = entries.findIndex(x => x.id === watchState.id);
+      const n = entries[i + (dir > 0 ? 1 : -1)];
+      if (!n || (!n.released && dir > 0)) return;
+      openWatch("movie", n.id);
+    });
+  } catch(e){}
+}
+function contGoEntry(id){
+  try {
+    const fctx = contFranchiseOf("movie", watchState.id, currentItem);
+    if (fctx && fctx.official) {
+      contCollFor(fctx).then(coll => {
+        const prefs = contPrefs();
+        const e2 = contEntries(fctx, prefs.order, prefs.scope, coll).find(x => x.id === id);
+        if (!e2 || !e2.released) return;
+        openWatch("movie", id);
+      });
+      return;
+    }
+    openWatch("movie", id);
+  } catch(e){ openWatch("movie", id); }
+}
+/* ---- detail-modal collection section (§17) ---- */
+async function contPaintDetail(){
+  const box = document.getElementById("mCollSection");
+  if (!box) return;
+  try { await contLoadData(); } catch(e){} // curated data first - the order chips reflect reality
+  try {
+    const cd = currentDetail;
+    if (!cd || !cd.data) { box.innerHTML = ""; return; }
+    if (cd.type === "movie") {
+      const fctx = contFranchiseOf("movie", cd.id, cd.data);
+      if (!fctx || !fctx.official) { box.innerHTML = ""; return; }
+      const coll = await contCollFor(fctx);
+      const prefs = contPrefs();
+      const entries = contEntries(fctx, prefs.order, prefs.scope, coll);
+      const pr = contProgress(entries);
+      box.innerHTML = `
+        <p class="text-[11px] font-bold tracking-widest text-gray-500 uppercase mt-6">Franchise Collection &middot; ${entries.length} movie${entries.length === 1 ? "" : "s"}</p>
+        <div class="flex flex-wrap items-center gap-2 mt-2">
+          <p class="text-sm font-bold">${esc2(fctx.name)}</p>
+          <span class="text-[11px] text-gray-500">${pr.watched}/${pr.total} watched${pr.upcoming ? " · " + pr.upcoming + " upcoming" : ""}</span>
+          <button class="ml-auto text-[11px] font-bold text-teal-300 hover:text-teal-200" onclick="contOpenCollection('movie', ${Number(cd.id) | 0})">View Full Collection</button>
+        </div>
+        ${contProgHtml(pr)}
+        <div class="flex flex-wrap gap-1.5 mt-2">${contOrderChips(fctx)}</div>
+        <div class="flex gap-3 overflow-x-auto pb-2 mt-3">
+          ${entries.map(e2 => contDetailCard(e2, cd.id, pr)).join("")}
+        </div>`;
+      return;
+    }
+    // TV / anime / K-drama: verified related titles + watch-order links
+    const sd = contSeriesDef(cd.id);
+    if (!sd) { box.innerHTML = ""; return; }
+    box.innerHTML = `
+      <p class="text-[11px] font-bold tracking-widest text-gray-500 uppercase mt-6">Watch Order &amp; Related</p>
+      <div class="flex flex-wrap gap-1.5 mt-2">${contRelatedChips(sd)}</div>
+      <button class="mt-2 text-[11px] font-bold text-teal-300 hover:text-teal-200" onclick="contOpenCollection('tv', ${Number(cd.id) | 0})">View Series Page</button>`;
+  } catch(e){}
+}
+function contDetailCard(e2, curId, pr){
+  const next = pr && pr.next && pr.next.id === e2.id;
+  const isCur = e2.id === curId;
+  const badge = isCur ? `<span class="absolute top-2 left-2 text-[10px] font-bold bg-teal-400 text-[#0B111E] px-2 py-0.5 rounded-full">Selected</span>`
+    : e2.watched ? `<span class="absolute top-2 left-2 text-[10px] font-bold bg-white/85 text-[#0B111E] px-2 py-0.5 rounded-full">&#x2713; Watched</span>`
+    : next ? `<span class="absolute top-2 left-2 text-[10px] font-bold bg-teal-400/90 text-[#0B111E] px-2 py-0.5 rounded-full">Up Next</span>`
+    : !e2.released ? `<span class="absolute top-2 left-2 text-[10px] font-bold bg-amber-400/90 text-[#0B111E] px-2 py-0.5 rounded-full">Upcoming</span>` : "";
+  return `<button class="relative shrink-0 w-32 rounded-xl overflow-hidden border text-left transition-all ${isCur ? "border-teal-400 shadow-[0_0_18px_rgba(0,240,181,0.35)]" : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06]"} ${e2.released ? "" : " opacity-70"}"
+    onclick="openDetail('movie', ${Number(e2.id) | 0})" aria-label="${esc2(e2.title)} ${esc2(e2.year || "")}${e2.watched ? " watched" : ""}${next ? " up next" : ""}">
+    <div class="relative">${e2.poster ? `<img loading="lazy" decoding="async" src="${IMG(e2.poster, "w185")}" class="w-full aspect-[2/3] object-cover" alt="" onerror="this.style.display='none'">` : `<div class="w-full aspect-[2/3] bg-white/5"></div>`}${badge}</div>
+    <div class="p-2"><p class="text-[11px] font-bold truncate">${esc2(e2.title)}</p>
+    <p class="text-[10px] text-gray-400">${e2.noDate ? "Date unconfirmed" : esc2(e2.year || "")}${e2.rel && e2.rel !== "main" ? " · " + esc2(e2.rel) : ""}</p></div>
+  </button>`;
+}
+/* ---- dedicated collection / series page (§18) ---- */
+function contOpenCollection(type, id){
+  try {
+    lastOpener = document.activeElement;
+    CONT._view = { type, id, limit: 24 };
+    const v = document.getElementById("collView");
+    if (!v) return;
+    v.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    contPaintCollection();
+    setTimeout(() => { const b = document.querySelector("#collView [data-coll-primary]") || document.querySelector("#collView button"); if (b) safeFocus(b); }, 80);
+  } catch(e){}
+}
+function contCloseCollection(){
+  try {
+    document.getElementById("collView").classList.add("hidden");
+    document.getElementById("collBody").innerHTML = "";
+    if (!topPopup()) document.body.classList.remove("modal-open");
+    try { if (lastOpener && lastOpener.focus) lastOpener.focus({ preventScroll: true }); } catch(e){}
+  } catch(e){}
+}
+function contCollMore(){ try { CONT._view.limit += 24; contPaintCollection(); } catch(e){} }
+async function contPaintCollection(){
+  const body = document.getElementById("collBody");
+  if (!body || !CONT._view) return;
+  try { await contLoadData(); } catch(e){} // curated data first (fast, local)
+  const { type, id, limit } = CONT._view;
+  if (type === "movie") {
+    const fctx = contFranchiseOf("movie", id, (currentDetail && currentDetail.id === id ? currentDetail.data : null)) || contFranchiseOf("movie", id, currentItem);
+    if (!fctx || !fctx.official) {
+      body.innerHTML = `<p class="text-sm text-gray-400">No official collection for this movie - recommendations live on its details page.</p>`;
+      return;
+    }
+    const coll = await contCollFor(fctx);
+    const prefs = contPrefs();
+    const entries = contEntries(fctx, prefs.order, prefs.scope, coll);
+    const pr = contProgress(entries);
+    const cur = entries.find(x => x.id === id) || entries[0];
+    const shown = entries.slice(0, limit);
+    body.innerHTML = `
+      <div class="relative rounded-2xl overflow-hidden border border-white/10">
+        ${coll && coll.backdrop_path ? `<img src="${IMG(coll.backdrop_path, "w780")}" class="w-full h-56 md:h-72 object-cover" alt="" onerror="this.style.display='none'">` : `<div class="w-full h-56 md:h-72 bg-white/5"></div>`}
+        <div class="absolute inset-0" style="background:linear-gradient(to top, #0d1420 12%, rgba(13,20,32,0.55) 55%, transparent)"></div>
+        <div class="absolute bottom-0 left-0 right-0 p-5 md:p-7">
+          <p class="text-[11px] font-bold tracking-[.25em] text-teal-300">FRANCHISE COLLECTION</p>
+          <h2 class="text-2xl md:text-4xl font-black tracking-tight mt-1">${esc2(fctx.name)}</h2>
+          <p class="text-xs text-gray-300 mt-1">${pr.total} released &middot; ${pr.upcoming} upcoming${cur && cur.year ? " &middot; " + esc2(cur.year) : ""}</p>
+        </div>
+      </div>
+      ${coll && coll.overview ? `<p class="text-sm text-gray-300 leading-relaxed mt-4">${esc2(coll.overview)}</p>` : ""}
+      ${contProgHtml(pr)}
+      <div class="flex flex-wrap items-center gap-2 mt-3">
+        <button class="end-btn primary" data-coll-primary onclick="contContinueFranchise()">Continue Franchise</button>
+        <button class="end-btn" onclick="contWatchFromBeginning()">Watch from Beginning</button>
+        <div class="flex flex-wrap gap-1.5 ml-auto">${contOrderChips(fctx)}</div>
+      </div>
+      <div class="flex flex-wrap gap-1.5 mt-2">
+        ${["main", "complete"].map(sc => `<button class="px-2.5 py-1 rounded-full text-[10px] font-bold ${prefs.scope === sc ? "bg-teal-400 text-[#0B111E]" : "bg-white/10 text-gray-200 hover:bg-white/20"}" onclick="contSavePrefs({scope:'${sc}'})">${sc === "main" ? "Main Story" : "Complete Watch Order"}</button>`).join("")}
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 mt-4">
+        ${shown.map(e2 => contCollCard(e2, id, pr)).join("")}
+      </div>
+      ${entries.length > limit ? `<button class="end-btn ghost mt-4" onclick="contCollMore()">Show more (${entries.length - limit} left)</button>` : ""}
+      ${(fctx.def && fctx.def.notes) ? `<p class="text-[11px] text-gray-500 mt-4">${esc2(fctx.def.notes)}</p>` : ""}`;
+    return;
+  }
+  // series page (TV / anime / K-drama)
+  let d = null;
+  try { d = await tmdb("/tv/" + id); } catch(e){}
+  if (!d) { body.innerHTML = `<p class="text-sm text-gray-400">Couldn't load series data - check connection and try again.</p>`; return; }
+  const sd = contSeriesDef(id);
+  const seasons = (d.seasons || []).filter(x => x.season_number > 0);
+  const watchedCount = contWatchedArr().filter(x => x && x.k && x.k.indexOf("tv/" + id + "/") === 0).length;
+  body.innerHTML = `
+    <div class="relative rounded-2xl overflow-hidden border border-white/10">
+      ${d.backdrop_path ? `<img src="${IMG(d.backdrop_path, "w780")}" class="w-full h-56 md:h-72 object-cover" alt="" onerror="this.style.display='none'">` : `<div class="w-full h-56 md:h-72 bg-white/5"></div>`}
+      <div class="absolute inset-0" style="background:linear-gradient(to top, #0d1420 12%, rgba(13,20,32,0.55) 55%, transparent)"></div>
+      <div class="absolute bottom-0 left-0 right-0 p-5 md:p-7">
+        <p class="text-[11px] font-bold tracking-[.25em] text-teal-300">SERIES</p>
+        <h2 class="text-2xl md:text-4xl font-black tracking-tight mt-1">${esc2(titleOf(d))}</h2>
+        <p class="text-xs text-gray-300 mt-1">${seasons.length} season${seasons.length === 1 ? "" : "s"} &middot; ${watchedCount} episode${watchedCount === 1 ? "" : "s"} watched &middot; ${esc2(d.status || "")}</p>
+      </div>
+    </div>
+    ${d.overview ? `<p class="text-sm text-gray-300 leading-relaxed mt-4">${esc2(d.overview)}</p>` : ""}
+    <div class="flex flex-wrap items-center gap-2 mt-3">
+      <button class="end-btn primary" data-coll-primary onclick="contContinueSeries(${Number(id) | 0})">Continue Series</button>
+      <button class="end-btn" onclick="contCloseCollection();openWatch('tv', ${Number(id) | 0}, 1, 1)">Watch from Beginning</button>
+    </div>
+    ${sd ? `<div class="mt-3"><p class="text-[11px] font-bold tracking-widest text-gray-500 uppercase">Related &amp; Watch Order</p><div class="flex flex-wrap gap-1.5 mt-1">${contRelatedChips(sd)}</div></div>` : ""}
+    <div class="mt-4">
+      <p class="text-[11px] font-bold tracking-widest text-gray-500 uppercase">Seasons</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mt-2">
+        ${seasons.map(s => `
+          <button class="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-left hover:bg-white/[0.06]" onclick="contCloseCollection();openWatch('tv', ${Number(id) | 0}, ${s.season_number}, 1)">
+            <p class="text-sm font-bold">Season ${s.season_number}${s.air_date ? ` <span class="text-[10px] text-gray-500 font-medium">${esc2(s.air_date.slice(0, 4))}</span>` : ""}</p>
+            <p class="text-[11px] text-gray-500 mt-0.5">${s.episode_count || "?"} episodes${s.air_date ? "" : " · release date unconfirmed"}${s.air_date && s.air_date > new Date().toISOString().slice(0, 10) ? " · upcoming" : ""}</p>
+          </button>`).join("")}
+      </div>
+    </div>`;
+}
+function contCollCard(e2, curId, pr){
+  const next = pr && pr.next && pr.next.id === e2.id;
+  const badge = e2.id === curId ? `<span class="absolute top-2 left-2 text-[10px] font-bold bg-teal-400 text-[#0B111E] px-2 py-0.5 rounded-full">Now Watching</span>`
+    : e2.watched ? `<span class="absolute top-2 left-2 text-[10px] font-bold bg-white/85 text-[#0B111E] px-2 py-0.5 rounded-full">&#x2713; Watched</span>`
+    : next ? `<span class="absolute top-2 left-2 text-[10px] font-bold bg-teal-400/90 text-[#0B111E] px-2 py-0.5 rounded-full">Up Next</span>`
+    : !e2.released ? `<span class="absolute top-2 left-2 text-[10px] font-bold bg-amber-400/90 text-[#0B111E] px-2 py-0.5 rounded-full">Upcoming</span>`
+    : e2.partial ? `<span class="absolute top-2 left-2 text-[10px] font-bold bg-white/80 text-[#0B111E] px-2 py-0.5 rounded-full">In progress</span>` : "";
+  return `<button class="relative rounded-xl overflow-hidden border text-left transition-all ${e2.id === curId ? "border-teal-400 shadow-[0_0_18px_rgba(0,240,181,0.35)]" : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06]"} ${e2.released ? "" : " opacity-70"}"
+    onclick="contCollPlay(${Number(e2.id) | 0})" aria-label="${esc2(e2.title)} ${esc2(e2.year || "")}${e2.watched ? " watched" : ""}${next ? " up next" : ""}${e2.released ? "" : " upcoming"}">
+    <div class="relative">${e2.poster ? `<img loading="lazy" decoding="async" src="${IMG(e2.poster, "w342")}" class="w-full aspect-[2/3] object-cover" alt="" onerror="this.style.display='none'">` : `<div class="w-full aspect-[2/3] bg-white/5"></div>`}${badge}</div>
+    <div class="p-2.5"><p class="text-xs font-bold truncate">${esc2(e2.title)}</p>
+    <p class="text-[10px] text-gray-400">${e2.noDate ? "Date unconfirmed" : esc2(e2.year || "")}${e2.optional ? " · optional" : ""}</p></div>
+  </button>`;
+}
+function contCollPlay(id){
+  try {
+    const prefs = contPrefs();
+    const fctx = contFranchiseOf("movie", id, null);
+    contCollFor(fctx).then(coll => {
+      const e2 = contEntries(fctx, prefs.order, prefs.scope, coll).find(x => x.id === id);
+      if (e2 && !e2.released) return; // upcoming: never playable
+      contCloseCollection();
+      openWatch("movie", id);
+    });
+  } catch(e){ contCloseCollection(); openWatch("movie", id); }
+}
+function contContinueFranchise(){
+  // resume partial content first, else the next unwatched in the selected
+  // order - never restart completed entries (§29)
+  try {
+    const v = CONT._view;
+    const fctx = contFranchiseOf("movie", v.id, currentItem);
+    contCollFor(fctx).then(coll => {
+      const prefs = contPrefs();
+      const entries = contEntries(fctx, prefs.order, prefs.scope, coll);
+      const partial = entries.find(x => x.released && x.partial);
+      const next = entries.find(x => x.released && !x.watched && !x.partial);
+      const target = partial || next;
+      if (!target) { contPaintCollection(); return; }
+      contCloseCollection();
+      openWatch("movie", target.id);
+    });
+  } catch(e){}
+}
+function contWatchFromBeginning(){
+  try {
+    const v = CONT._view;
+    const fctx = contFranchiseOf("movie", v.id, currentItem);
+    contCollFor(fctx).then(coll => {
+      const prefs = contPrefs();
+      const entries = contEntries(fctx, prefs.order, prefs.scope, coll);
+      const first = entries.find(x => x.released) || entries[0];
+      if (!first) return;
+      contCloseCollection();
+      openWatch("movie", first.id);
+    });
+  } catch(e){}
+}
+async function contContinueSeries(id){
+  // first unwatched AIREDEpisode (episode-level truth from the season fetch -
+  // never an unaired entry)
+  try {
+    const seasons = ((currentItem && currentItem.id === id ? currentItem : null) || {}).seasons
+      || ((currentDetail && currentDetail.id === id ? currentDetail.data : null) || {}).seasons || [];
+    const ss = seasons.filter(x => x.season_number > 0 && x.air_date && x.air_date <= new Date().toISOString().slice(0, 10));
+    for (const s of ss) {
+      let d = null;
+      try { d = await tmdb("/tv/" + id + "/season/" + s.season_number); } catch(e){ continue; }
+      const eps = (d && d.episodes) || [];
+      const hit = eps.find(x => !epUnaired(x) && !contIsWatched("tv", id, s.season_number, x.episode_number));
+      if (hit) {
+        contCloseCollection();
+        openWatch("tv", id, s.season_number, hit.episode_number);
+        return;
+      }
+    }
+    // everything released is watched: open the page at the newest season
+    const last = ss[ss.length - 1];
+    contCloseCollection();
+    openWatch("tv", id, last ? last.season_number : 1, 1);
+  } catch(e){}
 }
 /* Resume prompt logic: reads OUR saved progress (the same store the Continue
    row uses). Explicit t (Continue row / reload) skips the ask; the player's
@@ -5289,6 +6298,7 @@ function applyEpisodeSwitch(){
   if (watchState.type === "tv") { try { updateSeasonLabel(); } catch(e){} }
   window._lastLoadAt = Date.now();
   subsRefreshForEpisode(); loadPlayer(); loadEpisodes(); saveContinue();
+  try { contPaintPanel(); } catch(e){} // continuation follows the switch
   const ws = document.getElementById("watchStatus");
   if (ws) ws.textContent = `Now playing S${watchState.s} E${watchState.e}`;
   showTitleCard();
@@ -6495,6 +7505,9 @@ function markWatched(){
     const it = arr.find(x=>x.type===watchState.type&&x.id===watchState.id&&(x.s||1)===watchState.s&&(x.e||1)===watchState.e);
     if (it) { it.pos = 0; localStorage.setItem(k, JSON.stringify(arr)); renderContinue(); }
   }catch(e){}
+  // Smart Watch Order: record the GENUINE completion (this sink is reached
+  // only from provider ended events) - opening a details page never counts
+  try { contMarkWatched(watchState.type, watchState.id, watchState.s, watchState.e); } catch(e){}
 }
 function continueScopeItems(scope){
   // tab-scoped Continue Watching (house rule): Home = everything,
@@ -7653,9 +8666,28 @@ function applySleepOnEnd(){
 /* servers tab */
 function paintSettings(){
   paintSpeed(); paintVol(); paintSleep(); paintPControls(); paintQuality(); paintMirrors();
+  try { contPaintSettings(); } catch(e){} // continuation prefs reflect persisted state
   try {
     document.getElementById("srvCur").textContent = pState.server || "auto";
     document.getElementById("srvPin").textContent = srvPick() || "none";
+  } catch(e){}
+}
+function contPaintSettings(){
+  try {
+    const p = contPrefs();
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
+    set("contOptMovie", p.nextMovie);
+    set("contOptSeason", p.nextSeason);
+    set("contOptSequel", p.nextSequel);
+    set("contOptOptional", p.optional);
+    set("contOptMarathonM", p.marathonMovies);
+    set("contOptMarathonE", p.marathonEpisodes);
+    const row = document.getElementById("contCountRow");
+    if (row) {
+      row.innerHTML = [0, 5, 10, 15, 30].map(v =>
+        `<button class="px-3.5 h-10 rounded-full text-xs font-bold ${p.countdown === v ? "bg-teal-400 text-[#0B111E]" : "bg-white/10 hover:bg-white/20"}" onclick="contSavePrefs({countdown:${v}});contPaintSettings()">${v === 0 ? "Manual" : v + "s"}</button>`
+      ).join("");
+    }
   } catch(e){}
 }
 function forgetServer(){
