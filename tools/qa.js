@@ -2315,9 +2315,16 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   // no fabricated progress anywhere in the party states (no percent labels in
   // the state cards - real progress only, ever)
   const noFake = !/class="p20-state"[\s\S]{0,300}\d+%/.test(html);
-  if (styled && dock && honest && composed && noFake)
-    ok("Watch Party 2.0: token-driven glass dock beside the video, honest sync states (Synced only with measured drift), presentation composed on the PARTY engine, no fake progress");
-  else bad("Watch Party 2.0 presentation contract: party20CSS after tailwind (Obsidian Glow tokens), #partyDock/#syncChip/#partyState/#partyResume surfaces, sync-state honesty (drift-gated Synced), PARTYUI composed via PARTY.* exports, no fabricated progress");
+  // the dialog must size itself (never via arbitrary Tailwind utilities the
+  // prebuilt tailwind.css lacks): viewport-bounded + its own scroll + pinned
+  // header, and the lobby is ONE card at a time (join card starts collapsed)
+  const sized = /#partyPanel \.glass\.p20\{[\s\S]{0,500}max-height:min\(88vh/.test(html)
+    && /#partyPanel \.glass\.p20\{[\s\S]{0,500}overflow-y:auto/.test(html)
+    && /#partyPanel \.p20-head\{ position:sticky/.test(html)
+    && /id="partyJoinBox" class="p20-card hidden"/.test(html);
+  if (styled && dock && honest && composed && noFake && sized)
+    ok("Watch Party 2.0: token-driven glass dock beside the video, honest sync states (Synced only with measured drift), presentation composed on the PARTY engine, no fake progress, viewport-bounded dialog with one card at a time");
+  else bad("Watch Party 2.0 presentation contract: party20CSS after tailwind (Obsidian Glow tokens), #partyDock/#syncChip/#partyState/#partyResume surfaces, sync-state honesty (drift-gated Synced), PARTYUI composed via PARTY.* exports, no fabricated progress, self-sufficient dialog sizing (max-height+scroll+sticky head) with collapsed-by-default join card");
 }
 
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");

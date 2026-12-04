@@ -68,6 +68,8 @@ const DRIVER = (mode) => `<!DOCTYPE html><html><head><meta charset="utf-8"></hea
         var doc2 = fr.contentWindow.document;
         line('t=' + fr.contentWindow.eval('(function(){ try { return "PARTYUI=" + typeof PARTYUI + " PARTY=" + typeof PARTY + " partyOpen=" + typeof partyOpen + " PBC=" + typeof PBC + " openPanel=" + typeof openPanel; } catch(e) { return "ERR:" + e.message; } })()'));
         line('bootErr=' + fr.contentWindow.eval('(function(){ try { return window.__bootErr || "none"; } catch(e) { return "ERR:" + e.message; } })()'));
+        // dialog fit: the panel must live INSIDE the viewport with its own scroll
+        line('fit=' + fr.contentWindow.eval('(function(){ try { var m = document.querySelector("#partyPanel .p20"); var r = m.getBoundingClientRect(); var cs = getComputedStyle(m); return "h=" + Math.round(r.height) + "vh=" + Math.round(window.innerHeight) + " scroll=" + cs.overflowY + " fits=" + (r.height <= window.innerHeight - 8); } catch(e) { return "ERR:" + e.message; } })()'));
         if (fr.contentWindow.eval('PARTY.inRoom()') && !window._opened) {
           window._opened = true;
           try { fetch('/_code?c=' + encodeURIComponent(fr.contentWindow.eval('(PARTY.state && PARTY.state.room || {}).code || ""') || '')); } catch(e) {}
@@ -228,6 +230,7 @@ function shot(name, mode, w, h) {
       console.log(all.join("\n"));
       const has = (t) => all.some((x) => x.indexOf(t) >= 0);
       const checks = [
+        ["dialog fits viewport with own scroll", has("fits=true") && has("scroll=auto")],
         ["panel open", has("panel-open=true")],
         ["dock open", has("dock-open=true")],
         ["real guest Sam in people pane", has("dock-people-has-sam=true")],
