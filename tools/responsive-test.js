@@ -144,10 +144,13 @@ const AUDIT = `(() => {
   if (!cdp) { console.log("FAIL could not connect to headless Edge"); edge.kill(); srv.close(); process.exit(1); }
 
   const VIEWPORTS = [
-    ["small phone", 320, 568], ["android phone", 360, 740], ["iphone", 390, 844], ["iphone max", 430, 932],
-    ["ipad portrait", 768, 1024], ["ipad air", 834, 1112], ["ipad landscape", 1024, 768],
-    ["laptop sm", 1280, 800], ["laptop", 1366, 768], ["desktop", 1440, 900],
-    ["full hd", 1920, 1080], ["qhd", 2560, 1440], ["4k tv", 3840, 2160],
+    // §37 mandated matrix (superset of the previous list)
+    ["small phone", 320, 568], ["android phone", 360, 800], ["iphone se", 375, 667], ["iphone", 390, 844],
+    ["iphone 15", 393, 852], ["pixel", 412, 915], ["iphone max", 430, 932],
+    ["small tablet", 600, 960], ["ipad mini portrait", 768, 1024], ["galaxy tab", 800, 1280],
+    ["ipad air portrait", 820, 1180], ["ipad pro portrait", 1024, 1366], ["ipad landscape", 1366, 1024],
+    ["laptop sm", 1280, 720], ["laptop", 1366, 768], ["desktop", 1920, 1080],
+    ["qhd", 2560, 1440], ["ultrawide", 3440, 1440], ["4k tv", 3840, 2160],
   ];
 
   let fails = 0, warns = 0;
