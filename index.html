@@ -1559,7 +1559,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 259; // bump every release alongside version.txt
+  const BUILD_NUM = 260; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -6502,7 +6502,7 @@ async function contPaintPanel(){
         </div>
         ${contProgHtml(pr)}
         <div class="flex flex-wrap gap-1.5 mt-2">${contOrderChips(fctx)}</div>
-        <div class="flex gap-2 mt-2">
+        <div class="space-y-2 mt-2">
           ${cur ? contMiniCard(cur, "Now Watching") : ""}
           ${next ? contMiniCard(next, next.released ? "Up Next" : "Upcoming") : ""}
         </div>
@@ -6544,11 +6544,16 @@ function contProgHtml(pr){
     <p class="end-prog-txt">${pr.watched} of ${pr.total} watched &middot; ${pr.pct}%${pr.upcoming ? ` &middot; ${pr.upcoming} upcoming` : ""}</p></div>`;
 }
 function contMiniCard(e2, label){
+  // COMPACT sidebar row (§16: the video stays the hero - a full poster here
+  // used to dwarf the player). 44px thumb + text, never a poster wall.
   const cls = e2.current ? "border-teal-400/70" : label === "Up Next" ? "border-teal-400/40" : "border-white/10";
-  return `<button class="flex-1 min-w-0 rounded-lg border ${cls} bg-white/[0.03] p-2 text-left" onclick="contGoEntry(${Number(e2.id) | 0})" aria-label="${esc2(e2.title)} - ${esc2(label)}">
-    ${e2.poster ? `<img loading="lazy" decoding="async" src="${IMG(e2.poster, "w185")}" class="w-full aspect-[2/3] object-cover rounded-md" alt="" onerror="this.style.display='none'">` : `<div class="w-full aspect-[2/3] rounded-md bg-white/5"></div>`}
-    <p class="text-[10px] font-bold truncate mt-1">${esc2(e2.title)}</p>
-    <p class="text-[9px] ${e2.watched ? "text-gray-500" : "text-teal-300"} font-bold">${e2.watched ? "&#x2713; " : ""}${esc2(label)}${e2.year ? " · " + e2.year : ""}</p>
+  return `<button class="w-full flex items-center gap-2.5 rounded-lg border ${cls} bg-white/[0.03] p-2 text-left" onclick="contGoEntry(${Number(e2.id) | 0})" aria-label="${esc2(e2.title)} - ${esc2(label)}">
+    ${e2.poster ? `<img loading="lazy" decoding="async" src="${IMG(e2.poster, "w92")}" class="w-11 aspect-[2/3] object-cover rounded shrink-0" alt="" onerror="this.style.display='none'">` : `<div class="w-11 aspect-[2/3] rounded bg-white/5 shrink-0"></div>`}
+    <div class="min-w-0 flex-1">
+      <p class="text-[11px] font-bold truncate">${esc2(e2.title)}</p>
+      <p class="text-[10px] ${e2.watched ? "text-gray-500" : "text-teal-300"} font-bold truncate">${e2.watched ? "&#x2713; " : ""}${esc2(label)}${e2.year ? " &#x00B7; " + e2.year : ""}</p>
+    </div>
+    <span class="text-gray-500 text-xs shrink-0">&#x203A;</span>
   </button>`;
 }
 function contOrderChips(fctx){
