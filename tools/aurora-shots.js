@@ -58,6 +58,9 @@ const DRIVER = (mode, w, h) => `<!DOCTYPE html><html><head><meta charset="utf-8"
             m: FIX["/movie/70160?append_to_response=credits"] ? FIX["/movie/70160?append_to_response=credits"].backdrop_path : ""
           })) + '; var arr = JSON.parse(localStorage.getItem("streambox_continue")); arr[0].backdrop = JSON.parse(F).n; arr[1].backdrop = JSON.parse(F).m; localStorage.setItem("streambox_continue", JSON.stringify(arr)); } catch(e){}');
           win.eval('renderContinue();');
+          if (mode.indexOf("browse") === 0) {
+            win.eval('openBrowseTab(); setTimeout(function(){ try { paintStudios(); buildYears(); paintYears(); paintChips(); filterGroupsRestore(); } catch(e){} }, 600);');
+          }
           if (mode.indexOf("detail") === 0) {
             win.eval('openDetail("movie", 70160);');
           }
@@ -158,6 +161,8 @@ function shot(name, mode, w, h) {
     ["10-android-tv-1080", "hometv", 1920, 1080],
     ["11-mobile-detail-390x844", "detailm", 390, 844],
     ["12-mobile-search-390x844", "searchm", 390, 844],
+    ["13-desktop-browse-toolbar", "browse", 1920, 1080],
+    ["14-mobile-filter-sheet", "browse", 390, 844],
   ];
   let ok = 0;
   for (const [name, mode, w, h] of jobs) {
