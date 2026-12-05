@@ -885,6 +885,162 @@
   .tv-mode .end-btn { min-height: 52px; font-size: 15px; }
   .tv-mode .end-title { font-size: 30px; }
   .tv-mode .end-card { width: min(980px, 100%); }
+  /* ===== Premium detail modal (tabs + compact season selector) ===== */
+  .m-shell { width: min(980px, 100%); max-height: 92vh; overflow-y: auto; overscroll-behavior: contain;
+    background: #131B2C; border: 1px solid rgba(255,255,255,.1); border-radius: 26px;
+    box-shadow: 0 30px 80px rgba(0,0,0,.65); animation: endIn .22s ease; scrollbar-width: thin; }
+  .m-hero { position: relative; }
+  .m-hero-img { width: 100%; height: 300px; object-fit: cover; display: block; }
+  .m-hero-scrim { position: absolute; inset: 0;
+    background: linear-gradient(to top, #131B2C 3%, rgba(19,27,44,.72) 52%, rgba(19,27,44,.15)); }
+  .m-close { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 999px;
+    background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.14); color: #fff; font-size: 15px;
+    cursor: pointer; backdrop-filter: blur(8px); }
+  .m-close:hover { background: rgba(0,0,0,.8); }
+  .m-hero-body { position: relative; display: flex; gap: 16px; padding: 0 22px; margin-top: -84px; }
+  .m-poster { width: 116px; aspect-ratio: 2/3; object-fit: cover; border-radius: 14px; flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,.14); box-shadow: 0 14px 34px rgba(0,0,0,.5); }
+  .m-hero-txt { min-width: 0; padding-top: 52px; }
+  .m-title { font-size: 26px; font-weight: 900; letter-spacing: -.015em; color: #F4F7FA; line-height: 1.12; }
+  .m-badges { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+  .m-badge { font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); color: #C9D4E2; }
+  .m-badge.acc { background: rgba(0,240,181,.14); border-color: rgba(0,240,181,.36); color: #6BF3D2; }
+  .m-badge.warn { background: rgba(251,191,36,.13); border-color: rgba(251,191,36,.34); color: #FBBF24; }
+  .m-badge.dim { color: #8C9AB0; }
+  .m-genres { font-size: 12.5px; color: #9AA8BA; margin-top: 8px; }
+  .m-facts { font-size: 12px; color: #7E8CA0; margin-top: 3px; }
+  .m-body { padding: 18px 22px 24px; }
+  .m-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px;
+    border-radius: 999px; font-weight: 800; font-size: 13.5px; cursor: pointer;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.13); color: #F4F7FA;
+    transition: background .13s ease, transform .13s ease; }
+  .m-btn:hover { background: rgba(255,255,255,.14); }
+  .m-btn:active { transform: scale(.98); }
+  .m-btn.primary { background: #00F0B5; color: #0B111E; border-color: transparent; }
+  .m-btn.primary:hover { filter: brightness(1.07); }
+  .m-btn:focus-visible, .m-tab-btn:focus-visible, .m-season-btn:focus-visible, .m-more:focus-visible {
+    outline: 2px solid #00F0B5; outline-offset: 2px; }
+  .m-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .m-syn-wrap { position: relative; margin-top: 14px; }
+  .m-syn { font-size: 13.5px; line-height: 1.65; color: #C4CEDC;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .m-syn-wrap.open .m-syn { -webkit-line-clamp: unset; display: block; }
+  .m-more { background: none; border: 0; color: #00F0B5; font-size: 12.5px; font-weight: 800;
+    cursor: pointer; padding: 4px 0; }
+  .m-tabs { display: flex; gap: 4px; margin: 18px 0 14px; border-bottom: 1px solid rgba(255,255,255,.1);
+    overflow-x: auto; scrollbar-width: none; }
+  .m-tabs::-webkit-scrollbar { display: none; }
+  .m-tab-btn { background: none; border: 0; color: #9AA8BA; font-size: 13px; font-weight: 800;
+    padding: 10px 14px; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .m-tab-btn.on { color: #00F0B5; border-bottom-color: #00F0B5; }
+  .m-tab-btn:hover { color: #D6DEE9; }
+  .m-tab { animation: endIn .18s ease; }
+  .m-season-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); border-radius: 14px;
+    padding: 8px 10px; }
+  .m-season-btn { min-width: 40px; height: 40px; border-radius: 11px; border: 1px solid rgba(255,255,255,.12);
+    background: rgba(255,255,255,.06); color: #F4F7FA; font-size: 16px; font-weight: 900; cursor: pointer; }
+  .m-season-btn:hover { background: rgba(255,255,255,.13); }
+  .m-season-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .m-season-cur { font-size: 13px; font-weight: 800; color: #F4F7FA; padding: 0 6px; }
+  .m-season-cur small { color: #8C9AB0; font-weight: 600; }
+  .m-season-list { display: none; margin-top: 10px; max-height: 260px; overflow-y: auto;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .m-season-list.hidden { display: none; }
+  .m-season-item { text-align: left; padding: 10px 12px; border-radius: 12px; cursor: pointer;
+    background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); color: #E7EDF5; }
+  .m-season-item.on { border-color: rgba(0,240,181,.55); background: rgba(0,240,181,.1); }
+  .m-season-item:hover { background: rgba(255,255,255,.09); }
+  .m-season-item b { display: block; font-size: 12.5px; }
+  .m-season-item span { font-size: 10.5px; color: #8C9AB0; }
+  .m-ep-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+  .m-ep-inp { height: 40px; padding: 0 14px; border-radius: 11px; background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.14); color: #F4F7FA; font-size: 13px; outline: none; }
+  .m-ep-inp:focus { border-color: rgba(0,240,181,.55); }
+  .m-ep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .m-ep-card { display: flex; gap: 10px; text-align: left; border-radius: 13px; overflow: hidden;
+    background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.1); color: #E7EDF5;
+    cursor: pointer; padding: 0; position: relative; }
+  .m-ep-card:hover { background: rgba(255,255,255,.075); }
+  .m-ep-card.cur { border-color: rgba(0,240,181,.65); box-shadow: 0 0 0 1px rgba(0,240,181,.35); }
+  .m-ep-card:disabled { opacity: .55; cursor: not-allowed; }
+  .m-ep-still { width: 108px; min-height: 68px; object-fit: cover; flex-shrink: 0; background: rgba(255,255,255,.05); }
+  .m-ep-info { padding: 8px 10px 8px 0; min-width: 0; flex: 1; }
+  .m-ep-info b { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-ep-info span { font-size: 10.5px; color: #8C9AB0; display: block; margin-top: 2px; }
+  .m-ep-bar { height: 3px; border-radius: 9px; background: rgba(255,255,255,.16); margin-top: 6px; overflow: hidden; }
+  .m-ep-bar > div { height: 3px; background: #00F0B5; }
+  .m-chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .m-chip { font-size: 11px; font-weight: 800; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); color: #D6DEE9; }
+  .m-chip.on { background: #00F0B5; color: #0B111E; border-color: transparent; }
+  .m-chip:disabled { opacity: .45; cursor: not-allowed; }
+  .m-cards-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; }
+  .m-order-row { display: flex; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 12px;
+    background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.09); margin-bottom: 7px; }
+  .m-order-num { width: 26px; height: 26px; border-radius: 999px; flex-shrink: 0; display: grid; place-items: center;
+    background: rgba(0,240,181,.15); color: #6BF3D2; font-size: 11px; font-weight: 900; }
+  .m-order-txt { flex: 1; min-width: 0; }
+  .m-order-txt b { font-size: 12.5px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-order-txt span { font-size: 10.5px; color: #8C9AB0; }
+  .m-more-link { font-size: 12px; font-weight: 800; color: #00F0B5; cursor: pointer; background: none; border: 0; padding: 6px 0; }
+  body.calm .m-shell, body.calm .m-tab { animation: none !important; }
+  /* ===== Premium nav search (quiet glass field that wakes on hover) ===== */
+  .nav-search { display: flex; align-items: center; gap: 9px; height: 42px;
+    width: 210px; padding: 0 16px; border-radius: 999px; cursor: pointer;
+    background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.12);
+    color: #8C9AB0; font-size: 13px; text-align: left;
+    transition: width .22s ease, background .16s ease, border-color .16s ease, box-shadow .16s ease, color .16s ease; }
+  .nav-search:hover { width: 268px; background: rgba(255,255,255,.09);
+    border-color: rgba(255,255,255,.2); color: #C9D4E2; }
+  .nav-search:focus-visible { outline: none; border-color: rgba(0,240,181,.6);
+    box-shadow: 0 0 0 3px rgba(0,240,181,.18); }
+  .nav-search-ico { color: #00F0B5; flex-shrink: 0; }
+  .nav-search-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* icon-only where the bar is tight (phones + the xl link band that appears
+     at 1280), expanding on hover/focus - a full field at 1280 overflowed the
+     nav with the link strip (responsive-test caught it) */
+  @media (max-width: 767px) {
+    .nav-search { width: 42px; padding: 0; justify-content: center; }
+    .nav-search:hover { width: 42px; }
+    .nav-search-txt { display: none; }
+  }
+  @media (min-width: 768px) and (max-width: 1535px) {
+    .nav-search { width: 46px; padding: 0; justify-content: center; }
+    .nav-search-txt { display: none; }
+    .nav-search:hover, .nav-search:focus-visible { width: 230px; padding: 0 16px; justify-content: flex-start; }
+    .nav-search:hover .nav-search-txt, .nav-search:focus-visible .nav-search-txt { display: block; }
+  }
+  .tv-mode .nav-search { height: 52px; font-size: 15px; }
+  .tv-mode .nav-search:hover { width: 268px; }
+  /* search field inside the overlay */
+  .search-inp { padding: 13px 18px; border-radius: 999px; font-size: 15.5px; color: #F4F7FA;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16); outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease; }
+  .search-inp::placeholder { color: #7E8CA0; }
+  .search-inp:focus { border-color: rgba(0,240,181,.55); box-shadow: 0 0 0 3px rgba(0,240,181,.15);
+    background: rgba(255,255,255,.1); }
+  .tv-mode .search-inp { font-size: 18px; padding: 16px 22px; }
+  body.calm .m-shell { box-shadow: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .m-shell, .m-tab { animation: none !important; }
+    .m-btn { transition: none !important; }
+  }
+  @media (max-width: 640px) {
+    .m-hero-img { height: 210px; }
+    .m-hero-body { margin-top: -62px; padding: 0 16px; gap: 12px; }
+    .m-poster { width: 86px; }
+    .m-hero-txt { padding-top: 40px; }
+    .m-title { font-size: 19px; }
+    .m-body { padding: 14px 16px 20px; }
+    .m-btn { min-height: 42px; padding: 0 15px; font-size: 12.5px; }
+    .m-ep-grid { grid-template-columns: 1fr; }
+  }
+  .tv-mode .m-btn { min-height: 52px; font-size: 15px; }
+  .tv-mode .m-title { font-size: 32px; }
+  .tv-mode .m-tab-btn { font-size: 15px; padding: 12px 18px; }
+  .tv-mode .m-ep-inp { height: 50px; font-size: 15px; }
   /* cinema shows ONLY video + bar: everything else would peek through */
   body.video-fs .no-cinema { display: none !important; }
   /* popups float above cinema mode so settings/episodes/search/sheets open in
@@ -1403,7 +1559,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 258; // bump every release alongside version.txt
+  const BUILD_NUM = 259; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -1498,7 +1654,10 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
        move into the shared More sheet, reachable from the header overflow or
        the bottom bar - one secondary menu, never two. -->
   <div class="ml-auto flex items-center gap-1 min-[520px]:gap-1.5 md:gap-2 w-full md:w-auto justify-end">
-    <button onclick="openSearch(event)" aria-label="Open search" title="Search titles" class="shrink-0 h-10 px-2 min-[520px]:px-2.5 md:px-4 md:w-44 lg:w-52 xl:w-auto 2xl:w-64 md:justify-start rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/10 text-sm text-gray-400 flex items-center gap-2"><svg class="ico ico-sm text-teal-300"><use href="#i-search"/></svg><span class="hidden md:inline xl:hidden 2xl:inline">Search...</span></button>
+    <button onclick="openSearch(event)" aria-label="Open search" title="Search titles" class="nav-search shrink-0">
+      <svg class="ico ico-sm nav-search-ico"><use href="#i-search"/></svg>
+      <span class="nav-search-txt">Search movies, shows, anime&hellip;</span>
+    </button>
     <button id="adultLockNav" onclick="adultLockTap()" title="Adults-only gate for 18+ titles" aria-label="Adults-only gate" class="hidden md:flex shrink-0 w-10 h-10 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 items-center justify-center text-gray-300"><svg class="ico ico-sm"><use href="#i-lock"/></svg></button>
     <button id="headerPartyBtn" onclick="partyOpen('join')" title="Join a Watch Party" aria-label="Join a Watch Party" class="hidden md:flex shrink-0 h-10 px-2 min-[520px]:px-2.5 md:px-4 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs font-semibold text-gray-200 items-center gap-1.5"><svg class="ico ico-sm text-teal-300"><use href="#i-party"/></svg><span class="hidden md:inline xl:hidden 2xl:inline">Party</span></button>
     <button onclick="aboutOpen()" title="About StreamBox and updates" aria-label="About StreamBox" class="hidden md:flex shrink-0 h-10 px-2 min-[520px]:px-2.5 md:px-4 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs font-semibold text-gray-200 items-center gap-1.5"><svg class="ico ico-sm text-teal-300"><use href="#i-info"/></svg><span class="hidden md:inline xl:hidden 2xl:inline">About</span></button>
@@ -2034,33 +2193,43 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
   </div>
 </div>
 
-<!-- DETAIL MODAL -->
-<div id="modal" class="hidden fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4" onclick="if(event.target===this)closeModal()">
-  <div class="bg-[#131B2C] max-w-2xl w-full rounded-[28px] overflow-hidden border border-white/10 max-h-[90vh] overflow-y-auto shadow-[0_25px_60px_-15px_rgba(0,0,0,0.8),0_0_30px_rgba(0,240,181,0.06)]">
-    <div class="relative h-64 md:h-80">
-      <img id="mBackdrop" class="w-full h-full object-cover" src="" onerror="this.style.display='none'">
-      <div class="absolute inset-0 bg-gradient-to-t from-[#131B2C] via-[#131B2C]/50 to-transparent"></div>
-      <button onclick="closeModal()" class="absolute top-3 right-3 bg-black/60 hover:bg-black/80 w-10 h-10 rounded-full border border-white/10 backdrop-blur-md">&#x2715;</button>
-    </div>
-    <div class="p-6 md:p-8 -mt-12 relative">
-      <h2 id="mTitle" class="text-2xl md:text-4xl font-bold tracking-tight drop-shadow-md"></h2>
-      <p id="mMeta" class="flex flex-wrap items-center gap-2 mt-2 text-sm text-gray-400"></p>
-      <p id="mOverview" class="text-sm text-gray-300 mt-3 leading-relaxed"></p>
-      <div class="flex flex-wrap gap-3 mt-5 items-center">
-        <button id="mWatch" class="icbtn h-12 px-8 rounded-full bg-teal-400 hover:bg-teal-300 text-gray-950 font-bold shadow-[0_0_35px_-5px_rgba(0,240,181,0.35)] hover:scale-[1.02] active:scale-[0.98] transition-all"><svg class="ico ico-sm"><use href="#i-play"/></svg>Watch Now</button>
-        <button id="mListBtn" onclick="addToList()" class="icbtn h-12 px-6 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/10 text-sm font-semibold glass-pill"><svg class="ico ico-sm"><use href="#i-plus"/></svg>My List</button>
-        <button id="mPartyBtn" onclick="partyOpen('join')" class="h-12 px-6 rounded-full bg-white/[0.06] hover:bg-white/10 border border-white/10 text-sm font-semibold glass-pill">Watch Party</button>
-      </div>
-      <!-- Smart Watch Order: franchise collection carousel (movies) / related
-           & watch-order strip (series) directly below the primary actions -->
-      <div id="mCollSection"></div>
-      <div id="mSeasons" class="mt-6 hidden">
-        <div class="flex flex-wrap items-center gap-2">
-          <div id="mSeasonChips" class="flex flex-wrap gap-2"></div>
-          <span id="mSeasonSub" class="text-xs text-gray-400 ml-auto"></span>
+<!-- DETAIL MODAL (Premium redesign): cinematic hero + primary actions +
+     expandable synopsis + tab navigation (Overview / Episodes / Franchise /
+     Watch Order / More Like This - only tabs with real content render) and a
+     compact remote-friendly season selector. No native dropdowns anywhere. -->
+<div id="modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4" style="z-index:60" onclick="if(event.target===this)closeModal()">
+  <div class="m-shell">
+    <div class="m-hero">
+      <img id="mBackdrop" class="m-hero-img" src="" alt="" onerror="this.style.display='none'">
+      <div class="m-hero-scrim"></div>
+      <button onclick="closeModal()" class="m-close" aria-label="Close details">&#x2715;</button>
+      <div class="m-hero-body">
+        <img id="mPoster" class="m-poster" src="" alt="" onerror="this.style.display='none'">
+        <div class="m-hero-txt">
+          <h2 id="mTitle" class="m-title"></h2>
+          <div id="mBadges" class="m-badges"></div>
+          <p id="mMeta" class="m-genres"></p>
+          <p id="mFacts" class="m-facts"></p>
         </div>
-        <div id="mEpCards" class="flex gap-3 overflow-x-auto pb-2 mt-3"></div>
       </div>
+    </div>
+    <div class="m-body">
+      <div class="flex flex-wrap gap-2.5 items-center">
+        <button id="mWatch" class="m-btn primary"><svg class="ico ico-sm"><use href="#i-play"/></svg>Watch Now</button>
+        <button id="mTrailer" class="m-btn" onclick="mPlayTrailer()"><svg class="ico ico-sm"><use href="#i-play"/></svg>Trailer</button>
+        <button id="mListBtn" onclick="addToList()" class="m-btn"><svg class="ico ico-sm"><use href="#i-plus"/></svg>My List</button>
+        <button id="mPartyBtn" onclick="partyOpen('join')" class="m-btn">Watch Party</button>
+      </div>
+      <div class="m-syn-wrap">
+        <p id="mOverview" class="m-syn"></p>
+        <button id="mMore" class="m-more" onclick="mSynToggle()" aria-expanded="false">Read more</button>
+      </div>
+      <div id="mTabs" class="m-tabs" role="tablist" aria-label="Details sections"></div>
+      <div id="mTabOverview" class="m-tab"></div>
+      <div id="mTabEpisodes" class="m-tab hidden"></div>
+      <div id="mTabFranchise" class="m-tab hidden"></div>
+      <div id="mTabOrder" class="m-tab hidden"></div>
+      <div id="mTabRecs" class="m-tab hidden"></div>
     </div>
   </div>
 </div>
@@ -2485,9 +2654,9 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
   <div class="max-w-4xl mx-auto mt-[6vh] bg-[#131B2C] border border-white/10 rounded-2xl p-4 md:p-5 max-h-[86vh] flex flex-col">
     <div class="flex gap-2 items-center">
       <span class="text-xl pl-1">&#x1F50D;</span>
-      <input id="searchBox" enterkeyhint="search" inputmode="search" autocomplete="off" placeholder="Titles, shows…"
+      <input id="searchBox" enterkeyhint="search" inputmode="search" autocomplete="off" placeholder="Search movies, shows, anime&hellip;"
         oninput="onOverlaySearch(this.value)"
-        class="flex-1 min-w-0 px-4 py-3 rounded-full bg-white/10 border border-white/20 outline-none text-base focus:border-teal-500">
+        class="search-inp flex-1 min-w-0">
       <button onclick="closeSearch()" aria-label="Close search" class="w-11 h-11 shrink-0 rounded-full bg-black/50 hover:bg-black/80">&#x2715;</button>
     </div>
     <div id="recentWrap" class="mt-3">
@@ -3975,7 +4144,7 @@ async function runOverlaySearch(q){
   if (!q) { grid.innerHTML = ""; hint.textContent = "Type to search — use \u{2193} to jump into results, OK to open, Back to close."; return; }
   try { if (overlayCtrl) overlayCtrl.abort(); } catch(e){}
   overlayCtrl = new AbortController();
-  grid.innerHTML = `<p class="text-sm text-gray-500 col-span-full">Searching…</p>`;
+  grid.innerHTML = `<div class="col-span-full grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">${Array(10).fill('<div class="skel-poster"></div>').join("")}</div>`;
   try {
     const r = await fetch(`${TMDB_BASE}/search/multi?query=${encodeURIComponent(q)}&include_adult=false&language=en-US`, { signal: overlayCtrl.signal });
     if (!r.ok) throw new Error("search " + r.status);
@@ -3984,6 +4153,13 @@ async function runOverlaySearch(q){
     const items = (data.results || []).filter(x => (x.media_type === "movie" || x.media_type === "tv") && x.poster_path && (!lockedSr || !isAdult(x)));
     grid.innerHTML = "";
     hint.textContent = items.length ? `${items.length} result${items.length > 1 ? "s" : ""} — \u{2193} to browse, OK to open` : "No results found.";
+    if (!items.length) {
+      grid.innerHTML = `<div class="col-span-full text-center py-10">
+        <p class="text-3xl">&#x1F50D;</p>
+        <p class="text-sm text-gray-300 font-bold mt-2">No matches for &ldquo;${escapeHtml(q)}&rdquo;</p>
+        <p class="text-xs text-gray-500 mt-1">Check the spelling or try a shorter title.</p></div>`;
+      return;
+    }
     items.slice(0, 30).forEach(x => {
       const type = x.media_type === "tv" ? "tv" : "movie";
       const card = cardEl(x, type);
@@ -4766,24 +4942,58 @@ async function openDetail(type, id){
   }
   if (my !== detailReq) return; // a newer open/close superseded this one
   currentDetail = { type, id, data: d };
+  // fresh tab state per open
+  MSTATE.tab = "overview"; MSTATE.seasonIdx = 0; MSTATE.epPage = 0; MSTATE.epQuery = "";
+  MSTATE.seasonPanel = false; MSTATE.frFilter = "all"; MSTATE.orderMode = "release";
+  MSTATE.recs = null; MSTATE.animeFr = null; MSTATE.trailerKey = null;
+  // ---- cinematic hero (backdrop + poster + badges) ----
   const mb = document.getElementById("mBackdrop");
   mb.style.display = ""; // reset: a past error hides this shared img forever
   mb.src = d.backdrop_path ? IMG(d.backdrop_path, "w780") : (d.poster_path ? IMG(d.poster_path, "w780") : "");
   if (!mb.src) mb.style.display = "none";
-  document.getElementById("mBackdrop").loading = "eager";
+  const mp = document.getElementById("mPoster");
+  mp.style.display = "";
+  mp.src = d.poster_path ? IMG(d.poster_path, "w342") : "";
+  if (!mp.src) mp.style.display = "none";
   document.getElementById("mTitle").textContent = titleOf(d);
-  document.getElementById("mMeta").innerHTML = `
-    ${Number(d.vote_count || 0) > 0 ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-400/15 border border-amber-400/30 text-amber-300 font-bold">\u{2605} ${Number(d.vote_average || 0).toFixed(1)}</span>` : ""}
-    <span class="text-gray-400 font-medium">${(d.release_date || d.first_air_date || "").slice(0, 4)}</span>
-    <span class="px-2 py-0.5 rounded border border-white/15 bg-white/5 text-[11px] font-semibold text-gray-300">${type === "tv" ? "TV" : "Movie"}</span>
-    <span class="text-gray-500">\u{00B7}</span>
-    <span class="text-teal-300">${escapeHtml((d.genres || []).map(g => g.name).filter(Boolean).join(" \u{00B7} ") || "\u{2014}")}</span>`;
-  document.getElementById("mOverview").textContent = d.overview || "No overview.";
-  try {
-    setListBtn(document.getElementById("mListBtn"), inList(type, id));  } catch(e){}
+  const isTv = type === "tv";
+  const seasons = (d.seasons || []).filter(s => s.season_number > 0);
+  const epTotal = seasons.reduce((a, s) => a + (s.episode_count || 0), 0);
+  const y1 = (d.first_air_date || d.release_date || "").slice(0, 4);
+  const y2 = (d.last_air_date || "").slice(0, 4);
+  const yrLabel = !y1 ? "" : (isTv && y2 && y2 !== y1 ? y1 + " – " + (/returning/i.test(d.status || "") ? "" : y2) : y1);
+  const statusStr = String(d.status || "").replace(/_/g, " ");
+  const rating = Number(d.vote_count || 0) > 0
+    ? `<span class="m-badge acc">&#x2605; ${Number(d.vote_average || 0).toFixed(1)}</span>` : "";
+  document.getElementById("mBadges").innerHTML = [
+    yrLabel ? `<span class="m-badge">${esc2(yrLabel)}</span>` : "",
+    `<span class="m-badge">${isTv ? "TV Series" : "Movie"}</span>`,
+    rating,
+    statusStr ? `<span class="m-badge ${/returning|airing/i.test(statusStr) ? "warn" : "dim"}">${esc2(statusStr)}</span>` : "",
+    isTv ? `<span class="m-badge dim">${seasons.length} season${seasons.length === 1 ? "" : "s"}${epTotal ? " &#x00B7; " + epTotal + " episodes" : ""}</span>`
+      : (d.runtime ? `<span class="m-badge dim">${d.runtime}m</span>` : ""),
+  ].join("");
+  document.getElementById("mMeta").textContent = (d.genres || []).map(g => g.name).filter(Boolean).join("  \u00B7  ") || "";
+  const facts = [];
+  if (d.original_title && d.original_title !== titleOf(d)) facts.push("Original: " + d.original_title);
+  if (isTv && d.episode_run_time && d.episode_run_time[0]) facts.push(d.episode_run_time[0] + "m per episode");
+  document.getElementById("mFacts").textContent = facts.join("  \u00B7  ");
+  // ---- expandable synopsis ----
+  const synWrap = document.querySelector(".m-syn-wrap");
+  if (synWrap) synWrap.classList.remove("open");
+  const syn = document.getElementById("mOverview");
+  syn.textContent = d.overview || "No overview yet.";
+  const moreBtn = document.getElementById("mMore");
+  if (moreBtn) {
+    moreBtn.textContent = "Read more";
+    moreBtn.setAttribute("aria-expanded", "false");
+    moreBtn.style.display = (d.overview || "").length > 170 ? "" : "none";
+  }
+  // ---- actions ----
+  try { setListBtn(document.getElementById("mListBtn"), inList(type, id)); } catch(e){}
   document.getElementById("mWatch").onclick = () => {
-    if(type==="tv"){
-      const s = (modalSeasons[modalSeasonIdx]||{}).season_number || 1;
+    if (type === "tv") {
+      const s = (modalSeasons[modalSeasonIdx] || {}).season_number || 1;
       const mep = modalEpisodes[modalEpIdx] || {};
       const e = mep.episode_number || 1;
       const un = epUnaired(mep);
@@ -4791,89 +5001,286 @@ async function openDetail(type, id){
       closeModal(); openWatch(type, id, s, e);
     } else { closeModal(); openWatch(type, id); }
   };
-  const sWrap = document.getElementById("mSeasons");
-  if(type==="tv"){
-    sWrap.classList.remove("hidden");
-    modalSeasons = (d.seasons||[]).filter(s=>s.season_number>0);
-    modalSeasonIdx = 0;
-    updateModalSeasonLabel();
-  } else sWrap.classList.add("hidden");
-  if (my !== detailReq) return; // user backed out (or opened another title) during the load - never pop a stale modal
+  // Trailer: shown only when a real trailer/teaser exists (§3 "when available")
+  const trBtn = document.getElementById("mTrailer");
+  if (trBtn) {
+    trBtn.style.display = "none";
+    tmdb(`/${type}/${id}/videos`).then(vd => {
+      if (my !== detailReq) return;
+      const vids = ((vd && vd.results) || []).filter(v => v.site === "YouTube" && v.key);
+      const t = vids.find(v => v.type === "Trailer") || vids.find(v => v.type === "Teaser") || vids[0];
+      MSTATE.trailerKey = t ? t.key : null;
+      trBtn.style.display = t ? "" : "none";
+    }).catch(() => {});
+  }
+  // ---- episodes state (series) ----
+  modalSeasons = isTv ? seasons : [];
+  modalSeasonIdx = 0;
+  modalEpisodes = []; modalEpIdx = 0;
   document.getElementById("modal").classList.remove("hidden");
   document.body.classList.add("modal-open");
-  // Netflix-style: land focus on the primary action so remotes work instantly
-  setTimeout(()=>{ const w = document.getElementById("mWatch"); if (w) w.focus(); }, 60);
-  // episode cards STREAM IN behind the open modal (the open used to wait a
-  // second network round trip before anything was visible)
-  if (type === "tv") { try { await loadModalEpisodes(); } catch(e){} }
-  try { contPaintDetail(); } catch(e){} // Smart Watch Order: collection/related section
+  setTimeout(() => { const w = document.getElementById("mWatch"); if (w) w.focus(); }, 60);
+  // tabs: Episodes stream in; Franchise/Watch Order/More Like This appear the
+  // moment their probes return REAL content - never empty tabs
+  mTabsBuild();
+  if (isTv) { try { await loadModalEpisodes(); } catch(e){} }
+  try { contPaintDetail(); } catch(e){}
+  mRecsFetch(my);
+  mAnimeFrFetch(my);
+}
+/* ---- premium detail modal helpers (tabs, season stepper, trailer) ---- */
+const MSTATE = { tab: "overview", seasonIdx: 0, epPage: 0, epQuery: "", seasonPanel: false, frFilter: "all", orderMode: "release", recs: null, animeFr: null, trailerKey: null, tabs: [] };
+function mSynToggle(){
+  try {
+    const w = document.querySelector(".m-syn-wrap");
+    const open = w.classList.toggle("open");
+    const b = document.getElementById("mMore");
+    b.textContent = open ? "Show less" : "Read more";
+    b.setAttribute("aria-expanded", open ? "true" : "false");
+  } catch(e){}
+}
+async function mPlayTrailer(){
+  // real trailer playback through the existing trailer mirror (never a
+  // placeholder button - the key comes from the provider's own videos feed)
+  try {
+    const cd = currentDetail;
+    if (!cd) return;
+    if (!MSTATE.trailerKey) {
+      const vd = await tmdb(`/${cd.type}/${cd.id}/videos`);
+      const vids = ((vd && vd.results) || []).filter(v => v.site === "YouTube" && v.key);
+      const t = vids.find(v => v.type === "Trailer") || vids.find(v => v.type === "Teaser") || vids[0];
+      if (!t) { toast("No trailer found for this title."); return; }
+      MSTATE.trailerKey = t.key;
+    }
+    trailerKey = MSTATE.trailerKey;
+    const s = (modalSeasons[modalSeasonIdx] || {}).season_number || 1;
+    closeModal();
+    openWatch(cd.type, cd.id, cd.type === "tv" ? s : 1, 1);
+    setTimeout(() => { try { setMirror("trailer"); } catch(e){} }, 900);
+  } catch(e){ toast("Couldn't load the trailer."); }
+}
+function mTabsBuild(){
+  const cd = currentDetail;
+  if (!cd) return;
+  const tabs = [{ id: "overview", label: "Overview" }];
+  if (cd.type === "tv" && modalSeasons.length) tabs.push({ id: "episodes", label: "Episodes" });
+  const fctx = cd.type === "movie" ? contFranchiseOf("movie", cd.id, cd.data) : null;
+  const sdef = cd.type === "tv" ? contSeriesDef(cd.id) : null;
+  const frEntries = (MSTATE.animeFr && MSTATE.animeFr.entries) || [];
+  const hasFr = (fctx && fctx.official) || sdef || frEntries.length > 1;
+  const hasOrder = (fctx && fctx.def) || sdef || frEntries.length > 1;
+  if (hasFr) tabs.push({ id: "franchise", label: "Franchise" });
+  if (hasOrder) tabs.push({ id: "order", label: "Watch Order" });
+  if (MSTATE.recs && MSTATE.recs.length) tabs.push({ id: "recs", label: "More Like This" });
+  MSTATE.tabs = tabs;
+  if (!tabs.some(t2 => t2.id === MSTATE.tab)) MSTATE.tab = "overview";
+  const wrap = document.getElementById("mTabs");
+  wrap.innerHTML = tabs.map(t2 =>
+    `<button class="m-tab-btn ${MSTATE.tab === t2.id ? "on" : ""}" role="tab" aria-selected="${MSTATE.tab === t2.id ? "true" : "false"}" data-focusable="1" onclick="mTabSwitch('${t2.id}')">${t2.label}</button>`).join("");
+  mRenderTab();
+}
+function mTabSwitch(name){
+  MSTATE.tab = name;
+  if (name === "episodes") MSTATE.epPage = 0;
+  try {
+    document.querySelectorAll("#mTabs .m-tab-btn").forEach(b => {
+      const on = b.getAttribute("onclick").indexOf("'" + name + "'") >= 0;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+  } catch(e){}
+  mRenderTab();
+}
+function mRenderTab(){
+  ["overview", "episodes", "franchise", "order", "recs"].forEach(t2 => {
+    const el = document.getElementById("mTab" + t2[0].toUpperCase() + t2.slice(1));
+    if (el) el.classList.toggle("hidden", t2 !== MSTATE.tab);
+  });
+  try {
+    if (MSTATE.tab === "overview") mRenderOverview();
+    else if (MSTATE.tab === "episodes") mRenderEpisodes();
+    else if (MSTATE.tab === "franchise") mRenderFranchise();
+    else if (MSTATE.tab === "order") mRenderOrder();
+    else if (MSTATE.tab === "recs") mRenderRecs();
+  } catch(e){}
+}
+function mRenderOverview(){
+  const cd = currentDetail; if (!cd) return;
+  const d = cd.data;
+  const box = document.getElementById("mTabOverview");
+  const cast = ((d.credits && d.credits.cast) || []).slice(0, 8)
+    .map(c => `<div class="flex items-center gap-2 rounded-xl bg-white/[0.04] border border-white/10 p-2">
+      ${c.profile_path ? `<img loading="lazy" decoding="async" src="${IMG(c.profile_path, "w185")}" class="w-9 h-9 rounded-full object-cover" alt="" onerror="this.style.display='none'">` : `<div class="w-9 h-9 rounded-full bg-white/10"></div>`}
+      <div class="min-w-0"><p class="text-[11px] font-bold truncate">${esc2(c.name || "")}</p><p class="text-[10px] text-gray-500 truncate">${esc2(c.character || "")}</p></div></div>`).join("");
+  const rows = [
+    ["Status", String(d.status || "").replace(/_/g, " ") || "—"],
+    ["Original title", d.original_title || titleOf(d)],
+    ["Language", (d.original_language || "").toUpperCase() || "—"],
+    cd.type === "tv" ? ["Seasons", String((d.seasons || []).filter(s => s.season_number > 0).length)] : ["Runtime", d.runtime ? d.runtime + "m" : "—"],
+    cd.type === "tv" ? ["First aired", (d.first_air_date || "—")] : ["Released", (d.release_date || "—")],
+    ["Rating", Number(d.vote_count || 0) > 0 ? Number(d.vote_average || 0).toFixed(1) + " / 10" : "No votes yet"],
+  ];
+  box.innerHTML = `
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+      ${rows.map(([k, v]) => `<div class="rounded-xl bg-white/[0.04] border border-white/10 p-2.5">
+        <p class="text-[10px] font-bold tracking-widest text-gray-500 uppercase">${esc2(k)}</p>
+        <p class="text-xs text-gray-200 mt-0.5">${esc2(String(v))}</p></div>`).join("")}
+    </div>
+    ${cast ? `<p class="text-[11px] font-bold tracking-widest text-gray-500 uppercase mt-4">Top Cast</p><div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">${cast}</div>` : ""}`;
+}
+/* ---- episodes tab: compact season stepper + search/jump + paginated grid ---- */
+function mEpisodesHtml(){
+  return `
+    <div class="m-season-bar">
+      <button class="m-season-btn" onclick="mSeasonStep(-1)" aria-label="Previous season">&#x2039;</button>
+      <button class="m-season-cur" id="mSeasonCur" onclick="mSeasonPanelToggle()" aria-expanded="false"></button>
+      <button class="m-season-btn" onclick="mSeasonStep(1)" aria-label="Next season">&#x203A;</button>
+      <button class="m-more-link" onclick="mSeasonPanelToggle()" id="mSeasonPanelBtn">All seasons</button>
+      <span id="mSeasonSub" class="text-[11px] text-gray-500 ml-auto"></span>
+    </div>
+    <div id="mSeasonChips" class="m-season-list hidden"></div>
+    <div class="m-ep-tools">
+      <input id="mEpSearch" class="m-ep-inp" placeholder="Search episodes..." oninput="mEpSearchSet(this.value)" enterkeyhint="search" aria-label="Search episodes">
+      <input id="mEpJumpInp" class="m-ep-inp" style="width:110px" placeholder="# Episode" inputmode="numeric" aria-label="Jump to episode number" onkeydown="if(event.key==='Enter')mEpJumpGo()">
+      <button class="m-chip" onclick="mEpJumpGo()">Jump</button>
+    </div>
+    <div id="mEpCards" class="m-ep-grid"></div>
+    <button id="mEpMore" class="m-more-link hidden" onclick="mEpPageMore()"></button>`;
+}
+function mRenderEpisodes(){
+  const box = document.getElementById("mTabEpisodes");
+  if (!document.getElementById("mEpCards")) box.innerHTML = mEpisodesHtml();
+  updateModalSeasonLabel();
+  updateModalEpLabel();
+}
+function mSeasonStep(dir){
+  if (!modalSeasons.length) return;
+  const i = Math.min(modalSeasons.length - 1, Math.max(0, modalSeasonIdx + dir));
+  if (i === modalSeasonIdx) return;
+  modalSeasonPick(i);
+}
+function mSeasonPanelToggle(){
+  const p = document.getElementById("mSeasonChips");
+  if (!p) return;
+  const open = p.classList.toggle("hidden") === false;
+  MSTATE.seasonPanel = open;
+  const b = document.getElementById("mSeasonPanelBtn");
+  if (b) { b.textContent = open ? "Hide seasons" : "All seasons"; b.setAttribute("aria-expanded", open ? "true" : "false"); }
 }
 function updateModalSeasonLabel(){
-  // design-pack season chips (Season 1 / Season 2 (2025) / ...)
-  const wrap = document.getElementById("mSeasonChips");
-  if (!wrap) return;
-  wrap.innerHTML = "";
-  modalSeasons.forEach((s, i) => {
-    const b = document.createElement("button");
-    const yr = (s.air_date || "").slice(0, 4);
-    b.textContent = `Season ${s.season_number}${s.season_number > 1 && yr ? " (" + yr + ")" : ""}`;
-    b.className = "px-3.5 py-1.5 rounded-full text-xs font-bold transition-all " + (i === modalSeasonIdx
-      ? "bg-teal-400 text-[#0B111E] shadow-[0_0_12px_rgba(0,240,181,0.35)]"
-      : "bg-white/[0.06] hover:bg-white/12 text-gray-300 border border-white/10");
-    b.onclick = () => modalSeasonPick(i);
-    wrap.appendChild(b);
-  });
+  // compact stepper label + expandable season panel (long-running anime: the
+  // panel scrolls, the stepper is the fast path - never 20 giant buttons)
+  const cur = document.getElementById("mSeasonCur");
+  if (!cur || !currentDetail) return;
+  const s = modalSeasons[modalSeasonIdx] || {};
+  const yr = (s.air_date || "").slice(0, 4);
+  cur.innerHTML = `Season ${s.season_number || 1}${yr ? ` <small>(${esc2(yr)})</small>` : ""}${s.episode_count ? ` <small>&middot; ${s.episode_count} eps</small>` : ""}`;
+  const panel = document.getElementById("mSeasonChips");
+  if (panel) {
+    panel.innerHTML = modalSeasons.map((s2, i) => {
+      const y2 = (s2.air_date || "").slice(0, 4);
+      let w = 0;
+      try { w = contWatchedArr().filter(x => x && x.k && x.k.indexOf("tv/" + currentDetail.id + "/" + s2.season_number + "/") === 0).length; } catch(e){}
+      return `<button class="m-season-item ${i === modalSeasonIdx ? "on" : ""}" onclick="modalSeasonPick(${i})">
+        <b>Season ${s2.season_number}</b><span>${y2 || "?"} &middot; ${s2.episode_count || "?"} eps${w ? ` &middot; &#x2713; ${w}` : ""}</span></button>`;
+    }).join("");
+  }
 }
 function modalSeasonPick(i){
   modalSeasonIdx = i;
+  MSTATE.epPage = 0; MSTATE.epQuery = "";
+  const sInp = document.getElementById("mEpSearch");
+  if (sInp) sInp.value = "";
   updateModalSeasonLabel();
   loadModalEpisodes();
 }
+function mEpSearchSet(v){ MSTATE.epQuery = String(v || "").toLowerCase(); MSTATE.epPage = 0; updateModalEpLabel(); }
+function mEpJumpGo(){
+  try {
+    const n = parseInt((document.getElementById("mEpJumpInp") || {}).value, 10);
+    if (!n) return;
+    const idx = modalEpisodes.findIndex(e => e.episode_number === n);
+    if (idx < 0) { toast("Episode " + n + " isn't in this season."); return; }
+    modalEpIdx = idx;
+    MSTATE.epPage = Math.floor(idx / 24);
+    updateModalEpLabel();
+    const card = document.querySelector("#mEpCards .m-ep-card.cur");
+    if (card) card.scrollIntoView({ block: "nearest" });
+  } catch(e){}
+}
+function mEpPageMore(){ MSTATE.epPage += 1; updateModalEpLabel(); }
 function updateModalEpLabel(){
-  // design-pack episode cards: still + play disc + Resume badge + status line
+  // episode grid with real viewing state: air dates, watched/resume/Up Next
+  // markers, progress bars, search + jump + pagination (24 at a time - a 500-
+  // episode season never dumps 500 nodes into the DOM)
   const wrap = document.getElementById("mEpCards");
-  if (!wrap) return;
-  wrap.innerHTML = "";
-  // Smart Watch Order: first unwatched AIREDEpisode of this season gets the
-  // Up Next marker; genuinely completed episodes get a Watched marker
-  const _sn = (modalSeasons[modalSeasonIdx] || {}).season_number;
-  let _nf = null;
-  for (const _e of modalEpisodes.slice(0, 24)) {
-    if (epUnaired(_e)) continue;
-    try { if (!contIsWatched("tv", currentDetail.id, _sn, _e.episode_number)) { _nf = _e.episode_number; break; } } catch(_e2){}
+  if (!wrap || !currentDetail) return;
+  const cd = currentDetail;
+  const sn = (modalSeasons[modalSeasonIdx] || {}).season_number;
+  let list = modalEpisodes;
+  if (MSTATE.epQuery) {
+    const q = MSTATE.epQuery.trim();
+    list = list.filter(e => (e.name || "").toLowerCase().indexOf(MSTATE.epQuery) >= 0 || String(e.episode_number) === q);
   }
-  modalEpisodes.slice(0, 24).forEach((e, i) => {
+  let nf = null;
+  for (const e of list) {
+    if (epUnaired(e)) continue;
+    try { if (!contIsWatched("tv", cd.id, sn, e.episode_number)) { nf = e.episode_number; break; } } catch(e2){}
+  }
+  const curEp = (modalEpisodes[modalEpIdx] || {}).episode_number;
+  const shown = list.slice(0, (MSTATE.epPage + 1) * 24);
+  wrap.innerHTML = shown.map(e => {
     const un = epUnaired(e);
-    const cur = i === modalEpIdx;
-    const seen = (() => { try { return contIsWatched("tv", currentDetail.id, _sn, e.episode_number); } catch(_e3){ return false; } })();
-    let pos = 0;
-    try { pos = savedPosFor("tv", currentDetail.id, (modalSeasons[modalSeasonIdx] || {}).season_number, e.episode_number); } catch(err){}
-    const card = document.createElement("button");
-    card.className = "relative shrink-0 w-44 rounded-xl overflow-hidden border text-left transition-all " + (cur
-      ? "border-teal-400 shadow-[0_0_18px_rgba(0,240,181,0.35)]"
-      : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06]") + (un ? " opacity-60" : "");
-    card.innerHTML = `
-      <div class="relative">
-        ${e.still_path ? `<img loading="lazy" decoding="async" src="${IMG(e.still_path, "w300")}" class="w-full aspect-video object-cover" onerror="this.style.display='none'">` : `<div class="w-full aspect-video bg-white/5"></div>`}
-        ${!un ? `<span class="absolute inset-0 grid place-items-center"><span class="w-9 h-9 rounded-full bg-teal-400 text-[#0B111E] grid place-items-center shadow-[0_0_18px_rgba(0,240,181,0.5)]">&#x25B6;</span></span>` : ""}
-        ${pos > 0 ? `<span class="absolute top-2 left-2 text-[10px] font-bold bg-teal-400 text-[#0B111E] px-2 py-0.5 rounded-full">Resume</span>` : seen ? `<span class="absolute top-2 left-2 text-[10px] font-bold bg-white/85 text-[#0B111E] px-2 py-0.5 rounded-full">&#x2713; Watched</span>` : e.episode_number === _nf ? `<span class="absolute top-2 left-2 text-[10px] font-bold bg-teal-400/85 text-[#0B111E] px-2 py-0.5 rounded-full">Up Next</span>` : ""}
-      </div>
-      <div class="p-2.5">
-        <p class="text-xs font-bold truncate">${e.episode_number}. ${escapeHtml(e.name || "")}</p>
-        <p class="text-[10px] text-gray-400 mt-0.5">${un ? "COMING SOON \u{00B7} " + phAirLabel(un) : (e.runtime ? e.runtime + "m" : "")}</p>
-        <p class="text-[10px] text-gray-500 line-clamp-2 mt-1">${escapeHtml(String(e.overview || "").slice(0, 100))}</p>
-      </div>`;
-    if (!un) card.onclick = () => { modalEpIdx = i; updateModalEpLabel(); playModalEp(); };
-    else card.disabled = true; // unaired: visible info, but never a focusable dead button
-    wrap.appendChild(card);
-  });
+    let seen = false, pos = 0, dur = 0;
+    try { seen = contIsWatched("tv", cd.id, sn, e.episode_number); } catch(e2){}
+    try { pos = savedPosFor("tv", cd.id, sn, e.episode_number); } catch(e2){}
+    try { const wi = epWatchInfoFor(cd.id, sn, e.episode_number); if (wi) { pos = wi.pos; dur = wi.dur; } } catch(e2){}
+    const badge = pos > 0 ? `<span class="m-badge acc">Resume</span>`
+      : seen ? `<span class="m-badge">&#x2713; Watched</span>`
+      : e.episode_number === nf ? `<span class="m-badge acc">Up Next</span>`
+      : un ? `<span class="m-badge warn">Coming Soon</span>` : "";
+    const pct = pos > 0 ? Math.min(99, Math.round(pos / Math.max(1, dur || ((e.runtime || 45) * 60)) * 100)) : 0;
+    return `<button class="m-ep-card ${e.episode_number === curEp ? "cur" : ""}" ${un ? "disabled" : ""}
+      onclick="mEpPlay(${e.episode_number})" aria-label="Episode ${e.episode_number} ${esc2(e.name || "")}${seen ? " watched" : ""}${pos > 0 ? " in progress" : ""}">
+      ${e.still_path ? `<img loading="lazy" decoding="async" class="m-ep-still" src="${IMG(e.still_path, "w185")}" alt="" onerror="this.style.display='none'">` : `<div class="m-ep-still"></div>`}
+      <div class="m-ep-info">
+        <b>${e.episode_number}. ${esc2(e.name || "Episode " + e.episode_number)}</b>
+        <span>${un ? "Airs " + esc2(String(phAirLabel(un) || "")) : esc2(String(e.air_date || ""))}${e.runtime ? " &#x00B7; " + e.runtime + "m" : ""}</span>
+        ${badge}
+        ${pct ? `<div class="m-ep-bar"><div style="width:${pct}%"></div></div>` : ""}
+      </div></button>`;
+  }).join("") || `<p class="text-sm text-gray-500">No episodes match that search.</p>`;
+  const more = document.getElementById("mEpMore");
+  if (more) {
+    const rest = list.length - shown.length;
+    more.classList.toggle("hidden", rest <= 0);
+    more.textContent = rest > 0 ? `Show ${Math.min(24, rest)} more (${rest} left)` : "";
+  }
+}
+function epWatchInfoFor(id, s, e){
+  // per-episode progress from the Continue store (the existing shape)
+  try {
+    const arr = continueList();
+    const it = arr.find(x => x.type === "tv" && x.id === id && (x.s || 1) === (s || 1) && (x.e || 1) === (e || 1));
+    if (!it) return null;
+    const pos = Math.floor(it.pos || 0), dur = Math.floor(it.dur || 0);
+    if (pos < 30 || dur <= 60 || pos > dur - 20) return null;
+    return { pos, dur };
+  } catch(err){ return null; }
+}
+function mEpPlay(epNum){
+  const idx = modalEpisodes.findIndex(e => e.episode_number === epNum);
+  if (idx < 0) return;
+  modalEpIdx = idx;
+  updateModalEpLabel();
+  playModalEp();
 }
 function playModalEp(){
   const btn = document.getElementById("mWatch");
   if (btn && typeof btn.onclick === "function") btn.onclick();
 }
 async function loadModalEpisodes(){
-  const s = (modalSeasons[modalSeasonIdx]||{}).season_number || 1;
+  const s = (modalSeasons[modalSeasonIdx] || {}).season_number || 1;
   const my = window._modalEpReq = (window._modalEpReq || 0) + 1;
   let d;
   try {
@@ -4896,9 +5303,235 @@ async function loadModalEpisodes(){
   if (ms) {
     const arcM = seasonArc(titleOf((currentDetail || {}).data || {}), d.overview || "", s);
     window._seasonArc = seasonDisplayName(d, arcM);
-    const base = seasonSub(d, (modalSeasons[modalSeasonIdx]||{}).episode_count);
+    const base = seasonSub(d, (modalSeasons[modalSeasonIdx] || {}).episode_count);
     ms.textContent = window._seasonArc ? window._seasonArc + " · " + base : base;
   }
+}
+/* ---- franchise tab: movie collections + anime franchise graph (§5) ---- */
+function mFranchiseEntries(){
+  // curated verified chain merged with the AniList relation graph; duplicates
+  // collapse by tmdb id (or anilist id); curated labels win
+  const cd = currentDetail;
+  if (!cd) return [];
+  const fr = MSTATE.animeFr;
+  let entries = (fr && fr.entries) ? fr.entries.map(e => Object.assign({}, e)) : [];
+  const sdef = cd.type === "tv" ? contSeriesDef(cd.id) : null;
+  if (sdef) {
+    const curated = [{ tmdb: sdef.rootTmdb, label: sdef.name, rel: "main", optional: false, anilistId: null }].concat(
+      (sdef.chain || []).map(c => ({ tmdb: c.tmdb, label: c.label, rel: c.rel, optional: !!c.optional, anilistId: null })),
+      (sdef.optional || []).map(c => ({ tmdb: c.tmdb, label: c.label, rel: c.rel, optional: true, anilistId: null })));
+    curated.forEach(c => {
+      const hit = entries.find(e => (e.tmdb && e.tmdb === c.tmdb) || e.title === c.label);
+      if (hit) { hit.rel = c.rel; hit.label = c.label; hit.optional = !!c.optional; hit.main = !c.optional; hit.tmdb = c.tmdb; hit.tmdbType = "tv"; hit.match = "high"; hit.curated = true; }
+      else entries.push({ title: c.label, rel: c.rel, label: c.label, optional: !!c.optional, main: !c.optional, tmdb: c.tmdb, tmdbType: "tv", match: "high", curated: true, format: "", year: "", cover: "", episodes: null, status: "" });
+    });
+    // duplicates list (verified catalog dupes) never renders
+    const ign = CONT.IG || [];
+    entries = entries.filter(e => !ign.some(g => g.tmdb === e.tmdb));
+  }
+  return entries;
+}
+function mFrKind(e){
+  if (e.format === "MOVIE") return "MOVIE";
+  if (e.format === "OVA") return "OVA";
+  if (e.format === "ONA") return "ONA";
+  if (e.format === "SPECIAL" || e.format === "TV-SHORT" || e.format === "MUSIC") return "SPECIAL";
+  if (e.rel === "spin-off") return "SPIN";
+  return "TV";
+}
+function mRenderFranchise(){
+  const cd = currentDetail;
+  const box = document.getElementById("mTabFranchise");
+  if (!cd) return;
+  if (cd.type === "movie") {
+    // movie collections ride the CONT engine (verified membership only)
+    box.innerHTML = `<div id="mCollSection"></div>`;
+    try { contPaintDetail(); } catch(e){}
+    return;
+  }
+  const entries = mFranchiseEntries();
+  if (!entries.length) {
+    box.innerHTML = `<p class="text-sm text-gray-500">No verified franchise relationships for this title yet.</p>`;
+    return;
+  }
+  const FILTERS = [["all", "All"], ["TV", "TV Series"], ["MOVIE", "Movies"], ["OVA", "OVAs"], ["ONA", "ONAs"], ["SPECIAL", "Specials"], ["SPIN", "Spin-offs"]];
+  const counts = {};
+  entries.forEach(e => { const k = mFrKind(e); counts[k] = (counts[k] || 0) + 1; });
+  const f = MSTATE.frFilter;
+  const shown = entries.filter(e => f === "all" || mFrKind(e) === f);
+  box.innerHTML = `
+    <div class="m-chip-row">${FILTERS.filter(([k]) => k === "all" || counts[k]).map(([k, label]) =>
+      `<button class="m-chip ${f === k ? "on" : ""}" onclick="mFrFilterSet('${k}')" data-focusable="1">${label}${counts[k] ? ` <span style="opacity:.7">${counts[k]}</span>` : ""}</button>`).join("")}</div>
+    <div class="m-cards-row">${shown.map(e => mFrCard(e, cd.id)).join("")}</div>
+    <p class="text-[11px] text-gray-500 mt-3">Relationships come from verified curation and AniList's official relation graph. Shared-character cameos, books and name-similar titles are never merged into the franchise.</p>`;
+}
+function mFrFilterSet(f){ MSTATE.frFilter = f; mRenderFranchise(); }
+function mFrCard(e, curId){
+  const isCur = e.tmdb === curId;
+  const played = e.tmdb ? (e.tmdbType === "movie" ? contIsWatched("movie", e.tmdb, 1, 1) : contIsTitleWatched("tv", e.tmdb)) : false;
+  const playable = e.match === "high" && e.tmdb;
+  const fmt = e.format ? animeFormatBadge(e.format) : (e.tmdbType === "movie" ? "MOVIE" : "TV");
+  const badgeTxt = e.label || e.rel || "Related";
+  const cover = e.cover ? (String(e.cover).indexOf("http") === 0 ? e.cover : IMG(e.cover, "w342")) : "";
+  return `<div class="rounded-xl overflow-hidden border ${isCur ? "border-teal-400" : "border-white/10"} bg-white/[0.03]">
+    ${cover ? `<img loading="lazy" decoding="async" src="${cover}" class="w-full aspect-[2/3] object-cover" alt="" onerror="this.style.display='none'">` : `<div class="w-full aspect-[2/3] bg-white/5"></div>`}
+    <div class="p-2">
+      <p class="text-[11px] font-bold truncate" title="${esc2(e.title || "")}">${esc2(e.title || "Untitled")}</p>
+      <p class="text-[10px] text-gray-500">${e.year || "—"}${fmt ? ` &#x00B7; ${fmt}` : ""}${e.episodes ? ` &#x00B7; ${e.episodes} ep` : ""}</p>
+      <p class="text-[10px] mt-1"><span class="m-badge ${e.optional ? "dim" : "acc"}" style="font-size:9px;padding:2px 7px">${esc2(badgeTxt)}</span>${played ? ` <span class="m-badge" style="font-size:9px;padding:2px 7px">&#x2713; Watched</span>` : ""}${isCur ? ` <span class="m-badge" style="font-size:9px;padding:2px 7px">Selected</span>` : ""}</p>
+      ${playable
+        ? `<button class="m-chip mt-2" data-focusable="1" onclick="closeModal();openWatch('${e.tmdbType}', ${Number(e.tmdb) | 0}, 1, 1)">Watch</button>`
+        : `<p class="text-[9px] text-gray-600 mt-2">No supported playback</p>`}
+    </div></div>`;
+}
+function mAnimeFrFetch(my){
+  // lazy anime franchise probe: ONE AniList request (session-cached, bounded,
+  // graceful failure). Franchise/Watch Order tabs appear only when real
+  // relationships exist.
+  try {
+    const cd = currentDetail;
+    if (!cd || cd.type !== "tv" || !isAnimeData(cd.data)) return;
+    const yr = parseInt((cd.data.first_air_date || "").slice(0, 4), 10) || null;
+    animeFranchiseFor(titleOf(cd.data), yr).then(fr => {
+      if (my !== detailReq || !fr) return;
+      Promise.all(fr.entries.map(animeMapToTmdb)).then(() => {
+        if (my !== detailReq) return;
+        MSTATE.animeFr = fr;
+        mTabsBuild();
+        if (MSTATE.tab === "franchise") mRenderFranchise();
+      });
+    });
+  } catch(e){}
+}
+function mRecsFetch(my){
+  try {
+    const cd = currentDetail;
+    tmdb(`/${cd.type}/${cd.id}/recommendations`).then(d => {
+      if (my !== detailReq) return;
+      MSTATE.recs = ((d && d.results) || []).filter(r => r.poster_path && (r.title || r.name)).slice(0, 18);
+      mTabsBuild();
+      if (MSTATE.tab === "recs") mRenderRecs();
+    }).catch(() => {});
+  } catch(e){}
+}
+function mRenderRecs(){
+  const box = document.getElementById("mTabRecs");
+  const recs = MSTATE.recs || [];
+  box.innerHTML = `
+    <p class="text-[11px] text-gray-500 mb-2">Similar titles by story, genre and tone - not franchise entries. Sequels and franchise parts live in the Franchise tab.</p>
+    <div class="m-cards-row">${recs.map(r => {
+      const type = (r.media_type === "movie" || (!r.first_air_date && r.release_date)) ? "movie" : "tv";
+      return `<button class="rounded-xl overflow-hidden border border-white/10 bg-white/[0.03] text-left" data-focusable="1" onclick="openDetail('${type}', ${Number(r.id) | 0})" aria-label="${esc2(r.title || r.name || "")}">
+        <img loading="lazy" decoding="async" src="${IMG(r.poster_path, "w185")}" class="w-full aspect-[2/3] object-cover" alt="" onerror="this.style.display='none'">
+        <div class="p-2"><p class="text-[11px] font-bold truncate">${esc2(r.title || r.name || "")}</p>
+        <p class="text-[10px] text-gray-500">${(r.release_date || r.first_air_date || "").slice(0, 4)}${Number(r.vote_count) > 0 ? ` &#x00B7; &#x2605; ${Number(r.vote_average || 0).toFixed(1)}` : ""}</p></div>
+      </button>`;
+    }).join("")}</div>`;
+}
+/* ---- watch-order tab (§6): 4 modes, verified-only chronology ---- */
+function mOrderAvailable(){
+  const cd = currentDetail;
+  if (!cd) return { release: true, main: true, chrono: false, recommended: false };
+  if (cd.type === "movie") {
+    const fctx = contFranchiseOf("movie", cd.id, cd.data);
+    const modes = contOrderModes(fctx);
+    return {
+      release: true, main: true,
+      chrono: !!(modes.find(m => m.id === "chrono") || {}).available,
+      recommended: !!(modes.find(m => m.id === "recommended") || {}).available,
+    };
+  }
+  const sdef = contSeriesDef(cd.id);
+  const fr = MSTATE.animeFr;
+  const multi = !!(fr && fr.entries && fr.entries.length > 1);
+  return {
+    release: true,
+    main: multi || !!sdef,
+    // verified chronology/recommendation only from curated data - never
+    // invented (an unavailable mode renders disabled with the reason)
+    chrono: !!(sdef && (sdef.orders || []).some(o => o.kind === "chronological")),
+    recommended: !!(sdef && (sdef.orders || []).some(o => o.kind === "recommended")),
+  };
+}
+function mRenderOrder(){
+  const cd = currentDetail;
+  const box = document.getElementById("mTabOrder");
+  if (!cd) return;
+  const avail = mOrderAvailable();
+  const MODES = [
+    { id: "recommended", label: "Recommended Order", note: "Beginner-friendly sequence from verified editorial guidance." },
+    { id: "chrono", label: "Chronological Order", note: "Story order - not release order." },
+    { id: "release", label: "Release Order", note: "Original premiere order." },
+    { id: "main", label: "Main Story Only", note: "Verified essential entries; optional content hidden." },
+  ];
+  if (!avail[MSTATE.orderMode]) MSTATE.orderMode = "release";
+  let entries = [];
+  if (cd.type === "movie") {
+    const fctx = contFranchiseOf("movie", cd.id, cd.data);
+    const coll = window._contColl || null;
+    const modeId = MSTATE.orderMode === "chrono" ? "chrono" : (MSTATE.orderMode === "recommended" ? "recommended" : "release");
+    entries = contEntries(fctx, modeId, "complete", coll).map(e2 => ({
+      tmdb: e2.id, tmdbType: "movie", title: e2.title, year: e2.year, format: "MOVIE",
+      rel: e2.rel, optional: !!e2.optional, watched: e2.watched, released: e2.released, cover: e2.poster,
+      label: e2.rel !== "main" ? e2.rel : "", watchAfter: null,
+    }));
+    if (MSTATE.orderMode === "main") entries = entries.filter(e2 => !e2.optional);
+    if (MSTATE.orderMode === "chrono" && fctx && fctx.def) {
+      const o = (fctx.def.orders || []).find(x => x.kind === "chronological");
+      entries.forEach(e2 => { const ce = (o && (o.entries || []).find(x => x.id === e2.tmdb)); if (ce && ce.watchAfter) e2.watchAfter = ce.watchAfter; });
+    }
+  } else {
+    entries = mFranchiseEntries().map(e2 => ({
+      tmdb: e2.tmdb, tmdbType: e2.tmdbType || "tv", title: e2.title, year: e2.year || "",
+      format: e2.format, rel: e2.rel, optional: !!e2.optional,
+      watched: e2.tmdb ? (e2.tmdbType === "movie" ? contIsWatched("movie", e2.tmdb, 1, 1) : contIsTitleWatched("tv", e2.tmdb)) : false,
+      released: true, cover: e2.cover, label: e2.label || e2.rel || "", watchAfter: e2.watchAfter || null,
+      curated: !!e2.curated,
+    }));
+    if (MSTATE.orderMode === "release") entries.sort((a, b) => (parseInt(a.year, 10) || 9999) - (parseInt(b.year, 10) || 9999));
+    if (MSTATE.orderMode === "main") entries = entries.filter(e2 => !e2.optional && e2.rel !== "alt-timeline" && e2.rel !== "recap");
+    // curated order wins where verified
+    const sdef = contSeriesDef(cd.id);
+    const o = sdef && (sdef.orders || []).find(x => x.kind === (MSTATE.orderMode === "chrono" ? "chronological" : "recommended"));
+    if (o && (o.entries || []).length) {
+      entries.sort((a, b) => {
+        const ia = (o.entries || []).findIndex(x => x.tmdb === a.tmdb);
+        const ib = (o.entries || []).findIndex(x => x.tmdb === b.tmdb);
+        return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+      });
+    }
+  }
+  box.innerHTML = `
+    <div class="m-chip-row">${MODES.map(m2 =>
+      `<button class="m-chip ${MSTATE.orderMode === m2.id ? "on" : ""}" ${avail[m2.id] ? `onclick="mOrderModeSet('${m2.id}')"` : `disabled aria-disabled="true" title="${m2.id === "chrono" ? "Chronology unverified for this title - Release Order stays." : "No verified recommendation for this title."}"`} data-focusable="1">${m2.label}${avail[m2.id] ? "" : " &#x1F512;"}</button>`).join("")}
+    </div>
+    <p class="text-[11px] text-gray-500 mb-2">${esc2((MODES.find(m2 => m2.id === MSTATE.orderMode) || {}).note || "")}${MSTATE.orderMode === "main" ? " Optional content stays available in the other modes." : ""}</p>
+    ${entries.length ? entries.map((e2, i) => `
+      <div class="m-order-row">
+        <div class="m-order-num">${i + 1}</div>
+        <div class="m-order-txt">
+          <b>${esc2(e2.title || "Untitled")}</b>
+          <span>${e2.year || "—"}${e2.format ? " &#x00B7; " + esc2(animeFormatBadge(e2.format)) : ""}${e2.label ? " &#x00B7; " + esc2(e2.label) : ""}${e2.optional ? " &#x00B7; Optional" : ""}${e2.watchAfter ? " &#x00B7; After " + esc2(String(e2.watchAfter.label || e2.watchAfter)) : ""}${e2.released === false ? " &#x00B7; Upcoming" : ""}</span>
+        </div>
+        ${e2.tmdb ? `<button class="m-chip ${e2.watched ? "on" : ""}" data-focusable="1" onclick="mOrderWatchedToggle(${e2.tmdb}, '${e2.tmdbType}', this)" aria-label="Toggle watched">${e2.watched ? "&#x2713; Watched" : "Mark watched"}</button>` : ""}
+        ${e2.tmdb && e2.released !== false ? `<button class="m-chip" data-focusable="1" onclick="closeModal();openWatch('${e2.tmdbType}', ${Number(e2.tmdb) | 0}, 1, 1)">Watch</button>` : ""}
+      </div>`).join("") : `<p class="text-sm text-gray-500">No order entries to show.</p>`}`;
+}
+function mOrderModeSet(m2){ MSTATE.orderMode = m2; mRenderOrder(); }
+function mOrderWatchedToggle(tmdbId, type, btn){
+  // explicit user action: flip the title-level watched flag
+  try {
+    if (type === "movie") {
+      if (contIsWatched("movie", tmdbId, 1, 1)) contUnwatch("movie", tmdbId, 1, 1);
+      else contMarkWatched("movie", tmdbId, 1, 1);
+    } else {
+      if (contIsTitleWatched("tv", tmdbId)) contUnmarkTitle("tv", tmdbId);
+      else contMarkTitle("tv", tmdbId);
+    }
+    mRenderOrder();
+    try { contPaintPanel(); } catch(e){}
+    try { contPaintCollection(); } catch(e){}
+  } catch(e){}
 }
 function closeModal(){
   detailReq++; // invalidate any in-flight detail fetch
@@ -5376,6 +6009,31 @@ function contUnwatch(type, id, s, e){
     CONT._w = contWatchedArr().filter(x => !x || x.k !== k);
     localStorage.setItem("streambox_watched", JSON.stringify(CONT._w));
     try { contPaintPanel(); } catch(e2){}
+  } catch(e){}
+}
+/* title-level completions (franchise entries like series/movies/OVAs counted
+   as whole entries in watch orders - distinct keys from episode rows) */
+function contWTitleKey(type, id){ return "t:" + type + "/" + id; }
+function contIsTitleWatched(type, id){
+  try { return contWatchedArr().some(x => x && x.k === contWTitleKey(type, id)); } catch(e){ return false; }
+}
+function contMarkTitle(type, id){
+  try {
+    if (id == null) return;
+    const k = contWTitleKey(type, id);
+    const arr = contWatchedArr();
+    if (arr.some(x => x && x.k === k)) return;
+    arr.unshift({ k, t: Date.now() });
+    if (arr.length > 3000) arr.length = 3000;
+    localStorage.setItem("streambox_watched", JSON.stringify(arr));
+    CONT._w = arr;
+  } catch(e){}
+}
+function contUnmarkTitle(type, id){
+  try {
+    const k = contWTitleKey(type, id);
+    CONT._w = contWatchedArr().filter(x => !x || x.k !== k);
+    localStorage.setItem("streambox_watched", JSON.stringify(CONT._w));
   } catch(e){}
 }
 /* ---- relationship resolution (verified membership only) ---- */
@@ -6183,6 +6841,173 @@ async function contContinueSeries(id){
     contCloseCollection();
     openWatch("tv", id, last ? last.season_number : 1, 1);
   } catch(e){}
+}
+/* ============ Anime franchise metadata layer (AniList GraphQL) ============
+   Evaluation (2026-12-05): the public GraphQL endpoint (graphql.anilist.co)
+   answers WITHOUT credentials and exposes exactly the relationship graph the
+   franchise system needs (PREQUEL/SEQUEL/SPIN_OFF/SIDE_STORY/ALTERNATIVE/
+   COMPILATION/SUMMARY/OTHER) with format/status/episodes/year. Rate limit:
+   30 req/min (verified from response headers) -> one lazy request per
+   franchise view, session-cached, deduped, single bounded retry on 429, and
+   graceful disable on failure (TMDB keeps working alone).
+   TRAPS handled: CHARACTER links are shared-character cameos, NOT franchise
+   (never merged); ADAPTATION/SOURCE nodes are books/manga (skipped); matches
+   to TMDB are strict (normalized title + year +-1 + format compatibility) -
+   a node without a high-confidence match renders metadata-only, NEVER a Watch
+   button. Relationship labels come from the graph; Canon/Non-Canon labels are
+   never invented (curated data only). */
+const ANIME_META = { cache: new Map(), inflight: new Map(), off: false, offUntil: 0 };
+const ANIME_REL_MAIN = { PREQUEL: 1, SEQUEL: 1 };
+const ANIME_REL_OPTIONAL = { SPIN_OFF: 1, SIDE_STORY: 1, COMPILATION: 1, SUMMARY: 1 };
+const ANIME_REL_SKIP = { CHARACTER: 1, ADAPTATION: 1, SOURCE: 1, PARENT: 1, CHILD: 1, OTHER: 1 };
+function animeRelInfo(relType){
+  // honest taxonomy straight from the relation graph (§6 labels). VERIFIED
+  // TRAPS: CHARACTER = shared-character cameos (Eromanga Sensei vs SAO);
+  // OTHER = "related somehow" - same-author/cross-verse works (AniList links
+  // [Oshi no Ko] to Kaguya-sama this way) and talk shows; ADAPTATION/SOURCE =
+  // books/manga. None of these are franchise story entries - never merged.
+  const r = String(relType || "").toUpperCase();
+  if (ANIME_REL_SKIP[r]) return null;
+  if (r === "PREQUEL") return { rel: "prequel", label: "Prequel", optional: false, main: true };
+  if (r === "SEQUEL") return { rel: "sequel", label: "Sequel", optional: false, main: true };
+  if (r === "SPIN_OFF") return { rel: "spin-off", label: "Spin-off", optional: true, main: false };
+  if (r === "SIDE_STORY") return { rel: "side-story", label: "Side Story", optional: true, main: false };
+  if (r === "ALTERNATIVE") return { rel: "alt-timeline", label: "Alternative", optional: true, main: false };
+  if (r === "COMPILATION" || r === "SUMMARY") return { rel: "recap", label: "Recap", optional: true, main: false };
+  return { rel: "special", label: "Special", optional: true, main: false };
+}
+function animeNormTitle(s){
+  return String(s || "").normalize("NFKC").toLowerCase()
+    .replace(/[^a-z0-9\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af ]/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+function anilistGql(query, variables){
+  // dedup + cache + rate-limit handling (§7): one in-flight call per key,
+  // session cache, single bounded retry on 429, disable-on-repeated-failure
+  const key = JSON.stringify({ q: query, v: variables || null });
+  if (ANIME_META.cache.has(key)) return Promise.resolve(ANIME_META.cache.get(key));
+  if (ANIME_META.inflight.has(key)) return ANIME_META.inflight.get(key);
+  if (ANIME_META.off && Date.now() < ANIME_META.offUntil) return Promise.resolve(null);
+  const body = JSON.stringify({ query, variables: variables || {} });
+  const attempt = (tries) => fetch("https://graphql.anilist.co", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body,
+  }).then(r => {
+    if (r.status === 429 && tries < 1) return new Promise(res => setTimeout(res, 1200)).then(() => attempt(tries + 1));
+    if (!r.ok) throw new Error("anilist http " + r.status);
+    return r.json();
+  }).then(j => {
+    const d = (j && j.data) || null;
+    ANIME_META.cache.set(key, d);
+    if (ANIME_META.cache.size > 40) ANIME_META.cache.delete(ANIME_META.cache.keys().next().value); // bounded
+    return d;
+  }).catch(() => {
+    // graceful: never break the UI; TMDB keeps working. A hard failure opens
+    // a cooldown window instead of hammering the endpoint.
+    ANIME_META.off = true;
+    ANIME_META.offUntil = Date.now() + 60000;
+    return null;
+  }).finally(() => { ANIME_META.inflight.delete(key); });
+  const p = attempt(0);
+  ANIME_META.inflight.set(key, p);
+  return p;
+}
+const ANIME_FR_QUERY = `query ($search: String) {
+  Media(search: $search, type: ANIME) {
+    id idMal format status episodes seasonYear duration
+    title { romaji english native } synonyms
+    startDate { year } endDate { year }
+    coverImage { large } description
+    genres tags { name rank }
+    relations { edges { relationType node { id idMal format status episodes seasonYear duration
+      title { romaji english native } synonyms startDate { year } coverImage { large } } } }
+    recommendations(sort: RATING_DESC) { nodes { mediaRecommendation { id format status episodes seasonYear
+      title { romaji english } coverImage { large } } } }
+  }
+}`;
+async function animeFranchiseFor(title, year){
+  // bounded traversal: ONE AniList request per franchise view (relations are
+  // depth-1 in the response - no recursive crawling, ever)
+  if (!title || ANIME_META.off && Date.now() < ANIME_META.offUntil) return null;
+  const d = await anilistGql(ANIME_FR_QUERY, { search: String(title).slice(0, 120) });
+  const m = d && d.Media;
+  if (!m) return null;
+  const root = animeNodeFrom(m, true);
+  const entries = [root];
+  const seen = new Set([m.id]);
+  (m.relations.edges || []).forEach(e => {
+    const info = animeRelInfo(e.relationType);
+    const n = e.node;
+    if (!info || !n || seen.has(n.id)) return;
+    if (!["TV", "TV_SHORT", "MOVIE", "OVA", "ONA", "SPECIAL", "MUSIC"].includes(String(n.format || ""))) return; // manga/novels skipped
+    seen.add(n.id);
+    entries.push(Object.assign(animeNodeFrom(n, false), info));
+  });
+  return {
+    root, entries,
+    recs: ((m.recommendations && m.recommendations.nodes) || [])
+      .map(x => x.mediaRecommendation).filter(Boolean)
+      .slice(0, 12).map(n => animeNodeFrom(n, false)),
+  };
+}
+function animeNodeFrom(n, isRoot){
+  return {
+    anilistId: n.id, malId: n.idMal || null,
+    title: (n.title && (n.title.english || n.title.romaji || n.title.native)) || "",
+    romaji: (n.title && n.title.romaji) || "", native: (n.title && n.title.native) || "",
+    synonyms: n.synonyms || [],
+    format: String(n.format || "").replace("_", "-"),
+    status: String(n.status || "").toLowerCase(),
+    episodes: n.episodes || null,
+    duration: n.duration || null,
+    year: (n.startDate && n.startDate.year) || n.seasonYear || null,
+    cover: (n.coverImage && n.coverImage.large) || "",
+    rel: isRoot ? "main" : "related", label: isRoot ? "Main Story" : "Related",
+    optional: false, main: !!isRoot, tmdb: null, tmdbType: null, match: null,
+  };
+}
+async function animeMapToTmdb(node){
+  // STRICT mapping (§7): normalized title across romaji/english/native/
+  // synonyms + year +-1 + format compatibility. Remakes/alternative
+  // adaptations with near-identical titles never auto-match on title alone.
+  if (node.tmdb) return node;
+  const wantMovie = node.format === "MOVIE";
+  const names = [node.title, node.romaji, node.native].concat(node.synonyms || []).map(animeNormTitle).filter(Boolean);
+  if (!names.length) return node;
+  try {
+    const d = await tmdb("/search/" + (wantMovie ? "movie" : "tv") + "?query=" + encodeURIComponent(node.title).slice(0, 120) + "&include_adult=false");
+    const res = (d && d.results) || [];
+    let best = null, bestScore = 0;
+    res.slice(0, 8).forEach(r => {
+      const rt = animeNormTitle(r.title || r.name || "");
+      const ry = parseInt(String(r.release_date || r.first_air_date || "").slice(0, 4), 10) || null;
+      let score = 0;
+      if (names.some(nm => nm === rt)) score = 3;                 // exact (any known title)
+      else if (names.some(nm => nm && rt && (nm.indexOf(rt) >= 0 || rt.indexOf(nm) >= 0) && Math.min(nm.length, rt.length) >= 6)) score = 1;
+      if (score && node.year && ry && Math.abs(node.year - ry) > 1) score = 0; // year guard
+      if (score && node.episodes && r.media_type === "movie" && node.format !== "MOVIE") score = 0;
+      if (score > bestScore) { bestScore = score; best = r; }
+    });
+    if (best && bestScore >= 3) {
+      node.tmdb = best.id;
+      node.tmdbType = wantMovie ? "movie" : "tv";
+      node.match = "high";
+    } else if (best) {
+      node.match = "low"; // shown as metadata-only - NEVER a Watch button
+    }
+  } catch(e){}
+  return node;
+}
+function animeFormatBadge(format){
+  const f = String(format || "").toUpperCase();
+  if (f === "TV") return "TV";
+  if (f === "MOVIE") return "MOVIE";
+  if (f === "OVA") return "OVA";
+  if (f === "ONA") return "ONA";
+  if (f === "SPECIAL" || f === "TV-SHORT") return "SPECIAL";
+  if (f === "MUSIC") return "MUSIC";
+  return f || "";
 }
 /* Resume prompt logic: reads OUR saved progress (the same store the Continue
    row uses). Explicit t (Continue row / reload) skips the ask; the player's

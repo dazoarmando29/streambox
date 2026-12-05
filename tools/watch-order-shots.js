@@ -67,8 +67,11 @@ const DRIVER = (mode) => `<!DOCTYPE html><html><head><meta charset="utf-8"></hea
           win.eval('contPaintPanel();');
         }
         else if (mode.indexOf("detail") === 0) {
-          if (mode.indexOf("detailtv") === 0) win.eval('openDetail("tv", 83121);');
-          else if (mode.indexOf("detailko") === 0) win.eval('openDetail("tv", 108284);');
+          if (mode.indexOf("detailtv") === 0) win.eval('openDetail("tv", 83121); setTimeout(function(){ try { mTabSwitch("franchise"); } catch(e){} }, 1600);');
+          else if (mode.indexOf("detailorder") === 0) win.eval('openDetail("tv", 83121); setTimeout(function(){ try { mTabSwitch("order"); } catch(e){} }, 1600);');
+          else if (mode.indexOf("detailnaruto") === 0) win.eval('openDetail("tv", 31910); setTimeout(function(){ try { mTabSwitch("episodes"); } catch(e){} }, 1400);');
+          else if (mode.indexOf("detailseasons") === 0) win.eval('openDetail("tv", 31910); setTimeout(function(){ try { mTabSwitch("episodes"); setTimeout(function(){ try { mSeasonPanelToggle(); } catch(e){} }, 400); } catch(e){} }, 1400);');
+          else if (mode.indexOf("detailko") === 0) win.eval('openDetail("tv", 108284); setTimeout(function(){ try { mTabSwitch("episodes"); } catch(e){} }, 1400);');
           else win.eval('openDetail("movie", 70160);');
         }
         else if (mode.indexOf("coll") === 0) {
@@ -175,7 +178,7 @@ function shot(name, mode, w, h) {
     ["01-desktop-movie-playback-collection", "panel", 1920, 1080],
     ["02-desktop-movie-details-collection", "detail", 1920, 1080],
     ["03-desktop-movie-end-screen", "endmovie", 1920, 1080],
-    ["04-desktop-anime-watch-order", "detailtv", 1920, 1080],
+    ["04-desktop-anime-watch-order", "detailorder", 1920, 1080],
     ["05-desktop-kdrama-episodes", "detailko", 1920, 1080],
     ["06-desktop-collection-page", "collpage", 1920, 1080],
     ["07-desktop-series-page", "colltv", 1920, 1080],
@@ -190,6 +193,11 @@ function shot(name, mode, w, h) {
     ["16-android-tv-collection", "collpagetv", 1920, 1080],
     ["17-android-tv-up-next", "endmovietv", 1920, 1080],
     ["18-mobile-details-collection", "detailmobile", 390, 844],
+    ["19-anime-franchise-tab", "detailtv", 1920, 1080],
+    ["20-anime-watch-order-mobile", "detailorder", 390, 844],
+    ["21-naruto-shippuden-episodes", "detailnaruto", 1920, 1080],
+    ["22-naruto-season-selector", "detailseasons", 1920, 1080],
+    ["23-kdrama-episodes-tab", "detailko", 1920, 1080],
   ];
   let ok = 0;
   for (const [name, mode, w, h] of jobs) {
