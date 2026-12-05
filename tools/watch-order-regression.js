@@ -449,6 +449,15 @@ const DRIVER = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
             contMarkTitle("tv", 332819);
             t("anime: marking a franchise entry watched persists", contIsTitleWatched("tv", 332819));
             contUnmarkTitle("tv", 332819);
+            // sidebar compactness (§16): the video stays the hero - franchise
+            // rows are thumb+text, never full posters
+            watchState = { type: "movie", id: 70160, s: 1, e: 1 };
+            currentItem = { id: 70160, belongs_to_collection: HG };
+            window._contColl = hgColl;
+            document.getElementById("watchView").classList.remove("hidden");
+            await contPaintPanel();
+            const panelHtml = document.getElementById("contSection").innerHTML;
+            t("panel: sidebar cards are COMPACT rows (44px thumbs)", panelHtml.indexOf("w-11 aspect-[2/3]") >= 0 && panelHtml.indexOf("w-full aspect-[2/3]") < 0);
             return JSON.stringify(R);
           } catch(e) {
             R.push('FAIL harness :: ' + (e && e.message));
