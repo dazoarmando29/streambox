@@ -1055,9 +1055,9 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   if (html.includes("makeTop10(trend.results)") && html.includes("Trending Now across StreamBox"))
     ok("home rows: Trending Now across StreamBox + Top 10 wired into init");
   else bad("init must append makeRow(Trending Now across StreamBox) + makeTop10");
-  const modal = html.match(/<div id="modal"[\s\S]{0,1800}/);
-  if (modal && /rounded-\[28px\]/.test(modal[0]) && /Watch Now/.test(modal[0])) ok("details modal wears the pack treatment (28px card + teal Watch Now)");
-  else bad("the details modal must use the design-pack card treatment");
+  const modal = html.match(/<div id="modal"[\s\S]{0,2600}/);
+  if (modal && /class="m-shell"/.test(html) && /Watch Now/.test(modal[0]) && /m-hero/.test(modal[0])) ok("details modal wears the premium treatment (m-shell hero card + teal Watch Now)");
+  else bad("the details modal must use the premium m-shell hero treatment with Watch Now");
 }
 
 /* ---------- 105. no cross-view Continue leaks + stable Explore titles ---------- */
@@ -1127,12 +1127,12 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   if (us && /modalSeasonPick/.test(us[0]) && /Season /.test(us[0])) ok("season chips are built per season (year-tagged)");
   else bad("updateModalSeasonLabel must build the season chips");
   const ue = html.match(/function updateModalEpLabel\s*\(\)\s*\{[\s\S]*?\n\}/);
-  if (ue && /Resume/.test(ue[0]) && /mEpCards/.test(ue[0]) && /COMING SOON/.test(ue[0]))
-    ok("episode cards carry Resume badges + Coming Soon lines");
+  if (ue && /Resume/.test(ue[0]) && /mEpCards/.test(ue[0]) && /Coming Soon/i.test(ue[0]))
+    ok("episode cards carry Resume badges + Coming Soon status (paginated grid)");
   else bad("updateModalEpLabel must build the episode cards (Resume + status)");
-  const mm = html.match(/getElementById\("mMeta"\)\.innerHTML = `[\s\S]{0,1200}/);
-  if (mm && /amber-400\/15/.test(mm[0]) && /genres/.test(mm[0])) ok("modal meta wears the pill row (amber star pill + year + type + genres)");
-  else bad("mMeta must render the design pill row");
+  const mm = html.match(/getElementById\("mBadges"\)\.innerHTML = [\s\S]{0,1200}/);
+  if (mm && /m-badge/.test(mm[0]) && /genres/.test(mm[0])) ok("modal hero wears the badge row (rating + year + format + status + genres)");
+  else bad("mBadges must render the design badge row");
 }
 
 /* ---------- 109. engine panel de-duplicated ---------- */

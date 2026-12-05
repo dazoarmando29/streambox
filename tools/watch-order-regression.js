@@ -385,6 +385,70 @@ const DRIVER = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
             await sleep(80);
             t("end: standalone movie shows honest completion (no fake next)", /MOVIE COMPLETED/.test(scr.textContent) && !/SERIES COMPLETED/.test(scr.textContent) && !/Watch Next/.test(scr.textContent), scr.textContent.slice(0, 60));
             contEndHide();
+            // ============ I. ANIME FRANCHISE + PREMIUM MODAL (§3-§8) ============
+            // relation taxonomy: CHARACTER links are cameos (Eromanga Sensei
+            // trap), books are skipped, spin-offs/side stories are optional
+            t("anime: SEQUEL/PREQUEL are main story", animeRelInfo("SEQUEL").main === true && animeRelInfo("PREQUEL").rel === "prequel");
+            t("anime: CHARACTER links NEVER join the franchise", animeRelInfo("CHARACTER") === null);
+            t("anime: OTHER links (same-author/cross-verse) NEVER join", animeRelInfo("OTHER") === null);
+            t("anime: books/manga never join (ADAPTATION/SOURCE skipped)", animeRelInfo("ADAPTATION") === null && animeRelInfo("SOURCE") === null);
+            t("anime: spin-off/side-story/recap marked optional", animeRelInfo("SPIN_OFF").optional === true && animeRelInfo("SIDE_STORY").optional === true && animeRelInfo("SUMMARY").rel === "recap");
+            // strict TMDB mapping: a failed/ambiguous search leaves the node
+            // metadata-only (never a Watch button on a guess)
+            const ghost = { title: "Totally Unknown Show XYZ", romaji: "Totally Unknown Show XYZ", native: "", synonyms: [], format: "TV", episodes: 12, year: 2011, tmdb: null, tmdbType: null, match: null };
+            await animeMapToTmdb(ghost);
+            t("anime: unmatched node stays metadata-only (no Watch, no guess)", ghost.tmdb === null && ghost.match !== "high");
+            // franchise merge: curated chain + AniList graph dedupe by tmdb id
+            currentDetail = { type: "tv", id: 83121, data: { id: 83121, name: "Kaguya-sama: Love Is War", original_language: "ja", genres: [{ id: 16, name: "Animation" }] } };
+            MSTATE.animeFr = { root: { tmdb: 83121, title: "Kaguya-sama: Love Is War" }, entries: [
+              { anilistId: 1, title: "Kaguya-sama: Love Is War", tmdb: 83121, tmdbType: "tv", match: "high", rel: "main", label: "Main Story", optional: false, format: "TV", year: 2019, cover: "", episodes: 12 },
+              { anilistId: 2, title: "Kaguya-sama Mini", tmdb: 127164, tmdbType: "tv", match: "high", rel: "side-story", label: "Side Story", optional: true, format: "TV_SHORT", year: 2021, cover: "", episodes: 20 }
+            ], recs: [] };
+            const frE = mFranchiseEntries();
+            const frIds = frE.map(x => x.tmdb).join(",");
+            t("anime: franchise merges curated chain + relation graph, dedupes", frIds.indexOf("83121") >= 0 && frIds.indexOf("332819") >= 0 && frIds.indexOf("333504") >= 0 && frIds.split("83121").length === 2, frIds);
+            t("anime: verified duplicate catalog entry never renders", !frE.some(x => x.tmdb === 330287), frIds);
+            // filters: All | TV | Movies | OVAs | ONAs | Specials | Spin-offs
+            MSTATE.frFilter = "TV";
+            const tvOnly = frE.filter(x => mFrKind(x) === "TV").length;
+            t("anime: format filter classes are stable", tvOnly > 0 && mFrKind({ format: "OVA" }) === "OVA" && mFrKind({ format: "MOVIE" }) === "MOVIE" && mFrKind({ rel: "spin-off" }) === "SPIN");
+            MSTATE.frFilter = "all";
+            // watch-order tab: 4 modes, chronology disabled without curation
+            const avail = mOrderAvailable();
+            t("order tab: release + main always; unverified chrono/recommended LOCKED", avail.release === true && avail.main === true && avail.recommended === false, JSON.stringify(avail));
+            // tab strip: only tabs with real content
+            modalSeasons = [ { season_number: 1, episode_count: 500, air_date: "2002-10-03" } ];
+            modalSeasonIdx = 0;
+            mTabsBuild();
+            const tabIds = MSTATE.tabs.map(x => x.id).join(",");
+            t("modal: tabs render only where content exists (franchise+order shown)", tabIds.indexOf("overview") >= 0 && tabIds.indexOf("episodes") >= 0 && tabIds.indexOf("franchise") >= 0 && tabIds.indexOf("order") >= 0, tabIds);
+            t("modal: More Like This hidden until recs exist", tabIds.indexOf("recs") < 0);
+            // episode pagination: a 500-episode season renders 24 at a time
+            modalEpisodes = Array.from({ length: 500 }, (_, i) => ({ episode_number: i + 1, name: "Silent Chapter", air_date: "2003-01-01", runtime: 24 }));
+            MSTATE.epPage = 0; MSTATE.epQuery = "";
+            document.getElementById("mTabEpisodes").innerHTML = mEpisodesHtml();
+            updateModalSeasonLabel();
+            updateModalEpLabel();
+            const epCards = document.querySelectorAll("#mEpCards .m-ep-card").length;
+            t("episodes: 500-episode season paginates at 24 (never a DOM dump)", epCards === 24, "cards=" + epCards);
+            mEpPageMore();
+            t("episodes: Show more reveals the next page", document.querySelectorAll("#mEpCards .m-ep-card").length === 48);
+            MSTATE.epQuery = "49"; // exact episode-number jump filter (names carry no digits)
+            updateModalEpLabel();
+            t("episodes: search filters the list", document.querySelectorAll("#mEpCards .m-ep-card").length === 1, "cards=" + document.querySelectorAll("#mEpCards .m-ep-card").length);
+            MSTATE.epQuery = ""; updateModalEpLabel();
+            // compact season stepper: the 20-season case is ONE stepper + panel
+            modalSeasons = Array.from({ length: 20 }, (_, i) => ({ season_number: i + 1, episode_count: 20, air_date: "20" + (2 + i) + "-01-01" }));
+            updateModalSeasonLabel();
+            const stepper = document.querySelectorAll("#mTabEpisodes .m-season-btn").length;
+            const panelBtns = document.querySelectorAll("#mSeasonChips .m-season-item").length;
+            t("seasons: compact stepper + scrollable panel (never 20 giant buttons)", stepper === 2 && panelBtns === 20, "stepper=" + stepper + " panel=" + panelBtns);
+            // title-level watched toggle (franchise entries)
+            contUnmarkTitle("tv", 332819);
+            t("anime: franchise entries start unwatched", !contIsTitleWatched("tv", 332819));
+            contMarkTitle("tv", 332819);
+            t("anime: marking a franchise entry watched persists", contIsTitleWatched("tv", 332819));
+            contUnmarkTitle("tv", 332819);
             return JSON.stringify(R);
           } catch(e) {
             R.push('FAIL harness :: ' + (e && e.message));

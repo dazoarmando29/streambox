@@ -1,5 +1,34 @@
 # Changelog
 
+## Premium UI Redesign + Anime Franchise Expansion - web 259 / wrapper 3.24 (57)
+
+### Added
+- **Redesigned detail modal**: cinematic hero (backdrop/poster/badge row with
+  year range, format, rating, status, season+episode counts), expandable
+  synopsis, Trailer button (only when a real trailer exists), and tab
+  navigation (Overview / Episodes / Franchise / Watch Order / More Like This)
+  that renders only tabs with real content.
+- **Compact season selector**: stepper + scrollable All-seasons panel, episode
+  search, jump-to-number, watched/Resume/Up Next/Coming Soon badges, progress
+  bars, air dates and 24-per-page pagination (Naruto Shippuden's 500 episodes
+  never dump into the DOM). No native dropdowns (TV-remote safe).
+- **Anime franchise collections** (AniList relation graph mapped strictly to
+  TMDB): format badges (TV/MOVIE/OVA/ONA/SPECIAL), relationship labels, filter
+  chips, and honest "No supported playback" for unmatched entries.
+- **Anime watch-order modes** (Recommended / Chronological / Release / Main
+  Story Only) with per-entry watched toggles; unverified chronology renders
+  locked with the reason - never invented.
+- **AniList metadata layer**: one lazy cached request per franchise view,
+  dedup, 429 retry, graceful failure with TMDB fallback; CHARACTER/OTHER/
+  book relations never join a franchise (verified traps test-pinned).
+- **Premium nav search field** (expanding glass field), skeleton loading and a
+  real no-results state in the search overlay.
+
+### Fixed
+- Oshi no Ko could appear inside the Kaguya-sama franchise (AniList links
+  same-author works via OTHER) - related works are never franchise.
+- Nav search overflow at exactly 1280px wide.
+
 ## Provider Compatibility Update - web 243 / wrapper 2.60 (41)
 
 ### Added
