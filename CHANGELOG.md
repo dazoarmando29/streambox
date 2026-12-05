@@ -1,5 +1,15 @@
 # Changelog
 
+## Aurora discovery toolbar - web 262 / wrapper 3.27 (60)
+
+### Changed
+- **Studio & Franchise tiles**: the oversized pill row is now compact refined
+  tiles (logo disc + name, swipeable shelf, teal ring when active).
+- **Genre / year / kind chips**: compact quiet squares (34px) instead of
+  oversized pills; TV keeps large remote-friendly sizes.
+- **Collapsible filter groups**: Studios / Genre / Year collapse with a
+  chevron and remember their state per device.
+
 ## StreamBox Aurora - web 261 / wrapper 3.26 (59)
 
 ### Added
