@@ -1602,12 +1602,15 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   if (allOk) ok("party-server sources parse and the protocol test suite exists");
 }
 
-/* ---------- 139. Continue Watching opens details first ---------- */
+/* ---------- 139. Continue Watching: tap opens details, resume is explicit ---------- */
 {
   const row = html.match(/function paintContinueRow\([\s\S]*?\n\}/);
-  if (row && /openDetail\(x\.type, x\.id\)/.test(row[0]) && !/openWatch\(/.test(row[0]))
-    ok("Continue Watching cards open the details page first (resume happens from there)");
-  else bad("paintContinueRow must open openDetail(x.type, x.id) - never the player directly");
+  const cardOpensDetails = row && /d\.onclick = activatable\(\(\)=>openDetail\(x\.type, x\.id\)\)/.test(row[0]);
+  const explicitResume = row && /au-cw-play/.test(row[0]) && /openWatch\(x\.type, x\.id/.test(row[0]);
+  const overflowUndo = /function undoRemoveContinue\(/.test(html) && /function auMenuOpen\(/.test(html);
+  if (cardOpensDetails && explicitResume && overflowUndo)
+    ok("Continue Watching: card tap opens details, an EXPLICIT resume control plays, overflow menu + undo replace the permanent remove button (§9)");
+  else bad("paintContinueRow must open openDetail on card tap, play only via the explicit resume control, and offer the overflow menu with undo (card=" + cardOpensDetails + " resume=" + explicitResume + " menu=" + overflowUndo + ")");
 }
 
 /* ---------- 140. About page + party door outside the details screens ---------- */

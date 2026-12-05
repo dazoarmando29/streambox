@@ -1041,6 +1041,225 @@
   .tv-mode .m-title { font-size: 32px; }
   .tv-mode .m-tab-btn { font-size: 15px; padding: 12px 18px; }
   .tv-mode .m-ep-inp { height: 50px; font-size: 15px; }
+  /* ============================================================
+     STREAMBOX AURORA — shared design system (§3)
+     Neutral cinematic darks + restrained mint/teal. Artwork leads.
+     ============================================================ */
+  :root {
+    --au-bg: #090B0E; --au-bg2: #11151A; --au-elev: #181D23; --au-surf: #222830;
+    --au-acc: #A4F6DD; --au-teal: #00D9AD; --au-text: #F4F7F8; --au-dim: #929CA8;
+    --au-line: #292F36;
+    --au-r1: 10px; --au-r2: 14px; --au-r3: 20px; --au-r4: 28px;
+    --au-fast: 150ms; --au-med: 220ms;
+    --au-safe-t: env(safe-area-inset-top, 0px);
+    --au-safe-b: env(safe-area-inset-bottom, 0px);
+    --au-safe-l: env(safe-area-inset-left, 0px);
+    --au-safe-r: env(safe-area-inset-right, 0px);
+  }
+  body { background: var(--au-bg); color: var(--au-text); }
+  /* ---- mobile featured carousel (§6): ONE immersive slide at a time ---- */
+  #mSpot { display: none; }
+  .au-spot-track {
+    display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+  .au-spot-track::-webkit-scrollbar { display: none; }
+  .au-spot-slide {
+    position: relative; flex: 0 0 100%; scroll-snap-align: center;
+    height: clamp(280px, 44vh, 400px); overflow: hidden;
+  }
+  .au-spot-slide img {
+    width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%;
+    display: block; transform: scale(1.02); transition: transform 5s linear;
+  }
+  .au-spot-slide.on img { transform: scale(1.07); }
+  .au-spot-scrim {
+    position: absolute; inset: 0;
+    background:
+      linear-gradient(to top, rgba(9,11,14,.96) 2%, rgba(9,11,14,.55) 34%, rgba(9,11,14,.05) 68%),
+      linear-gradient(to right, rgba(9,11,14,.5), rgba(9,11,14,0) 55%);
+  }
+  .au-spot-info {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    padding: 0 16px 30px; /* bottom space = dots row */
+  }
+  .au-spot-kicker {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--au-acc); background: rgba(164,246,221,.12);
+    border: 1px solid rgba(164,246,221,.28); border-radius: 999px; padding: 4px 10px;
+  }
+  .au-spot-title {
+    font-size: 24px; font-weight: 900; letter-spacing: -.02em; line-height: 1.1;
+    margin: 8px 0 4px; text-shadow: 0 2px 14px rgba(0,0,0,.5);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .au-spot-meta { font-size: 11.5px; color: #C4CEDC; font-weight: 600;
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .au-spot-meta .au-chip {
+    font-size: 10px; font-weight: 800; padding: 2.5px 8px; border-radius: 999px;
+    background: rgba(255,255,255,.14); color: #E7EDF5;
+  }
+  .au-spot-actions { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+  .au-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 42px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+    font-size: 13px; font-weight: 800; border: 1px solid transparent;
+    background: rgba(255,255,255,.12); color: var(--au-text);
+    transition: background var(--au-fast) ease, transform var(--au-fast) ease, opacity var(--au-fast) ease;
+  }
+  .au-btn:active { transform: scale(.97); }
+  .au-btn.primary { background: var(--au-text); color: #0B0E12; }
+  .au-btn.primary:hover { background: var(--au-acc); }
+  .au-btn.ghost { background: rgba(255,255,255,.1); }
+  .au-btn.icon { width: 42px; padding: 0; border-radius: 999px; }
+  .au-btn:focus-visible { outline: 2px solid var(--au-acc); outline-offset: 2px; }
+  .au-spot-dots {
+    position: absolute; left: 0; right: 0; bottom: 12px;
+    display: flex; gap: 6px; justify-content: center; z-index: 2;
+  }
+  .au-dot {
+    width: 6px; height: 6px; border-radius: 999px; border: 0; cursor: pointer;
+    background: rgba(255,255,255,.34); padding: 0;
+    transition: width var(--au-med) ease, background var(--au-med) ease;
+  }
+  .au-dot.on { width: 18px; background: var(--au-acc); }
+  .au-dot:focus-visible { outline: 2px solid var(--au-acc); outline-offset: 3px; }
+  /* ---- mobile category strip (§7): typography + underline, not pills ---- */
+  #mCats { display: none; }
+  .au-cats {
+    display: flex; gap: 20px; overflow-x: auto; scrollbar-width: none;
+    padding: 2px 16px 0;
+  }
+  .au-cats::-webkit-scrollbar { display: none; }
+  .au-cat {
+    background: none; border: 0; cursor: pointer; white-space: nowrap;
+    font-size: 14px; font-weight: 700; color: var(--au-dim);
+    padding: 8px 2px 10px; position: relative;
+  }
+  .au-cat.on { color: var(--au-text); }
+  .au-cat.on::after {
+    content: ""; position: absolute; left: 2px; right: 2px; bottom: 4px;
+    height: 2.5px; border-radius: 99px; background: var(--au-acc);
+  }
+  .au-cat:focus-visible { outline: 2px solid var(--au-acc); outline-offset: 2px; border-radius: 8px; }
+  /* ---- compact landscape Continue Watching cards (§9) ---- */
+  .au-cw {
+    position: relative; flex: 0 0 auto; width: min(66vw, 250px);
+    border-radius: var(--au-r2); overflow: hidden; cursor: pointer;
+    background: var(--au-elev); border: 1px solid var(--au-line);
+    text-align: left; padding: 0; color: var(--au-text);
+    transition: transform var(--au-fast) ease, border-color var(--au-fast) ease;
+  }
+  .au-cw:hover { transform: translateY(-2px); border-color: rgba(164,246,221,.35); }
+  .au-cw-img { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--au-surf); }
+  .au-cw-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .au-cw-play {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    background: linear-gradient(to top, rgba(9,11,14,.55), rgba(9,11,14,0) 55%);
+  }
+  .au-cw-play span {
+    width: 38px; height: 38px; border-radius: 999px; display: grid; place-items: center;
+    background: rgba(244,247,248,.92); color: #0B0E12; font-size: 13px;
+  }
+  .au-cw-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.22); }
+  .au-cw-bar > div { height: 3px; background: var(--au-teal); }
+  .au-cw-meta { padding: 8px 10px 10px; }
+  .au-cw-title { font-size: 12px; font-weight: 800; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
+  .au-cw-sub { font-size: 10.5px; color: var(--au-dim); margin-top: 2px;
+    display: flex; gap: 6px; align-items: center; }
+  .au-cw-more {
+    position: absolute; top: 6px; right: 6px; width: 30px; height: 30px;
+    border-radius: 999px; border: 0; cursor: pointer; z-index: 2;
+    background: rgba(9,11,14,.62); color: #fff; font-size: 15px; line-height: 1;
+  }
+  .au-cw-more:focus-visible { outline: 2px solid var(--au-acc); }
+  /* overflow menu (single instance, positioned near the trigger) */
+  #auMenu {
+    position: fixed; z-index: 97; min-width: 190px; display: none;
+    background: var(--au-elev); border: 1px solid var(--au-line);
+    border-radius: var(--au-r2); padding: 6px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.5);
+  }
+  #auMenu button {
+    display: block; width: 100%; text-align: left; background: none; border: 0;
+    color: var(--au-text); font-size: 12.5px; font-weight: 600;
+    padding: 10px 12px; border-radius: 10px; cursor: pointer;
+  }
+  #auMenu button:hover { background: rgba(255,255,255,.08); }
+  #auMenu button.danger { color: #F87171; }
+  /* ---- bottom navigation (§8): integrated, safe-area aware ---- */
+  #mobileNav .au-nav-btn {
+    flex: 1 1 0 !important; min-width: 0 !important; max-width: 20%;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 3px; background: none; border: 0; cursor: pointer;
+    color: var(--au-dim); font-size: 10px; font-weight: 700;
+    padding: 8px 2px calc(8px + var(--au-safe-b)); min-height: 48px;
+    overflow: hidden;
+  }
+  #mobileNav .au-nav-btn > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #mobileNav .au-nav-btn.on { color: var(--au-acc); }
+  #mobileNav .au-nav-btn.on .au-nav-ico {
+    background: rgba(164,246,221,.16);
+  }
+  .au-nav-ico {
+    width: 40px; height: 26px; border-radius: 999px; display: grid; place-items: center;
+    transition: background var(--au-fast) ease;
+  }
+  #mobileNav .au-nav-btn:focus-visible { outline: 2px solid var(--au-acc); outline-offset: -2px; border-radius: 12px; }
+  @supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+    #mobileNav > div { background: #0B111E !important; }
+  }
+  /* ---- detail as a full-screen page on phones (§12) ---- */
+  @media (max-width: 640px) {
+    #modal { padding: 0 !important; align-items: stretch !important; }
+    #modal > div.m-shell {
+      width: 100% !important; max-width: none !important;
+      max-height: none !important; height: 100vh; height: 100dvh;
+      border-radius: 0 !important; border: 0 !important; margin: 0 !important;
+      padding-top: var(--au-safe-t); padding-bottom: var(--au-safe-b);
+    }
+    .m-hero-body { padding-left: calc(16px + var(--au-safe-l)); padding-right: calc(16px + var(--au-safe-r)); }
+    .m-body { padding-left: calc(16px + var(--au-safe-l)); padding-right: calc(16px + var(--au-safe-r)); }
+    .m-close { top: calc(12px + var(--au-safe-t)); right: calc(12px + var(--au-safe-r)); }
+  }
+  /* ---- mobile home: ONE carousel, never stacked giant cards (§5/§38) ---- */
+  @media (max-width: 767px) {
+    #hero { display: none !important; }
+    #mSpot { display: block; }
+    #mCats { display: block; }
+    .au-cw { width: min(72vw, 260px); }
+  }
+  @media (min-width: 768px) {
+    .au-cw { width: 280px; }
+  }
+  /* reduced motion + Lite: no auto-scale, no smooth transforms */
+  @media (prefers-reduced-motion: reduce) {
+    .au-spot-slide img { transition: none !important; transform: none !important; }
+    .au-btn, .au-cw, .au-dot, .au-nav-ico { transition: none !important; }
+    .au-spot-track { scroll-behavior: auto; }
+  }
+  body.calm .au-spot-slide img { transition: none !important; transform: none !important; }
+  body.calm .au-btn, body.calm .au-cw { transition: none !important; }
+  /* ---- compact discovery toolbar (§4/§13): studios as refined tiles, and a
+         single Filters action on phones opening a bottom sheet ---- */
+  #studioRow button { height: 40px !important; font-size: 12px !important; padding-right: 14px !important; gap: 8px; }
+  #studioRow button .w-7 { width: 24px !important; height: 24px !important; }
+  #filterFab { display: none; }
+  @media (max-width: 599px) {
+    #filterFab { display: inline-flex; }
+    #filterPanel { display: none; }
+    #filterPanel.open {
+      display: block; position: fixed; z-index: 76; left: 0; right: 0; bottom: 0;
+      max-height: 76dvh; overflow-y: auto; overscroll-behavior: contain;
+      border-radius: 22px 22px 0 0; background: var(--au-elev);
+      border-top: 1px solid var(--au-line);
+      padding: 18px 16px calc(20px + var(--au-safe-b));
+      box-shadow: 0 -18px 50px rgba(0,0,0,.5);
+    }
+  }
   /* cinema shows ONLY video + bar: everything else would peek through */
   body.video-fs .no-cinema { display: none !important; }
   /* popups float above cinema mode so settings/episodes/search/sheets open in
@@ -1559,7 +1778,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 260; // bump every release alongside version.txt
+  const BUILD_NUM = 261; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -1672,15 +1891,17 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
      shared sheet). Icons are 24-grid SVGs so they center optically at every
      width; the active tab wears the accent + glow like the desktop pill. -->
 <nav id="mobileNav" aria-label="Sections" class="xl:hidden fixed bottom-0 left-0 right-0 z-50">
-  <div class="flex bg-[#0B111E]/92 backdrop-blur-md border-t border-white/10 px-1 pt-1.5" style="padding-bottom: calc(0.6rem + env(safe-area-inset-bottom, 0px))">
-    <button id="mnavHome" onclick="goHome(event)" class="mnav-btn mnav-active"><svg class="ico"><use href="#i-home"/></svg><span>Home</span></button>
-    <button id="mnavMovies" onclick="filterType('movie',event)" class="mnav-btn"><svg class="ico"><use href="#i-film"/></svg><span>Movies</span></button>
-    <button id="mnavTv" onclick="filterType('tv',event)" class="mnav-btn"><svg class="ico"><use href="#i-tv"/></svg><span>TV</span></button>
-    <button id="mnavAnime" onclick="filterType('anime',event)" class="mnav-btn"><svg class="ico"><use href="#i-spark"/></svg><span>Anime</span></button>
-    <button id="mnavList" onclick="showList(event)" class="mnav-btn"><svg class="ico"><use href="#i-list"/></svg><span>My List</span></button>
-    <button id="mnavMore" onclick="openMoreSheet(event)" class="mnav-btn"><svg class="ico"><use href="#i-more"/></svg><span>More</span></button>
+  <div class="flex bg-[#0B111E]/92 backdrop-blur-md border-t border-white/10 px-1 pt-1.5">
+    <button id="mnavHome" onclick="goHome(event)" class="au-nav-btn on" aria-label="Home"><span class="au-nav-ico"><svg class="ico"><use href="#i-home"/></svg></span><span>Home</span></button>
+    <button id="mnavDiscover" onclick="openBrowseTab(event)" class="au-nav-btn" aria-label="Discover"><span class="au-nav-ico"><svg class="ico"><use href="#i-spark"/></svg></span><span>Discover</span></button>
+    <button id="mnavSearch" onclick="openSearch(event)" class="au-nav-btn" aria-label="Search"><span class="au-nav-ico"><svg class="ico"><use href="#i-search"/></svg></span><span>Search</span></button>
+    <button id="mnavList" onclick="showList(event)" class="au-nav-btn" aria-label="My List"><span class="au-nav-ico"><svg class="ico"><use href="#i-list"/></svg></span><span>My List</span></button>
+    <button id="mnavMore" onclick="openMoreSheet(event)" class="au-nav-btn" aria-label="More"><span class="au-nav-ico"><svg class="ico"><use href="#i-more"/></svg></span><span>More</span></button>
   </div>
 </nav>
+
+<!-- card overflow menu (single instance, reused everywhere - §9) -->
+<div id="auMenu" role="menu" aria-label="Card actions"></div>
 
 <!-- SHARED MORE SHEET (phones + tablets): secondary destinations and utility
      actions in one place — the header overflow and the bottom bar open this
@@ -1690,7 +1911,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
     <button onclick="closeMoreSheet()" aria-label="Close menu" title="Close" class="absolute right-2 top-2 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-base font-bold">&#x2715;</button>
     <button onclick="closeMoreSheet()" aria-label="Dismiss menu" title="Close" class="flex items-center justify-center w-full py-2.5"><span class="block w-10 h-1 rounded-full bg-white/20"></span></button>
     <div class="grid grid-cols-3 gap-2 px-4 pt-1">
-      <button id="mnavKdrama" onclick="filterType('ko',event);closeMoreSheet()" class="mnav-sheet-btn"><svg class="ico ico-lg"><use href="#i-spark"/></svg><span>KDrama</span></button>
+      <button id="mnavKdramaMore" onclick="filterType('ko',event);closeMoreSheet()" class="mnav-sheet-btn"><svg class="ico ico-lg"><use href="#i-spark"/></svg><span>KDrama</span></button>
       <button id="mnavBrowse" onclick="openBrowseTab(event);closeMoreSheet()" class="mnav-sheet-btn"><svg class="ico ico-lg"><use href="#i-filter"/></svg><span>Browse</span></button>
       <button onclick="partyOpen('join');closeMoreSheet()" class="mnav-sheet-btn"><svg class="ico ico-lg"><use href="#i-party"/></svg><span>Party</span></button>
       <button id="moreLockBtn" onclick="adultLockTap();closeMoreSheet()" class="mnav-sheet-btn"><svg class="ico ico-lg"><use href="#i-lock"/></svg><span>18+ Gate</span></button>
@@ -1711,6 +1932,21 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
 <div id="homeView">
   <!-- HERO -->
   <header id="hero" class="relative h-[75vh] w-full flex items-end"></header>
+
+  <!-- MOBILE: one immersive featured carousel (§6) + category strip (§5/§7).
+       Never stacked oversized cards - exactly one cinematic slide at a time. -->
+  <div id="mCats" class="sticky top-0 z-30" style="background:linear-gradient(to bottom, rgba(9,11,14,.96), rgba(9,11,14,.72) 78%, transparent);padding-top:calc(56px + var(--au-safe-t))">
+    <div class="au-cats" role="tablist" aria-label="Categories">
+      <button id="mnavMovies" class="au-cat" data-focusable="1" onclick="auCat('movie',event)" role="tab">Movies</button>
+      <button id="mnavTv" class="au-cat" data-focusable="1" onclick="auCat('tv',event)" role="tab">TV Shows</button>
+      <button id="mnavAnime" class="au-cat" data-focusable="1" onclick="auCat('anime',event)" role="tab">Anime</button>
+      <button id="mnavKdrama" class="au-cat" data-focusable="1" onclick="auCat('ko',event)" role="tab">K-Drama</button>
+    </div>
+  </div>
+  <div id="mSpot" aria-roledescription="carousel" aria-label="Featured titles">
+    <div id="mSpotTrack" class="au-spot-track"></div>
+    <div id="mSpotDots" class="au-spot-dots"></div>
+  </div>
 
   <!-- CONTINUE WATCHING -->
   <div id="continueRow" class="px-4 md:px-10 mt-4 hidden">
@@ -1741,6 +1977,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
       <div class="flex items-center gap-3">
         <button id="adultLockBtn" onclick="adultLockTap()" title="Adults-only gate for 18+ titles" class="flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-gray-300"><svg class="ico ico-sm text-amber-400"><use href="#i-lock"/></svg><span id="adultLockLabel">18+ Hidden</span></button>
         <button id="sortBtn" onclick="cycleSort()" title="Change catalog sort" class="flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-gray-200"><span class="text-teal-300">&#x21C5;</span><span>Sort: <strong id="sortLabel" class="text-white">Popularity</strong></span></button>
+        <button id="filterFab" class="au-btn" onclick="toggleFilters()" aria-expanded="false" aria-controls="filterPanel">Filters <span id="filterCount" class="au-chip" style="margin-left:6px"></span></button>
       </div>
     </div>
     <div id="gridContinue" class="hidden mb-8">
@@ -3979,10 +4216,12 @@ function buildHero(items){
   heroItems = adultLocked() ? items.filter(x => !isAdult(x)) : items;
   if (!heroItems.length) heroItems = items; // never leave a blank billboard
   setHero(0);
+  try { buildMSpot(heroItems); } catch(e){} // mobile: the one immersive carousel
   clearInterval(heroT); // exactly one rotation timer ever (Retry/lock toggles re-run init)
   // calm boxes keep one static billboard: rotation rebuilds the whole hero
   // (big decode + layout) every 15s — a jank spike weak SoCs never stop paying
   if (document.body.classList.contains("calm")) return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   heroT = setInterval(()=>{
     if(!document.getElementById("homeView").classList.contains("hidden")) {
       // never rotate under the user's hands: the rebuild destroys the focused
@@ -4107,6 +4346,226 @@ function setHero(i){
     const nxt = heroItems[(i+1)%heroItems.length];
     if (nxt && nxt.backdrop_path) { const im = new Image(); im.decoding = "async"; im.src = IMG(nxt.backdrop_path, tvPic ? "w780" : "w1280"); }
   } catch(e){}
+  try { mSpotSync(i); } catch(e){} // the mobile carousel follows the shared index
+}
+
+/* ================= STREAMBOX AURORA (§5-§13) ================= */
+/* ---------- mobile featured carousel (§6): one immersive slide ---------- */
+function buildMSpot(items){
+  try {
+    const track = document.getElementById("mSpotTrack");
+    const dots = document.getElementById("mSpotDots");
+    if (!track || !dots) return;
+    const list = (items || []).slice(0, 6);
+    track.innerHTML = list.map((x, i) => {
+      const type = x.media_type === "tv" ? "tv" : "movie";
+      const year = (x.release_date || x.first_air_date || "").slice(0, 4);
+      const genres = genreNames(x, type);
+      const saved = inList(type, x.id);
+      const bg = x.backdrop_path ? IMG(x.backdrop_path, "w780") : (x.poster_path ? IMG(x.poster_path, "w500") : "");
+      return `<article class="au-spot-slide ${i === 0 ? "on" : ""}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${list.length}: ${escapeHtml(titleOf(x))}">
+        ${bg ? `<img src="${escapeHtml(bg)}" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" alt="" onerror="this.style.display='none'">` : ""}
+        <div class="au-spot-scrim"></div>
+        <div class="au-spot-info">
+          <span class="au-spot-kicker"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--au-acc)"></span>#${i + 1} Trending &#x00B7; ${type === "tv" ? "TV" : "Movie"}</span>
+          <h2 class="au-spot-title">${escapeHtml(titleOf(x))}</h2>
+          <div class="au-spot-meta">
+            ${Number(x.vote_average || 0) > 0 ? `<span class="au-chip">&#x2605; ${Number(x.vote_average || 0).toFixed(1)}</span>` : ""}
+            ${year ? `<span class="au-chip">${year}</span>` : ""}
+            ${genres ? `<span style="color:#B7C2D0;font-size:11px">${escapeHtml(genres)}</span>` : ""}
+          </div>
+          <div class="au-spot-actions">
+            <button class="au-btn primary" data-focusable="1" onclick="auSpotGo(${i},'detail')"><svg class="ico ico-sm"><use href="#i-play"/></svg>Watch</button>
+            <button class="au-btn ghost" data-focusable="1" onclick="auSpotGo(${i},'list')" aria-label="${saved ? "Remove from My List" : "Add to My List"}"><svg class="ico ico-sm"><use href="#i-${saved ? "check" : "plus"}"/></svg>${saved ? "Added" : "My List"}</button>
+            <button class="au-btn ghost icon" data-focusable="1" onclick="auSpotGo(${i},'detail')" aria-label="More info"><svg class="ico ico-sm"><use href="#i-info"/></svg></button>
+          </div>
+        </div>
+      </article>`;
+    }).join("");
+    dots.innerHTML = list.map((x, i) => `<button class="au-dot ${i === 0 ? "on" : ""}" aria-label="Featured ${i + 1} of ${list.length}" onclick="setHero(${i})"></button>`).join("");
+    if (!window._mSpotWired) {
+      window._mSpotWired = true;
+      // pause auto-rotation on ANY interaction (§6) + live index sync on swipe
+      const t = document.getElementById("mSpotTrack");
+      t.addEventListener("scroll", () => {
+        window._mSpotPauseAt = Date.now();
+        try {
+          const i = Math.round(t.scrollLeft / Math.max(1, t.clientWidth));
+          if (i >= 0 && i < (window._mSpotSlides || 0) && i !== heroIdx) { heroIdx = i; mSpotDots(i); }
+        } catch(e){}
+      }, { passive: true });
+      t.addEventListener("pointerdown", () => { window._mSpotPauseAt = Date.now(); }, { passive: true });
+    }
+    window._mSpotSlides = list.length;
+    mSpotDots(heroIdx || 0);
+  } catch(e){}
+}
+function mSpotDots(i){
+  try {
+    document.querySelectorAll("#mSpotDots .au-dot").forEach((d, j) => d.classList.toggle("on", j === i));
+    document.querySelectorAll("#mSpotTrack .au-spot-slide").forEach((s, j) => s.classList.toggle("on", j === i));
+  } catch(e){}
+}
+function mSpotSync(i){
+  // the carousel follows the ONE shared hero timer - never a second timer
+  try {
+    const track = document.getElementById("mSpotTrack");
+    if (!track || !track.offsetParent) return;
+    if (Date.now() - (window._mSpotPauseAt || 0) < 12000) return; // hands-on: stay put
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (document.body.classList.contains("calm") || reduce) { mSpotDots(i); return; } // no auto motion
+    track.scrollTo({ left: i * (track.clientWidth || 1), behavior: "smooth" });
+    mSpotDots(i);
+  } catch(e){}
+}
+function auSpotGo(i, what){
+  window._mSpotPauseAt = Date.now();
+  const x = heroItems[i]; if (!x) return;
+  const type = x.media_type === "tv" ? "tv" : "movie";
+  if (what === "list") {
+    heroIdx = i;
+    try { heroListToggle(); } catch(e){}
+    try { buildMSpot(heroItems); } catch(e){}
+    return;
+  }
+  openDetail(type, x.id);
+}
+/* ---------- category strip (§7): destinations + per-category memory ---------- */
+const _browseMem = {};
+function auCat(type, ev){
+  try { if (ev && ev.preventDefault) ev.preventDefault(); } catch(e){}
+  try {
+    const gv = document.getElementById("gridView");
+    if (typeof browse !== "undefined" && browse && browse.type && gv && !gv.classList.contains("hidden")) {
+      _browseMem[browse.type] = Object.assign({}, browse, { _y: window.scrollY || 0 });
+    }
+    filterType(type, ev);
+    auCatRestore(type);
+  } catch(e){ try { filterType(type, ev); } catch(e2){} }
+}
+function auCatRestore(type){
+  const m = _browseMem[type];
+  if (!m) return;
+  let tries = 0;
+  const apply = () => {
+    tries++;
+    try {
+      const gr = document.getElementById("genreRow");
+      const ready = gr && gr.children.length > 1;
+      if (!ready && tries < 6) { setTimeout(apply, 220); return; } // chips still building
+      browse.genre = m.genre || 0; browse.year = m.year || 0; browse.studio = m.studio || 0; browse.sort = m.sort || 0;
+      try { paintChips(); } catch(e){}
+      try { paintYears(); } catch(e){}
+      try { paintSort(); } catch(e){}
+      try { paintStudios(); } catch(e){}
+      const grid = document.getElementById("grid");
+      if (grid) grid.innerHTML = "";
+      browse.page = 0;
+      Promise.resolve(browseMore(true)).then(() => {
+        try { window.scrollTo({ top: m._y || 0 }); } catch(e){}
+      });
+    } catch(e){}
+  };
+  setTimeout(apply, 120);
+}
+/* ---------- compact Continue Watching (§9): landscape + overflow + undo ---------- */
+function auCwHtml(x){
+  const pct = (x.dur > 60 && x.pos > 5) ? Math.min(99, Math.round(x.pos / x.dur * 100)) : 0;
+  const left = (x.dur > 60 && x.pos > 5 && x.pos < x.dur) ? Math.max(1, Math.round((x.dur - x.pos) / 60)) + "m left" : "";
+  const art = x.backdrop || x.poster || "";
+  return `
+    <div class="au-cw-img">
+      <img loading="lazy" decoding="async" src="${escapeHtml(IMG(art, "w500"))}" alt="" onerror="this.onerror=null;this.style.display='none'">
+      <div class="au-cw-play"><span>&#x25B6;</span></div>
+      ${pct ? `<div class="au-cw-bar"><div style="width:${pct}%"></div></div>` : ""}
+      <button class="au-cw-more" aria-label="More actions for ${escapeHtml(x.title || "")}" onclick="auMenuOpen(event,'${x.type}',${Number(x.id) | 0})">&#x22EE;</button>
+    </div>
+    <div class="au-cw-meta">
+      <p class="au-cw-title">${escapeHtml(x.title || "")}</p>
+      <p class="au-cw-sub">${x.type === "tv" ? `S${x.s || 1} E${x.e || 1}` : "Movie"}${left ? ` &#x00B7; ${left}` : ""}${pct ? ` &#x00B7; ${pct}%` : ""}</p>
+    </div>`;
+}
+function auMenuOpen(ev, type, id){
+  try {
+    if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+    const m = document.getElementById("auMenu");
+    if (!m) return;
+    window._auMenuTarget = { type, id };
+    m.innerHTML = `
+      <button role="menuitem" onclick="auMenuAct('resume')">Continue watching</button>
+      <button role="menuitem" onclick="auMenuAct('details')">View details</button>
+      <button role="menuitem" onclick="auMenuAct('restart')">Restart</button>
+      <button role="menuitem" onclick="auMenuAct('franchise')">Continue franchise</button>
+      <button role="menuitem" class="danger" onclick="auMenuAct('remove')">Remove from Continue Watching</button>`;
+    m.style.display = "block";
+    const r = (ev && ev.target ? ev.target : document.body).getBoundingClientRect();
+    m.style.top = Math.min(window.innerHeight - 280, r.bottom + 6) + "px";
+    m.style.left = Math.max(8, Math.min(window.innerWidth - 210, r.left - 170)) + "px";
+    if (!window._auMenuWired) {
+      window._auMenuWired = true;
+      document.addEventListener("click", (e) => {
+        try { if (!e.target.closest || !e.target.closest("#auMenu")) auMenuClose(); } catch(e2){}
+      }, true);
+    }
+  } catch(e){}
+}
+function auMenuClose(){ try { document.getElementById("auMenu").style.display = "none"; } catch(e){} }
+function auMenuAct(what){
+  const t = window._auMenuTarget || {};
+  auMenuClose();
+  try {
+    const arr = continueList();
+    const item = arr.find(x => x.type === t.type && x.id === t.id) || {};
+    if (what === "resume") openWatch(t.type, t.id, item.s || 1, item.e || 1, item.pos || 0);
+    else if (what === "details") openDetail(t.type, t.id);
+    else if (what === "restart") openWatch(t.type, t.id, item.s || 1, item.e || 1, 0);
+    else if (what === "franchise") {
+      if (typeof contOpenCollection === "function") contOpenCollection(t.type, t.id);
+      else openDetail(t.type, t.id);
+    } else if (what === "remove") {
+      const k = "streambox_continue";
+      const raw = JSON.parse(localStorage.getItem(k) || "[]");
+      const it = raw.find(x => x.type === t.type && x.id === t.id);
+      if (it) {
+        window._auRemoved = it;
+        localStorage.setItem(k, JSON.stringify(raw.filter(x => !(x.type === t.type && x.id === t.id))));
+        _contCache.raw = null;
+        renderContinue();
+        toast("Removed from Continue Watching", `<button onclick="undoRemoveContinue()">Undo</button>`);
+      }
+    }
+  } catch(e){}
+}
+function undoRemoveContinue(){
+  // restore the snapshot taken at removal (§9: undo accidental removals)
+  try {
+    const it = window._auRemoved;
+    if (!it) return;
+    const k = "streambox_continue";
+    const arr = JSON.parse(localStorage.getItem(k) || "[]");
+    if (!arr.some(x => x.type === it.type && x.id === it.id)) arr.unshift(it);
+    localStorage.setItem(k, JSON.stringify(arr));
+    _contCache.raw = null;
+    renderContinue();
+    toast("Restored to Continue Watching");
+    window._auRemoved = null;
+  } catch(e){}
+}
+/* ---------- mobile filter sheet (§13) ---------- */
+function toggleFilters(){
+  try {
+    const p = document.getElementById("filterPanel");
+    const open = p.classList.toggle("open");
+    document.getElementById("filterFab").setAttribute("aria-expanded", open ? "true" : "false");
+  } catch(e){}
+}
+function filterCountPaint(){
+  try {
+    const c = document.getElementById("filterCount");
+    if (!c) return;
+    const n = (browse && browse.genre ? 1 : 0) + (browse && browse.year ? 1 : 0) + (browse && browse.studio ? 1 : 0);
+    c.textContent = n ? String(n) : "";
+  } catch(e){}
 }
 
 /* ---------- SEARCH WINDOW (overlay) ---------- */
@@ -4224,15 +4683,21 @@ function paintNav(which){
     const el = document.getElementById(id);
     if (el) el.classList.toggle("nav-active", id === which);
   });
-  // phone tab bar mirrors the desktop pill
-  const mMap = { navHome: "mnavHome", navMovies: "mnavMovies", navTv: "mnavTv", navAnime: "mnavAnime", navKdrama: "mnavKdrama", navList: "mnavList", navBrowse: "mnavBrowse" };
+  // phone bottom bar (5 destinations) + category strip mirror the desktop pill
+  const mMap = { navHome: "mnavHome", navList: "mnavList", navBrowse: "mnavDiscover" };
   Object.entries(mMap).forEach(([d, m]) => {
     const el = document.getElementById(m);
-    if (el) el.classList.toggle("mnav-active", d === which);
+    if (el) el.classList.toggle("on", d === which);
+  });
+  const cMap = { navMovies: "mnavMovies", navTv: "mnavTv", navAnime: "mnavAnime", navKdrama: "mnavKdrama" };
+  Object.entries(cMap).forEach(([d, m]) => {
+    const el = document.getElementById(m);
+    if (el) el.classList.toggle("on", d === which);
+    if (el) el.classList.toggle("mnav-active", d === which); // legacy class, kept warm
   });
   // sheet destinations (KDrama/Browse) live behind More - light it too
   const more = document.getElementById("mnavMore");
-  if (more) more.classList.toggle("mnav-active", which === "navKdrama" || which === "navBrowse");
+  if (more) more.classList.toggle("on", which === "navKdrama" || which === "navBrowse");
 }
 /* phone tab bar never covers the player: hidden on the watch screen */
 function syncMobileNav(){
@@ -8294,6 +8759,7 @@ function saveContinue(){
     const prev = arr.find(x=>x.type===watchState.type&&x.id===watchState.id&&(x.s||1)===watchState.s&&(x.e||1)===watchState.e);
     const item = { type: watchState.type, id: watchState.id, s: watchState.s, e: watchState.e,
       title: titleOf(currentItem||{}), poster: (currentItem||{}).poster_path,
+      backdrop: (currentItem||{}).backdrop_path || "",
       overview: (currentItem||{}).overview || "",
       anime: !!watchState.anime,
       ko: !!watchState.ko,
@@ -8373,20 +8839,27 @@ function paintContinueRow(row, grid, scope, active){
     if(!arr.length){ row.classList.add("hidden"); return; }
     row.classList.remove("hidden"); grid.innerHTML = "";
     arr.forEach(x=>{
+      // Aurora compact landscape card (§9): 16:9 art + thin progress + a real
+      // resume action + a quiet overflow menu (undo-able removal). The old
+      // 270px box with a permanent remove button is gone.
       const d = document.createElement("div");
-      d.className = "card card-wide min-w-[270px] max-w-[270px] focusable";
+      d.className = "au-cw focusable";
       d.tabIndex = 0;
       d.setAttribute("role", "button");
       d.setAttribute("data-focusable", "1");
       d.setAttribute("aria-label", `${escapeHtml(x.title||"")} (${x.type})`);
-      const pct = (x.dur > 60 && x.pos > 5) ? Math.min(99, Math.round(x.pos / x.dur * 100)) : 0;
-      d.innerHTML = `<div class="glass flex items-center gap-3 p-3"><img loading="lazy" decoding="async" src="${escapeHtml(IMG(x.poster,"w185"))}" onerror="this.onerror=null;this.style.display='none'" class="w-14 aspect-[2/3] object-cover rounded-lg shrink-0"><div class="flex-1 min-w-0"><p class="card-title text-sm font-bold truncate">${escapeHtml(x.title||"")}</p><p class="text-[11px] text-gray-500">${x.type.toUpperCase()}${x.type==="tv"?` S${x.s} E${x.e}`:""}</p>${pct ? `<div class="h-1.5 rounded bg-white/15 mt-2 overflow-hidden"><div class="h-1.5 rounded bg-teal-400" style="width:${pct}%"></div></div><p class="text-[11px] text-teal-300 font-bold mt-1">${pct}% watched</p>` : `<p class="text-[11px] text-gray-600 mt-2">Not started</p>`}</div><button class="w-9 h-9 shrink-0 rounded-full bg-black/50 hover:bg-black/80 text-sm" aria-label="Remove">\u{2715}</button></div>`;
-      const resumeAt = (x.dur > 60 && x.pos > 10) ? x.pos : 0;
+      d.innerHTML = auCwHtml(x);
       d.onclick = activatable(()=>openDetail(x.type, x.id));
-      // remote/keyboard: OK plays ONLY when the card itself has focus — the inner
-      // \u{2715} button handles its own keypress, otherwise Back/OK on \u{2715} replays the title
+      // remote/keyboard: OK opens details; inner buttons stop propagation
       d.onkeydown = (ev)=>{ if (ev.target !== d) return; if(okPressed(ev)){ ev.preventDefault(); activatable(()=>openDetail(x.type, x.id))(); } };
-      d.querySelector("button").onclick = (ev)=>{ ev.stopPropagation(); removeContinue(x.type,x.id); };
+      try {
+        const play = d.querySelector(".au-cw-play");
+        if (play) play.onclick = (ev)=>{
+          ev.stopPropagation();
+          const resumeAt = (x.dur > 60 && x.pos > 10) ? x.pos : 0;
+          openWatch(x.type, x.id, x.s || 1, x.e || 1, resumeAt);
+        };
+      } catch(e){}
       grid.appendChild(d);
     });
     paintRowArrows(grid);

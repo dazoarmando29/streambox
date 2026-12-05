@@ -1,5 +1,31 @@
 # Changelog
 
+## StreamBox Aurora - web 261 / wrapper 3.26 (59)
+
+### Added
+- **Aurora design system**: shared cinematic tokens (palette, radii, motion
+  scales, safe-area variables) used across all new surfaces.
+- **New mobile home (designed independently, not shrunken desktop)**: compact
+  header, swipeable category strip with active underline + per-category browse
+  memory (filters/scroll restored), ONE immersive featured carousel (artwork-
+  integrated title + actions, snap scrolling, dots, shared-timer auto-rotation
+  with pause-on-interaction, reduced-motion aware, 280-400px), and a 5-
+  destination bottom nav (Home/Discover/Search/My List/More) with safe-area
+  padding and an opaque no-blur fallback.
+- **Compact landscape Continue Watching cards**: 16:9 art, thin progress,
+  remaining time, explicit resume action, overflow menu (Continue/Details/
+  Restart/Continue franchise/Remove) with Undo.
+- **Mobile filter sheet**: one "Filters (n)" action opening the filter panel
+  as a bottom sheet; compact studio tiles replace the oversized pills.
+- **Full-screen phone detail page** (100dvh + safe-area) on top of the tabbed
+  modal from the previous release.
+
+### Fixed
+- Bottom-nav items not equalizing at phone widths (all 5 now fit - measured +
+  regression-pinned).
+- QA: Continue Watching lock re-anchored (tap opens details; playback only
+  via the explicit resume control; overflow menu + undo required).
+
 ## Premium UI Redesign + Anime Franchise Expansion - web 259 / wrapper 3.24 (57)
 
 ### Added
