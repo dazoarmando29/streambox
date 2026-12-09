@@ -1671,7 +1671,10 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
            /webGen \+= 1/.test(psW) &&
            /"video:stall" -> \{/.test(psW) &&
            /stallKick \+= 1/.test(psW) &&
-           /if \(!muted\) cmd\("window\.__sb && window\.__sb\.mute\(false\)"\)/.test(psW)) {
+           /if \(!muted\) cmd\("window\.__sb && window\.__sb\.mute\(false\)"\)/.test(psW) &&
+           // §7: the stall ladder's heavy steps draw from the SHARED
+           // hard-recovery budget - the ladder can never reload-loop
+           (psW.match(/claimHardRecovery\(/g) || []).length >= 4) {
     ok("stall watchdog: a frozen position while playing walks the ladder (nudge, reopen at startAt + volume restore, rebuild) and the frame-gap signal jumps the queue");
   } else {
     bad("the player must self-heal the freeze class (0.74) - while playing, the PROVIDER-REPORTED position must keep moving or the ladder nudges, reopens at startAt, and finally rebuilds; the JS frame-gap detector (video:stall) jumps the queue; an unmuted player is always restored unmuted");
