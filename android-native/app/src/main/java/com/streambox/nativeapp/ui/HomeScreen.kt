@@ -217,7 +217,13 @@ private suspend fun fetchRows(
 suspend fun warmFeedCaches(ctx: android.content.Context, paused: () -> Boolean) {
     withContext(Dispatchers.IO) {
         for (s in listOf(Section.HOME, Section.MOVIES, Section.TV, Section.ANIME, Section.KDRAMA)) {
-            while (paused()) delay(3000)
+            // §19/§20 TV Turbo: TURBO devices never warm feeds while a
+            // player is open - playback gets the bandwidth and the CPU.
+            // HIGH devices keep the gentle poll.
+            while (paused()) {
+                if (com.streambox.nativeapp.perf.Turbo.budget().prefetchItems <= 0) return@withContext
+                delay(if (com.streambox.nativeapp.perf.Turbo.budget().animations) 3000L else 10_000L)
+            }
             val key = "r:" + s + ":"
             if (BrowseCache.rows[key] == null) {
                 val rows = fetchRows(s, null, "") { }

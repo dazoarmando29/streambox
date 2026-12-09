@@ -1,19 +1,14 @@
-StreamBox Native 0.260 (RELEASE CANDIDATE) — playback stability & Smart Subtitle Engine 3.0, stage 1.
+StreamBox Native 0.270 (RELEASE CANDIDATE) — extreme performance & TV Turbo.
 
-Release-blocking root causes found and fixed (each one reproduced by a new deterministic test BEFORE the fix):
+The biggest measurable win first: the release APK is now 2.97MB — down from 20.07MB (−85%) — for faster installs and faster app loading on low-RAM TVs.
 
-1. Reload loops ("app repeatedly reloads / restarts the streaming server"): the stall ladder and the frame-gap detector could reload the source and rebuild the WebView every 8 seconds of dead air — outside the StabilityGuard's cooldowns. All recovery now draws from ONE shared bounded budget (max 8/hour, spaced per type); when the budget is spent the app settles for a cheap nudge instead of another reload.
+What changed (all real, all tested):
+- Faster network everywhere: compressed transfers, smart revalidation (re-checking a catalog after 2 minutes now moves almost no data), and connection reuse that was previously being thrown away
+- Faster player start: subtitle/skip-timing sources now load in parallel instead of one-by-one, and detail extras (trailers, certifications) load together
+- Smoother remote navigation: the caption engine now ticks fast only when a line is about to change, instead of redrawing constantly — identical subtitle accuracy (proven by the two-hour drift tests)
+- TV Turbo, a real adaptive performance system: low-power TVs automatically get lighter images, no decorative motion, and no background catalog refreshing during playback — and it steps up again after 2 minutes of smooth sailing
+- Memory stays clean: previously unbounded caches are now bounded, and everything non-essential clears itself when the system needs memory for playback
 
-2. Captions advancing while buffering ("subtitles run ahead during stalls"): the clock could free-run up to 8 seconds during a rebuffer. It now freezes instantly with the picture — and resumes without losing accuracy.
+Verified: 29/29 deterministic tests, native QA gate 0 failures, Watch Party parity 26/26, both builds green. Reports (9) in-repo.
 
-3. Subtitles desyncing over long sessions: a startup timing overshoot could be "learned" as permanent lag (~1s caption lead). The native player reports positions in near-real-time, so the learner now settles toward zero and caps at 0.35s.
-
-4. Stall detection silently disabled on some clocks (time-since-measurement sentinels broke when the clock read 0). All sentinels are now state-based.
-
-Verified: 16/16 new JVM tests (incl. a two-hour no-drift soak and the recovery-budget suite), native QA gate 0 failures, Watch Party parity 26/26, clean APK build.
-
-Honest status: this is a RELEASE CANDIDATE pending the physical Android TV checklist (NATIVE-PHYSICAL-TV-VALIDATION.md) — sustained 60-120 minute sessions on 1-2GB TV hardware are marked PENDING, not passed. The subtitle-selection ranking and the Smart Subtitle 2.0 control parity (Undo/Reset/steps/reference alignment) are the next staged port.
-
-Rollback: install the previous release APK (native-v0.250, versionCode 50 — in-place downgrade requires uninstall+install; settings survive via Android auto-backup, and watch history/prefs are SharedPreferences-based).
-
-Reports: NATIVE-PLAYBACK-ROOT-CAUSE-AUDIT.md, NATIVE-SMART-SUBTITLE-ENGINE-3.0-REPORT.md, NATIVE-PLAYBACK-REGRESSION-REPORT.md, NATIVE-AUDIO-CONTINUITY-REPORT.md, NATIVE-PROVIDER-COMPATIBILITY-MATRIX.md, NATIVE-ANDROID-TV-PERFORMANCE-BENCHMARK.md, NATIVE-PHYSICAL-TV-VALIDATION.md.
+Honest status: this is a RELEASE CANDIDATE. The on-device TV timing numbers (startup, D-pad response, first frame) are PENDING the physical hardware checklist — the app now ships built-in measurement tools to record them, and nothing was estimated or fabricated. Rollback: install the native-v0.260 APK (downgrade needs uninstall+install; settings/history survive via Android backup).

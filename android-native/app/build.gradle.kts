@@ -19,7 +19,7 @@ android {
         // fresh debug key AND versionCode only moved up, so 'update' errored
         // and older builds could never be reinstalled.)
         versionCode = 50
-        versionName = "0.260"
+        versionName = "0.270"
         // Backend: Cloudflare Worker (catalog proxy + anime mapping).
         // Provider keys live in the Worker as Wrangler secrets - never here.
         buildConfigField("String", "API_BASE", "\"https://streambox-api.dazoarmando.workers.dev\"")
@@ -65,7 +65,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // §22: R8 + resource shrinking for the release channel - smaller
+            // dex, faster class loading on 1-2GB TVs. proguard-rules.pro keeps
+            // the JS bridge and BuildConfig safe under minification.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("preview")
         }
         debug {
