@@ -1,14 +1,11 @@
-StreamBox Native 0.270 (RELEASE CANDIDATE) — extreme performance & TV Turbo.
+StreamBox Native 0.272 — micro-stutter fixes (from real-hardware report).
 
-The biggest measurable win first: the release APK is now 2.97MB — down from 20.07MB (−85%) — for faster installs and faster app loading on low-RAM TVs.
+What changed (root-caused, all tested):
+- The biggest one: the picture "Crisp" filter was running a full-frame SVG convolution on every video frame — the app's own history already called that shader "an amplifier for the stutter class". It now runs only when you explicitly choose FluidMotion Boost (phones), never on TV, and slow/stalling sessions turn the picture pass off entirely to keep playback smooth. The everyday picture keeps its contrast/vividness pass, which is nearly free.
+- The sharpening level is now baked into the page at load: before this, a slow-loading player page could run the expensive convolution for the whole session (the setting arrived too late and never retried).
+- On phones, the display refresh-rate switch now happens at most once per real content rate — before, a quality change or reload could silently re-run the visible mode transition.
+- Steady small memory churn during playback (subtitle clock / position bookkeeping) is gone.
 
-What changed (all real, all tested):
-- Faster network everywhere: compressed transfers, smart revalidation (re-checking a catalog after 2 minutes now moves almost no data), and connection reuse that was previously being thrown away
-- Faster player start: subtitle/skip-timing sources now load in parallel instead of one-by-one, and detail extras (trailers, certifications) load together
-- Smoother remote navigation: the caption engine now ticks fast only when a line is about to change, instead of redrawing constantly — identical subtitle accuracy (proven by the two-hour drift tests)
-- TV Turbo, a real adaptive performance system: low-power TVs automatically get lighter images, no decorative motion, and no background catalog refreshing during playback — and it steps up again after 2 minutes of smooth sailing
-- Memory stays clean: previously unbounded caches are now bounded, and everything non-essential clears itself when the system needs memory for playback
+Verified: 33/33 deterministic tests (4 new), native QA gate 0 failures, Watch Party parity 26/26, both builds green. Full audit with every ruled-out suspect in NATIVE-MICRO-STUTTER-AUDIT.md.
 
-Verified: 29/29 deterministic tests, native QA gate 0 failures, Watch Party parity 26/26, both builds green. Reports (9) in-repo.
-
-Honest status: this is a RELEASE CANDIDATE. The on-device TV timing numbers (startup, D-pad response, first frame) are PENDING the physical hardware checklist — the app now ships built-in measurement tools to record them, and nothing was estimated or fabricated. Rollback: install the native-v0.260 APK (downgrade needs uninstall+install; settings/history survive via Android backup).
+Honest note: the fixes remove real per-frame costs found by auditing the playback path, but the final word is your TV/phone — play one movie and tell me if the micro-stutters are gone. If anything still stutters, the audit lists the three exact questions that will isolate the rest. Rollback: native-v0.271 (settings/history survive via Android backup). Picture note: if you miss the extra sharpness, set Motion to Boost — and set it to Off to remove the picture pass completely.

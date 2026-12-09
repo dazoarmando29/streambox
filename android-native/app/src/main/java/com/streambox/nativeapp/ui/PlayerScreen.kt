@@ -62,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -545,10 +546,21 @@ private fun modeSize(m: android.view.Display.Mode): IntArray {
     heals never fixed the report. Phones keep it - they mode-switch
     routinely; the TV plays in its own panel mode untouched. */
 private var matchModeActive = 0
+/** The content rate we already acted on (0 = none). Every quality swap or
+    reload re-creates the <video> element and re-measures the same fps - and
+    each preferredDisplayModeId write is itself a visible transition. Acting
+    once per REAL content-rate change keeps a repeat report from buying a
+    second stutter (0.272 micro-stutter audit). */
+private var matchFps = 0f
 
 private fun matchContentRate(ctx: android.content.Context, fps: Float) {
     if (AppEnv.isTv) return
+    // §19: under TV Turbo the optional display-rate switching stands down
+    // (stability before polish - same gate as FluidMotion.targetRate).
+    if (com.streambox.nativeapp.perf.Turbo.current() == com.streambox.nativeapp.perf.Turbo.Profile.TURBO) return
     try {
+        // Same content rate as last time - nothing to switch, nothing to touch.
+        if (kotlin.math.abs(fps - matchFps) < 0.5f) return
         val act = findActivity(ctx) ?: return
         val dm = act.getSystemService(android.hardware.display.DisplayManager::class.java) ?: return
         val disp = dm.displays.firstOrNull() ?: return
@@ -562,11 +574,24 @@ private fun matchContentRate(ctx: android.content.Context, fps: Float) {
         val pick = exact.maxByOrNull { it.getRefreshRate() }
             ?: sameRes.minByOrNull { kotlin.math.abs(it.getRefreshRate() - fps) }
             ?: return
-        if (pick.getModeId() == cur.getModeId()) return
+        if (pick.getModeId() == cur.getModeId()) {
+            // The panel already runs this mode - remember the rate WITHOUT
+            // touching window attributes (the write is what stutters).
+            matchFps = fps
+            return
+        }
+        // Already requested this exact mode: the display kept it or refused
+        // the seamless switch - re-applying the same request only re-runs the
+        // visible transition for nothing.
+        if (pick.getModeId() == matchModeActive) {
+            matchFps = fps
+            return
+        }
         val attrs = act.window.attributes
         attrs.preferredDisplayModeId = pick.getModeId()
         act.window.attributes = attrs
         matchModeActive = pick.getModeId()
+        matchFps = fps
     } catch (e: Exception) {
     }
 }
@@ -579,6 +604,7 @@ private fun restoreDisplayRate(ctx: android.content.Context) {
         attrs.preferredDisplayModeId = 0
         act.window.attributes = attrs
         matchModeActive = 0
+        matchFps = 0f
     } catch (e: Exception) {
     }
 }
@@ -850,7 +876,10 @@ private val SB_HOOK = """
     } catch(e){}
   }
   function crispAll(){
-    var lvl = window.__sbCrispLvl == null ? 2 : window.__sbCrispLvl;
+    // 0.272: the fallback is the CHEAP pass, never the convolve - the shell
+    // injects the real level before this body runs (PicturePass.level), and
+    // an expensive per-frame default must never win by accident.
+    var lvl = window.__sbCrispLvl == null ? 1 : window.__sbCrispLvl;
     var on = !window.__sbSlow && lvl > 0;
     crispTo(document, on, lvl);
     try {
@@ -1363,11 +1392,11 @@ private class PlayerMem(
     val hlsPlayer = if (AppEnv.hlsTest) ExoPlayer.Builder(ctx).build().also { it.playWhenReady = true } else null
     var hlsLoaded by mutableStateOf(false)
     var layer by mutableStateOf(LAYER_VIDEO)
-    var lastSave by mutableStateOf(0L)
+    var lastSave by mutableLongStateOf(0L)
     var mirror by mutableStateOf(bootMirror)
     var gotMedia by mutableStateOf(false)
     var hopped by mutableStateOf(false)
-    var lastMediaAt by mutableStateOf(0L)
+    var lastMediaAt by mutableLongStateOf(0L)
     var pendingSeek by mutableStateOf(if (resumeAt > 0f && !urlCarriesStart(bootMirror)) resumeAt else -1f)
     var chromeVisible by mutableStateOf(true)
     var pokeTick by mutableIntStateOf(0)
@@ -1427,7 +1456,7 @@ private class PlayerMem(
     var subsFor by mutableStateOf("")
     // wall clock of the last timeupdate (bridge thins to ~4Hz; the caption
     // lookup extrapolates between updates so text never lands late)
-    var curAt by mutableStateOf(0L)
+    var curAt by mutableLongStateOf(0L)
     // Provider-message PULSE for the caption clock's stall evidence (web
     // _provMsgAt parity, 0.220): stamped on EVERY provider message (even
     // the throttled timeupdates) from the bridge binder thread - a plain
@@ -1435,7 +1464,7 @@ private class PlayerMem(
     @Volatile
     var lastProvMsgAt = 0L
     // the caption repaint clock (120ms) - on PlayerMem per the 0.76 rule
-    var capTick by mutableStateOf(0L)
+    var capTick by mutableLongStateOf(0L)
     // Caption media-clock ESTIMATOR (0.210, web capNow() parity): a plain
     // engine object (no Compose state) that owns the caption timeline -
     // rate-scaled free-run, learned transport-lag compensation, seek snaps,
@@ -1460,8 +1489,8 @@ private class PlayerMem(
     var booted by mutableStateOf(false)
     var lastSeekCmdAt by mutableStateOf(0L)
     var seekJob by mutableStateOf<kotlinx.coroutines.Job?>(null)
-    var lastRepPos by mutableStateOf(-1f)
-    var seenPos by mutableStateOf(-1f)
+    var lastRepPos by mutableFloatStateOf(-1f)
+    var seenPos by mutableFloatStateOf(-1f)
     var lastMoveAt by mutableStateOf(0L)
     var stallStep by mutableIntStateOf(0)
     var stallKick by mutableIntStateOf(0)
@@ -2209,7 +2238,9 @@ fun PlayerScreen(
         val repBefore = pm.lastRepPos
         delay(2500)
         cmd("window.__sb && window.__sb.mute(" + pm.muted + ")")
-        cmd("window.__sb && window.__sb.crispMode(" + (if (big) 1 else 2) + ")")
+        // 0.272: same deterministic policy as the injected default -
+        // convolve is BOOST-only on phones, never on TV (PicturePass).
+        cmd("window.__sb && window.__sb.crispMode(" + com.streambox.nativeapp.playback.PicturePass.level(big, pm.fluidMode, com.streambox.nativeapp.perf.Turbo.current(), pm.slowSession) + ")")
         if (pm.slowSession) cmd("window.__sb && window.__sb.slow(true)")
         if (pm.playing) cmd("window.__sb && window.__sb.play()")
         delay(5000)
@@ -3332,7 +3363,15 @@ fun PlayerScreen(
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView?, u: String?) {
                             try {
-                                view?.evaluateJavascript(SB_HOOK, null)
+                                // 0.272: the picture-pass level is baked into
+                                // the hook itself - the old single +2500ms
+                                // command missed hook readiness on slow pages,
+                                // and the TV then ran the full per-frame
+                                // convolve for the whole session.
+                                val lvl = com.streambox.nativeapp.playback.PicturePass.level(
+                                    big, pm.fluidMode, com.streambox.nativeapp.perf.Turbo.current(), pm.slowSession,
+                                )
+                                view?.evaluateJavascript("window.__sbCrispLvl=" + lvl + ";" + SB_HOOK, null)
                             } catch (e: Exception) {
                             }
                         }
