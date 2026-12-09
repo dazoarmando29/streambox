@@ -1,6 +1,7 @@
 package com.streambox.nativeapp.api
 
 import com.streambox.nativeapp.BuildConfig
+import com.streambox.nativeapp.perf.Perf
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -90,34 +91,83 @@ object Api {
 
     /** Short-lived response cache (0.52 speed pass): re-opening a detail or
         re-browsing a section inside two minutes never pays the network
-        again. Catalog data is stable enough for a 120s window. */
-    private data class CachedResp(val at: Long, val json: JSONObject)
+        again. Catalog data is stable enough for a 120s window. v2 (§16/§17):
+        keeps HTTP validators (ETag / Last-Modified) so an expired entry
+        revalidates with a ZERO-BODY 304 instead of a full refetch. */
+    internal data class CachedResp(val at: Long, val json: JSONObject, val etag: String? = null, val lastMod: String? = null)
 
     private val respCache = java.util.Collections.synchronizedMap(HashMap<String, CachedResp>())
     private const val RESP_TTL_MS = 120_000L
 
+    /** Bounded cache eviction (pure - unit-tested): drop the OLDEST entries
+        in one pass. The old code dropped a single entry per insert and could
+        churn above the cap. */
+    internal fun evictCache(map: MutableMap<String, CachedResp>, max: Int) {
+        if (map.size <= max) return
+        val drop = map.entries.sortedBy { it.value.at }.take(map.size - max).map { it.key }
+        drop.forEach { map.remove(it) }
+    }
+
+    /** Transparent gzip (standard HTTP - never a security or DRM bypass).
+        Pure stream switch - unit-tested. */
+    internal fun maybeGunzip(encoding: String?, raw: java.io.InputStream?): java.io.InputStream? {
+        if (raw == null) return null
+        return if ("gzip".equals(encoding, ignoreCase = true))
+            java.util.zip.GZIPInputStream(raw) else raw
+    }
+
     private fun get(path: String): JSONObject {
         val now = System.currentTimeMillis()
-        respCache[path]?.let { if (now - it.at < RESP_TTL_MS) return it.json }
+        val hit = respCache[path]
+        if (hit != null && now - hit.at < RESP_TTL_MS) return hit.json
         val conn = URL(BASE + path).openConnection() as HttpURLConnection
         conn.connectTimeout = 12000
         conn.readTimeout = 12000
         conn.setRequestProperty("accept", "application/json")
+        // §16: compressed transfer (TV bandwidth) + conditional revalidation
+        conn.setRequestProperty("Accept-Encoding", "gzip")
+        if (hit != null) {
+            hit.etag?.let { conn.setRequestProperty("If-None-Match", it) }
+            hit.lastMod?.let { conn.setRequestProperty("If-Modified-Since", it) }
+        }
+        var ok = false
         try {
             val code = conn.responseCode
-            val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
-                ?.bufferedReader()?.use { it.readText() } ?: ""
+            if (code == 304 && hit != null) {
+                // the validator proved the cache fresh: reuse the parsed JSON
+                // and roll the timestamp - zero body bytes on the wire
+                respCache[path] = CachedResp(now, hit.json, hit.etag, hit.lastMod)
+                Perf.count("net_304")
+                ok = true
+                return hit.json
+            }
+            val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
+            val stream = maybeGunzip(conn.contentEncoding, raw)
+            val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
             if (code !in 200..299) throw IllegalStateException("http_" + code)
             val obj = JSONObject(text)
-            respCache[path] = CachedResp(now, obj)
-            if (respCache.size > 96) {
-                val oldest = respCache.entries.minByOrNull { it.value.at }?.key
-                if (oldest != null) respCache.remove(oldest)
-            }
+            respCache[path] = CachedResp(now, obj, conn.getHeaderField("ETag"), conn.getHeaderField("Last-Modified"))
+            evictCache(respCache, 128)
+            Perf.count("net_request")
+            ok = true
             return obj
         } finally {
-            conn.disconnect()
+            // keep-alive: only tear the socket down on failure - a healthy
+            // stream being fully read returns it to the JDK pool for reuse
+            if (!ok) conn.disconnect()
         }
+    }
+
+    /** §18: on memory pressure keep only the freshest responses and drop the
+        session memos - playback resources outrank browsing caches. */
+    fun trimMemory() {
+        synchronized(respCache) {
+            val keep = respCache.entries.sortedByDescending { it.value.at }.take(24).associate { it.key to it.value }
+            respCache.clear()
+            respCache.putAll(keep)
+        }
+        mapMemo.clear()
+        aniPmDrop.clear()
     }
 
     private fun img(o: JSONObject, key: String, base: String): String? {
@@ -507,7 +557,14 @@ object Api {
                 404 -> false
                 else -> null
             }
-            if (out != null) aniPmDrop[key] = out to System.currentTimeMillis()
+            if (out != null) {
+            aniPmDrop[key] = out to System.currentTimeMillis()
+            // §18: bounded session map (was unbounded - one entry per probe)
+            if (aniPmDrop.size > 256) {
+                val old = aniPmDrop.entries.minByOrNull { it.value.second }?.key
+                if (old != null) aniPmDrop.remove(old)
+            }
+        }
             out
         } catch (e: Exception) {
             null
@@ -820,7 +877,14 @@ object Api {
                 ani = if (o.isNull("ani")) null else o.optInt("ani"),
                 year = if (o.isNull("year")) 0 else o.optInt("year"),
             )
-            if (out != null) mapMemo[key] = out
+            if (out != null) {
+            mapMemo[key] = out
+            // §18: bounded session memo (was unbounded per name:year)
+            if (mapMemo.size > 128) {
+                val old = mapMemo.keys.firstOrNull()
+                if (old != null) mapMemo.remove(old)
+            }
+        }
             out
         } catch (e: Exception) {
             null

@@ -19,6 +19,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         AppEnv.isTv = isTvDevice()
+        // TV Turbo (§19): resolve the resource profile once from REAL device
+        // capability (memory class + TV detection). Pressure later moves it.
+        try {
+            val am = getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            com.streambox.nativeapp.perf.Turbo.configure(AppEnv.isTv, am.memoryClass)
+        } catch (e: Throwable) {
+            com.streambox.nativeapp.perf.Turbo.configure(AppEnv.isTv, 256)
+        }
         // Hidden Direct HLS debug flag: adb --es hlstest 1 (Apple test
         // asset) or --es hlstest <HLS manifest URL>. Force-stop the app
         // first - a warm launch reuses the old state and skips this.
@@ -80,6 +88,9 @@ class MainActivity : ComponentActivity() {
         super.onTrimMemory(level)
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             com.streambox.nativeapp.ui.vbTrimMemory()
+            // §18: browsing caches bend the knee before playback ever does
+            try { com.streambox.nativeapp.api.Api.trimMemory() } catch (e: Throwable) {}
+            com.streambox.nativeapp.perf.Turbo.notePressure(android.os.SystemClock.elapsedRealtime())
         }
     }
 }

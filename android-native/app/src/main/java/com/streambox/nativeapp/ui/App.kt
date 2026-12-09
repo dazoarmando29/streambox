@@ -346,7 +346,7 @@ fun StreamBoxApp() {
     // spinner is the laggish feel on slow TV Wi-Fi). Pauses while the
     // player owns the screen - playback keeps the whole line.
     LaunchedEffect(Unit) {
-        delay(2500)
+        delay(if (com.streambox.nativeapp.perf.Turbo.budget().prefetchItems <= 0) 5000L else 2500L)
         warmFeedCaches(appCtx) { screen is Screen.Player }
     }
 

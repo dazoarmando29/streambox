@@ -506,6 +506,10 @@ object FluidMotion {
     }
 
     private fun targetRate(fps: Float): Float? {
+        // §19 TV Turbo: in the stability profile the optional display-rate
+        // switching stands down entirely (stability before polish). The
+        // measured pipeline keeps running for diagnostics; nothing is faked.
+        if (com.streambox.nativeapp.perf.Turbo.current() == com.streambox.nativeapp.perf.Turbo.Profile.TURBO) return null
         if (mode == Profile.OFF) return null
         if (fps <= 0f) return null
         val std = standardRate(fps)

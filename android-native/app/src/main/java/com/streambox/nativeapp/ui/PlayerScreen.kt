@@ -127,6 +127,8 @@ import com.streambox.nativeapp.playback.CaptionClock
 import com.streambox.nativeapp.playback.FluidMotion
 import com.streambox.nativeapp.playback.StabilityGuard
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -2796,19 +2798,26 @@ fun PlayerScreen(
         } else {
             val d = if (pm.dur > 30) pm.dur else 0f
             pm.skips = withContext(Dispatchers.IO) {
-                val db = runCatching {
-                    IntroDb.fetch(title.id, pm.epSeason, pm.epNumber)
-                }.getOrDefault(IntroDb.Skips(listOf(), listOf(), listOf()))
-                val malEntry = pm.routeMal ?: mal
-                val entryEp = (pm.epBase + pm.epNumber).coerceAtLeast(1)
-                val ani = if (malEntry != null) SkipTimes.aniSkip(malEntry, entryEp, d) else listOf()
-                val imdb = runCatching { Api.imdbId(title.type, title.id) }.getOrNull() ?: ""
-                val sk = if (imdb.isNotEmpty()) {
-                    SkipTimes.skipDb(imdb, pm.epSeason, pm.epNumber, d)
-                } else {
-                    listOf()
+                // §11: the three skip sources are independent - parallel now
+                // (was strictly sequential: db -> ani -> imdb -> sk). The
+                // ordering that matters is only the merge below.
+                coroutineScope {
+                    val dbA = async {
+                        runCatching {
+                            IntroDb.fetch(title.id, pm.epSeason, pm.epNumber)
+                        }.getOrDefault(IntroDb.Skips(listOf(), listOf(), listOf()))
+                    }
+                    val malEntry = pm.routeMal ?: mal
+                    val entryEp = (pm.epBase + pm.epNumber).coerceAtLeast(1)
+                    val aniA = async {
+                        if (malEntry != null) SkipTimes.aniSkip(malEntry, entryEp, d) else listOf()
+                    }
+                    val skA = async {
+                        val imdb = runCatching { Api.imdbId(title.type, title.id) }.getOrNull() ?: ""
+                        if (imdb.isNotEmpty()) SkipTimes.skipDb(imdb, pm.epSeason, pm.epNumber, d) else listOf()
+                    }
+                    IntroDb.merge(dbA.await(), aniA.await(), skA.await(), d, d > 30f)
                 }
-                IntroDb.merge(db, ani, sk, d, d > 30f)
             }
         }
     }
@@ -2976,7 +2985,18 @@ fun PlayerScreen(
     // capNow() parity, playback/CaptionClock.kt) - the "subtitles delayed /
     // sometimes early" fix.
     LaunchedEffect(Unit) {
-        while (true) { pm.capTick = System.currentTimeMillis(); delay(120) }
+        while (true) {
+            pm.capTick = System.currentTimeMillis()
+            // §21 adaptive caption cadence (TV Turbo): 120ms only while a cue
+            // is live or within 1.5s of one (binary-searched, O(log n)); 400ms
+            // in quiet stretches. Fewer state writes on 1-2GB TVs - identical
+            // caption behavior at every boundary (the web engine's discipline).
+            val near = try {
+                val f = pm.subs
+                f != null && (cueAt(f.cues, pm.cur) != null || cueAt(f.cues, pm.cur + 1.5f) != null)
+            } catch (e: Throwable) { true }
+            delay(if (near) 120L else 400L)
+        }
     }
     val capCue = remember(pm.cur, pm.subs, pm.subOffset, pm.capTick) {
         val f = pm.subs ?: return@remember null

@@ -1265,10 +1265,11 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
     ? qaRead(path.join(ROOT, "android-native/app/src/main/java/com/streambox/nativeapp/api/Api.kt"), "utf8") : "";
   if (!apiC) bad("Api.kt missing - response cache cannot be verified");
   else if (/private val respCache/.test(apiC) && /RESP_TTL_MS/.test(apiC) &&
-           /respCache\[path\]\?\.let \{ if \(now - it\.at < RESP_TTL_MS\) return it\.json \}/.test(apiC)) {
-    ok("catalog calls ride the 120s response cache (no double network)");
+           /if \(hit != null && now - hit\.at < RESP_TTL_MS\) return hit\.json/.test(apiC) &&
+           /If-None-Match/.test(apiC) && /code == 304/.test(apiC)) {
+    ok("catalog calls ride the response cache with HTTP revalidation (120s TTL + zero-body 304s - no double network)");
   } else {
-    bad("Api.get must serve repeat calls from respCache within the TTL");
+    bad("Api.get must serve repeat calls from respCache within the TTL and revalidate with ETag/If-None-Match");
   }
 }
 
@@ -1520,9 +1521,10 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
            /cues\.sortedBy \{ it\.s \}/.test(psP) &&
            /fun cueAt\(cues: List<Cue>, t: Float\)/.test(subP) &&
            /suspend fun warmFeedCaches\(/.test(hsP2) &&
-           /while \(paused\(\)\) delay\(3000\)/.test(hsP2) &&
+           /while \(paused\(\)\)/.test(hsP2) &&
+           /Turbo\.budget\(\)\.prefetchItems <= 0\) return@withContext/.test(hsP2) &&
            /warmFeedCaches\(appCtx\) \{ screen is Screen\.Player \}/.test(appP2)) {
-    ok("stutter + nav: timeline scoped, captions binary-searched, tab feeds warm in the background (paused during playback)");
+    ok("stutter + nav: timeline scoped, captions binary-searched, tab feeds warm in the background (paused during playback, TV Turbo stands down)");
   } else {
     bad("playback must keep the timeline in its own recomposition scope, captions must binary-search the sorted cues, and tab feeds must warm in the background (paused while the player owns the screen)");
   }
@@ -1538,7 +1540,7 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
            /val entryEp = \(epBase \+ epNumber\)\.coerceAtLeast\(1\)/.test(psM) &&
            /SkipTimes\.aniSkip\(malEntry, entryEp, d\)/.test(psM) &&
            /LaunchedEffect\(title\.id, title\.type, epSeason, epNumber, routeMal, epBase, if \(dur > 30\) dur\.toInt\(\) else 0\)/.test(psM) &&
-           /IntroDb\.merge\(db, ani, sk, d, d > 30f\)/.test(psM) &&
+           /IntroDb\.merge\(dbA\.await\(\), aniA\.await\(\), skA\.await\(\), d, d > 30f\)/.test(psM) &&
            /fun merge\(/.test(inM) &&
            /fun overlapFrac\(/.test(inM) &&
            /val score: Int/.test(inM)) {
