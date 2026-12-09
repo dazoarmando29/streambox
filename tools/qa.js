@@ -2151,8 +2151,11 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
     // v4: MESSAGE-GATED correction (only on a new measurement - every-tick
     // correction would fight free-run) with the lag EMA capped at 2.0s
     const noYank = /if \(cur != raw\) \{/.test(ck) &&
-      /lag = lag \* 0\.8f \+ lagGuess \* 0\.2f/.test(ck) &&
-      /\(e - cur\)\.coerceIn\(0f, 2\.0f\)/.test(ck) &&
+      /lag = lag \* 0\.6f \+ lagGuess \* 0\.25f/.test(ck) &&
+      // v6: the native bridge reports near-real-time (250ms throttle) - the
+      // believable transport lag is tiny; the web's 2.0s cap let a cold-start
+      // overshoot learn itself as permanent caption lead
+      /\(e - cur\)\.coerceIn\(0f, 0\.35f\)/.test(ck) &&
       /val target = cur \+ lag/.test(ck) &&
       /e \+= innov \* 0\.3f/.test(ck) &&
       /never a yank/.test(ck) &&
@@ -2162,7 +2165,7 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
       /rateEst = 0f/.test(ck) && /rateN = 0/.test(ck) &&
       /fun snap\(pos: Float\)/.test(ck) &&
       /capClock\.snap\(target\)/.test(psCk); // the app's own seeks snap too
-    const truth = /if \(paused \|\| seeking \|\| at == 0L\)/.test(ck) &&
+    const truth = /if \(paused \|\| seeking \|\| est < 0f\)/.test(ck) &&
       /paused = !playing/.test(psCk) &&
       /seeking = scrub >= 0f \|\| pendingSeek >= 0f/.test(psCk);
     const wired = /capClock\.now\(/.test(psCk) &&
