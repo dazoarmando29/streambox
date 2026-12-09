@@ -314,12 +314,16 @@
         persisted - a stall may lighten playback but never pins a viewer
         below HD forever), one honest note, and an unknown ladder is a
         clean no-op
-    79 the Crisp picture pass (0.75): always-on perceptual sharpening +
-        vividness - an SVG unsharp convolve and a CSS filter injected as
-        STYLE ONLY into the page and its same-origin player frames (the
-        0.45/0.46 lesson: provider player JS bodies are NEVER touched).
-        It stands down while the slow-network autopilot owns the pipeline
-        and never carries unreported quality claims (qa 26)
+    79 the Crisp picture pass (0.75): perceptual sharpening + vividness -
+        an SVG unsharp convolve and a CSS filter injected as STYLE ONLY into
+        the page and its same-origin player frames (the 0.45/0.46 lesson:
+        provider player JS bodies are NEVER touched). Level is policy, not
+        default (0.272): the per-frame convolve is BOOST-only on phones and
+        never runs on TV (it was an amplifier for the stutter class), the
+        everyday pass is the cheap color filter, and slow/Turbo sessions
+        spend zero GPU on the picture. It stands down while the slow-network
+        autopilot owns the pipeline and never carries unreported quality
+        claims (qa 26)
     80 the next-episode warm start (0.75): the VidBolt embed page
         prefetches into the shim cache ONCE per episode after 45s of
         stable playback - never on slow sessions (the line belongs to the
@@ -353,7 +357,8 @@
         transition wedges the video SURFACE itself and no WebView rebuild
         can revive it. TV never switches modes (phones keep it), every heal
         restores the panel mode first, every load re-arms the play nudges +
-        the user's mute state + the Crisp level (a heal reload used to land
+        the user's mute state + the PicturePass Crisp level (a heal reload
+        used to land
         silent and stay paused), a muted-under-us video is restored
         continuously, and repeated 1s frame gaps (jank) lighten the stream
         BEFORE the death spiral
@@ -1281,10 +1286,12 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
            /'video:fps'/.test(psM) &&
            /preferredDisplayModeId = pick\.getModeId\(\)/.test(psM) &&
            /refresh is an INTEGER multiple/.test(psM) &&
+           /abs\(fps - matchFps\) < 0\.5f/.test(psM) &&
+           /pick\.getModeId\(\) == matchModeActive/.test(psM) &&
            /preferredDisplayModeId = 0/.test(psM)) {
-    ok("motion clarity: content fps measured and matched to an integer-multiple display mode, restored on exit");
+    ok("motion clarity: content fps measured and matched to an integer-multiple display mode ONCE per real content rate (a repeat report or an already-requested mode never re-runs the transition), restored on exit");
   } else {
-    bad("motion clarity requires the rVFC fps sampler + preferredDisplayModeId matching + restore-on-exit");
+    bad("motion clarity requires the rVFC fps sampler + preferredDisplayModeId matching + restore-on-exit + the one-shot guards (same content rate or same requested mode must never re-apply the window write)");
   }
 }
 
@@ -1751,7 +1758,7 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
            /filter:url\(#sbCrispF\)/.test(psC79) &&
            /crispAll\(\);/.test(psC79) &&
            /slow: function\(on\)\{ window\.__sbSlow = !!on; crispAll\(\); \}/.test(psC79)) {
-    ok("Crisp picture pass: always-on SVG sharpen + vividness injected as style into the page and its same-origin frames, standing down during slow-network recovery");
+    ok("Crisp picture pass: SVG sharpen + vividness injected as style into the page and its same-origin frames (convolve = PicturePass policy: BOOST-only phones, never TV), standing down during slow-network recovery");
   } else {
     bad("the Crisp picture pass (0.75) must be STYLE-ONLY (SVG convolve filter + CSS, never a provider JS body), reach the page and its same-origin frames, and stand down while the slow-network autopilot owns the pipeline");
   }
@@ -1823,6 +1830,16 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
 {
   const psF = fs.existsSync(psPath) ? qaPlayer(psPath) : "";
   const psRaw = fs.existsSync(psPath) ? qaRead(psPath, "utf8") : "";
+  // 0.272 re-anchor (micro-stutter audit): the Crisp level command moved
+  // from a hardcoded "(if (big) 1 else 2)" to the deterministic PicturePass
+  // policy (convolve = BOOST-only phones, never TV, 0 under Turbo/slow), the
+  // level is baked into the hook at injection (a +2500ms one-shot that misses
+  // hook readiness used to leave the full per-frame convolve running all
+  // session on TV), and the display-mode switch is one write per real content
+  // rate (a repeated fps report must never re-run the visible transition).
+  const ppPath = path.join(ROOT, "android-native/app/src/main/java/com/streambox/nativeapp/playback/PicturePass.kt");
+  const pp = fs.existsSync(ppPath) ? qaRead(ppPath) : "";
+  const ppTest = fs.existsSync(path.join(ROOT, "android-native/app/src/test/java/com/streambox/nativeapp/playback/PicturePassTest.kt"));
   if (!psF || !psRaw) bad("PlayerScreen.kt missing - the freeze-class rules cannot be verified");
   else {
     const restores = (psF.match(/restoreDisplayRate\(ctx\)/g) || []).length;
@@ -1832,11 +1849,17 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
         /LaunchedEffect\(loadGen\)/.test(psF) &&
         /__sbUserMuted/.test(psRaw) &&
         /video:jank/.test(psRaw) &&
-        /crispMode\(" \+ \(if \(big\) 1 else 2\)/.test(psF) &&
+        /crispMode\(" \+ com\.streambox\.nativeapp\.playback\.PicturePass\.level\(big, fluidMode, com\.streambox\.nativeapp\.perf\.Turbo\.current\(\), slowSession\)/.test(psF) &&
+        /window\.__sbCrispLvl=" \+ lvl \+ ";" \+ SB_HOOK/.test(psF) &&
+        pp && /big -> 1/.test(pp) && /fluid == FluidMotion\.Profile\.BOOST -> 2/.test(pp) &&
+        /turbo == Turbo\.Profile\.TURBO -> 0/.test(pp) &&
+        ppTest &&
+        /abs\(fps - matchFps\) < 0\.5f/.test(psF) &&
+        /pick\.getModeId\(\) == matchModeActive/.test(psF) &&
         /Date\.now\(\) - \(window\.__sbFrameAt \|\| 0\) > 2500/.test(psRaw)) {
-      ok("freeze class stays dead: TV never switches display modes, heals restore the panel mode, loads re-arm nudges + mute state + Crisp, and jank lightens the stream before the spiral");
+      ok("freeze class stays dead: TV never switches display modes (one switch per real content rate, never re-applied), heals restore the panel mode, loads re-arm nudges + mute state + the PicturePass Crisp level (convolve = BOOST-only phones, never TV, baked into the hook), and jank lightens the stream before the spiral");
     } else {
-      bad("the mid-playback DISPLAY MODE switch wedges TV video surfaces (0.78) - TV must never switch modes (phones keep it), every heal must restoreDisplayRate first, every load must re-arm the play nudges/user mute/Crisp level, muted-under-us must self-restore, and jank (repeated 1s frame gaps) must lighten the stream");
+      bad("the mid-playback DISPLAY MODE switch wedges TV video surfaces (0.78) - TV must never switch modes (phones keep it, one window write per real content rate, a repeat fps report must never re-apply), every heal must restoreDisplayRate first, every load must re-arm the play nudges/user mute/Crisp level (PicturePass policy: convolve BOOST-only phones, never TV, 0 under Turbo/slow, baked into the hook at injection), muted-under-us must self-restore, and jank (repeated 1s frame gaps) must lighten the stream");
     }
   }
 }
