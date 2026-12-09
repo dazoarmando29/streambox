@@ -10,6 +10,14 @@ Date: 2026-12-09 · 0.270 RC · All results real; physical hardware **PENDING**.
 | Watch Party parity | **26/26** |
 | `assembleDebug` + `assembleRelease` (R8) | **BUILD SUCCESSFUL** |
 
+## Emulator benchmark (Google TV, API 36 x86_64 — REAL runs, clean installs, 5 cold starts, median + tail)
+| | 0.260 (debug 20.08MB) | 0.271 (R8 2.97MB) | Change |
+|---|---|---|---|
+| Cold start median | 2470ms | **702ms** | **−72%** |
+| Cold start range | 2398–2559ms | **680–717ms** | tight on both |
+| Memory (TOTAL) | 176.4MB | **75.2MB** | **−57%** |
+Raw samples preserved in NATIVE-BEFORE-AFTER-PERFORMANCE-REPORT.md. Emulator ≠ physical TV; physical rows below remain PENDING.
+
 Playback stability guarantees re-verified after the perf changes: reload budget intact (claimHardRecovery pins), subtitle clock v6 untouched, never-auto-mute intact, adopt-provider-episode single door intact.
 
 ## Physical Android TV validation (§25) — PENDING, protocol ready
@@ -18,7 +26,7 @@ Scenarios: cold launch, warm launch, empty/warm cache browsing, rapid D-pad, con
 Record with **Macrobenchmark/Perfetto/ADB** + the in-app `Perf` export (median + p95, never best-of). Watchlist: no audio disappearance, no subtitle desync, no reload loops, no resume regressions, no crashes/leaks.
 
 ## APK
-`app-release.apk` — **2.97 MB** (was 20.07MB), SHA-256 **F89CAB666A09CD2F74E55DF60F868E8E627F672877A5C1A09B77DFCE69EA452A** (local RC build; the CI release publishes its own checksum).
+`streambox-native.apk` (native-v0.271, CI = `:app:assembleRelease`) — **2.97 MB**, sha256 `D28E7D01…` (full checksum on the release). Note: releases ≤0.270 shipped `assembleDebug` (20.08MB) — the pipeline fix is P-01b in the audit.
 
 ## Remaining limitations
 - Device latency targets (startup/D-pad/first-frame) unmeasured until hardware runs — marked PENDING everywhere, never estimated.
