@@ -1,0 +1,55 @@
+﻿  ok   welcome carries proto: 2 and minted identity (fetch path)
+  ok   room snapshot carries wait policy + gate/hold fields and participant pstate
+  ok   coordinated episode transition: readiness-gated two-phase gate
+  ok   stale sessions bounce and only the latest session is actionable
+  ok   wait-for-everyone: a buffering participant holds the room, recovery releases it
+  ok   hold timeout releases on the alarm with a hold_released notice
+  ok   playback buffer action tracks the participant and holds in wait-for-everyone mode
+  ok   host override: play or seek during a pending transition starts the room now
+  ok   stale-sv readiness is ignored; sync_report rides the pstate channel
+  ok   settings clamp the timeouts and switching to move releases the hold
+  ok   end: the host who ends the room also receives room_ended
+  ok   heartbeat-only traffic keeps the seat alive; silence still counts as gone
+  ok   passwords are hashed per-room, never stored or compared in plaintext
+  ok   pstate has its own limiter: over-limit reports drop silently
+  ok   sync_report has its own limiter and clamps invalid positions leniently
+  ok   media: intended version reaches joiners, guests denied, survives content changes
+  ok   media values are opaque provider identifiers; garbage collapses to a rejection
+  ok   co-host gates: promotion grants control, demotion removes it, co-hosts cannot kick co-hosts
+  ok   granular guest permissions gate each action class (seek denied / episode granted)
+  ok   requests: approval pauses the room server-side; episode moves are broadcast-only
+  FAIL queue: suggest + vote + host approval becomes the canonical episode (server-side)
+       Expected values to be strictly equal:
++ actual - expected
+
++ 'not_found'
+- 'unauthorized'
++ actual - expected
+
++ 'not_found'
+  FAIL locked rooms reject fresh joins but a resume token still reattaches
+       Expected values to be strictly equal:
+
+true !== 'p45'
+
+
+true !== 'p45'
+
+  FAIL intermission: pauses with a countdown, guests blocked, auto-resumes on the alarm
+       seconds clamped to the floor
+    at file:///C:/Users/Dazzo/Documents/Default%20Project/sb-native-ref/backend/test-party-parity.mjs:819:10
+    at async runAll (file:///C:/Users/Dazzo/Documents/Default%20Project/sb-native-ref/backend/test-party-parity.mjs:135:7)
+    at async file:///C:/Users/Dazzo/Documents/Default%20Project/sb-native-ref/backend/test-party-parity.mjs:916:1
+  FAIL chat carries replyTo/spoiler/pos (validated, additive)
+       Expected values to be strictly equal:
++ actual - expected
+
++ undefined
+- 'm1'
++ actual - expected
+
++ undefined
+  ok   reactions broadcast with message identity; muted blocked; over-limit dropped silently
+  ok   snapshot carries the v2.1 layer (media/cohosts/perms/locked/queue/requests/intermission + roles)
+
+22 passed, 4 failed

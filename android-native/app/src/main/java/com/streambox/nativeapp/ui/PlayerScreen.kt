@@ -2129,31 +2129,48 @@ fun PlayerScreen(
                     pm.stallStep = 2
                     if (!pm.muted) cmd("window.__sb && window.__sb.mute(false)")
                     restoreDisplayRate(ctx)
-                    load(startAt = pm.cur)
+                    // source reloads draw from the SHARED hard-recovery
+                    // budget (§7): never a reload loop while a stall persists
+                    if (StabilityGuard.claimHardRecovery(now, 20_000L)) load(startAt = pm.cur)
                 }
                 else -> {
                     pm.stallStep = 0
                     enterSlow()
                     restoreDisplayRate(ctx)
-                    pm.webGen += 1
+                    // rebuild ONLY on the shared budget; spent budget settles
+                    // for the cheap nudge path instead of another rebuild
+                    if (StabilityGuard.claimHardRecovery(now, 10_000L)) {
+                        pm.webGen += 1
+                    } else {
+                        pm.playing = true
+                        cmd("window.__sb && window.__sb.play()")
+                    }
                 }
             }
         }
     }
     // Frame-gap signal ("video:stall" from the hook: frames stopped for
-    // 5s while the element was unpaused) - straight to the heavy steps.
+    // 5s while the element was unpaused) - straight to the heavy steps,
+    // which draw from the SHARED hard-recovery budget (§7): a persistent
+    // frame gap must never turn into a reload loop.
     LaunchedEffect(pm.stallKick) {
         if (pm.stallKick == 0 || !pm.playing || pm.showThanks || pm.mirror == "hls") return@LaunchedEffect
+        val now = System.currentTimeMillis()
         enterSlow()
         if (pm.stallStep == 0) {
             pm.stallStep = 2
             if (!pm.muted) cmd("window.__sb && window.__sb.mute(false)")
             restoreDisplayRate(ctx)
-            load(startAt = pm.cur)
+            if (StabilityGuard.claimHardRecovery(now, 20_000L)) load(startAt = pm.cur)
         } else {
             pm.stallStep = 0
             restoreDisplayRate(ctx)
-            pm.webGen += 1
+            if (StabilityGuard.claimHardRecovery(now, 10_000L)) {
+                pm.webGen += 1
+            } else {
+                pm.playing = true
+                cmd("window.__sb && window.__sb.play()")
+            }
         }
     }
     // Render-process recovery reopen (0.74): a rebuilt WebView (from

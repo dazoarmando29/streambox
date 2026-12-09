@@ -632,6 +632,12 @@ object StabilityGuard {
     private const val KICK_COOLDOWN_MS = 300_000L
     private const val RESTART_COOLDOWN_MS = 900_000L
     private const val RESTART_MAX_PER_HOUR = 3
+    /** Shared hard-recovery budget (source reloads + WebView rebuilds, §7):
+        one bucket for every path, per-kind spacing on top. */
+    private const val HARD_MAX_PER_HOUR = 8
+    private var coolHard = 0L
+    private var hardHour = 0
+    private var hardHourN = 0
     /** Event-driven nudges (focus/route) keep their own spacing so an
         event can always reach the player. */
     private const val NUDGE_EVENT_MS = 30_000L
@@ -641,7 +647,30 @@ object StabilityGuard {
 
     private fun coolOk(last: Long, cd: Long, now: Long): Boolean = now - last >= cd
 
+    /** ONE bounded budget for everything that reloads the source or rebuilds
+        the WebView (§7: "never execute overlapping retries", "bounded retry
+        budgets"). The guard's L4 restart and the stall watchdog's heavy steps
+        SHARE this bucket - two recovery paths can never loop together (the
+        "repeatedly reloads the streaming server" failure class). Returns
+        false when the budget is spent: the caller must settle for a cheap
+        nudge instead of another reload. Pure logic - unit-tested. */
+    @Synchronized
+    fun claimHardRecovery(now: Long, minGapMs: Long): Boolean {
+        if (!coolOk(coolHard, minGapMs, now)) return false
+        val hour = (now / 3_600_000L).toInt()
+        if (hour != hardHour) {
+            hardHour = hour
+            hardHourN = 0
+        }
+        if (hardHourN >= HARD_MAX_PER_HOUR) return false
+        coolHard = now
+        hardHourN += 1
+        return true
+    }
+
     private fun restartAllowed(now: Long): Boolean {
+        // L4 restarts keep their own 15-minute cooldown AND 3/hour cap on top
+        // of the shared hard-recovery bucket (§7: bounded budgets, no loops)
         if (!coolOk(coolRestart, RESTART_COOLDOWN_MS, now)) return false
         val hour = (now / 3_600_000L).toInt()
         if (hour != restartHour) {
@@ -649,6 +678,7 @@ object StabilityGuard {
             restartHourN = 0
         }
         if (restartHourN >= RESTART_MAX_PER_HOUR) return false
+        if (!claimHardRecovery(now, RESTART_COOLDOWN_MS)) return false
         coolRestart = now
         restartHourN += 1
         return true
