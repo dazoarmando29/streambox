@@ -1454,6 +1454,12 @@ private class PlayerMem(
     // which episode the loaded subtitle file belongs to (0.94: a new episode
     // must never inherit the previous episode's file)
     var subsFor by mutableStateOf("")
+    // 0.273 chain-first subtitles: [subsChainTried] = the auto-match chain
+    // had its chance for this episode; [subsAutoDone] = the caption question
+    // is resolved (chain win, provider fallback, or the user chose one).
+    // The provider-track fallback waits for BOTH before ever speaking.
+    var subsChainTried by mutableStateOf(false)
+    var subsAutoDone by mutableStateOf(false)
     // wall clock of the last timeupdate (bridge thins to ~4Hz; the caption
     // lookup extrapolates between updates so text never lands late)
     var curAt by mutableLongStateOf(0L)
@@ -1729,7 +1735,7 @@ fun PlayerScreen(
     // the stream before the viewer ever feels a stall.
     // Next-episode warm start (0.75): one embed-page prefetch per episode.
 
-    fun setSub(name: String, lang: String, cues: List<Cue>) {
+    fun setSub(name: String, lang: String, cues: List<Cue>, manual: Boolean = true) {
         if (cues.isEmpty()) {
             pm.subMsg = "Couldn't read that file - is it .srt or .vtt?"
             return
@@ -1741,8 +1747,12 @@ fun PlayerScreen(
         pm.subMsg = "Loaded " + cues.size + " lines."
         // A manual file on a K-drama stands the VidBolt auto-pick down (the
         // clear of the provider captions rides the subs watcher below -
-        // cmd() lives further down this body).
-        pm.koManual = true
+        // cmd() lives further down this body). 0.273: only a REAL user choice
+        // counts as manual - the chain's auto-match must never stand the
+        // K-drama Tagalog AUDIO pick down (that gate reads koManual).
+        if (manual) pm.koManual = true
+        // Any real file resolves the auto-selection question (0.273).
+        pm.subsAutoDone = true
     }
 
     val pickSub = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1778,7 +1788,7 @@ fun PlayerScreen(
     // The provider's OWN subtitle file rendered through OUR overlay: the
     // exact player text/timing, our styled pill, floating with the bar -
     // the "use the anipm subtitles" request (0.93).
-    fun loadProviderIntoOurs(label: String, url: String) {
+    fun loadProviderIntoOurs(label: String, url: String, manual: Boolean = true) {
         val forEp = "${pm.epSeason}/${pm.epNumber}"
         scope.launch {
             val text = withContext(Dispatchers.IO) {
@@ -1789,7 +1799,7 @@ fun PlayerScreen(
             if (text != null) {
                 val cues = Subs.parse(text)
                 if (cues.isNotEmpty()) {
-                    setSub(label.ifEmpty { "Provider track" }, pm.anipmLang.uppercase(), cues)
+                    setSub(label.ifEmpty { "Provider track" }, pm.anipmLang.uppercase(), cues, manual = manual)
                     return@launch
                 }
             }
@@ -2897,14 +2907,8 @@ fun PlayerScreen(
     }
     LaunchedEffect(pm.showSubs, pm.wyzLang, title.id, pm.epSeason, pm.epNumber, pm.bsTick) {
         if (pm.showSubs) {
-            // K-dramas ride the provider's own English subtitles (0.64):
-            // our Wyzie/TSDB/BetaSeries chain never runs over them.
-            if (pm.contentLang == "ko") {
-                pm.wyzItems = listOf()
-                pm.wyzBusy = false
-                pm.subMsg = "K-Dramas use the provider's own English subtitles - not our chain."
-                return@LaunchedEffect
-            }
+            // 0.273: every server searches the chain (K-dramas included -
+            // the provider tracks stay listed as the fallback/alternative).
             pm.wyzBusy = true
             pm.subMsg = ""
             val (note, items) = fetchSubChain()
@@ -2920,77 +2924,88 @@ fun PlayerScreen(
 
     // Per-episode memory: restore the last URL-backed subtitle pick when the
     // episode opens (website behavior). A manual local file can't be re-read
-    // after a restart, so only chain picks persist. Movies + TV shows with
-    // no saved pick AUTO-LOAD the chain's first hit (0.35 request) - captions
-    // on from the first frame without opening the Subs sheet. Anime keeps
-    // its embed's own captioning (a Faulconer dub has no business carrying
-    // forced English text).
+    // after a restart, so only chain picks persist. 0.273 (real-hardware
+    // request): EVERY subbed server auto-matches the chain like CineSrc -
+    // anime on ani.pm and K-dramas on VidBolt included. The provider's own
+    // tracks stay one tap away in the Subs sheet and act as the FALLBACK
+    // when the chain finds nothing (the provider-track watcher below). Only
+    // a DUB keeps the embed's own captioning by default: a dub re-writes
+    // the script, so a chain file timed to the original audio would show
+    // lines nobody is speaking (the 0.35 rule, kept for dubs only).
     LaunchedEffect(title.id, pm.epSeason, pm.epNumber) {
         // a NEW episode must never inherit the previous episode's file (0.94)
         if (pm.subsFor != "${pm.epSeason}/${pm.epNumber}") {
             pm.subs = null
             pm.subsOwn = true
+            pm.subsChainTried = false
+            pm.subsAutoDone = false
         }
-        // K-dramas ride the provider's own English subtitles (0.64): our
-        // chain never auto-loads or restores over them.
-        if (pm.contentLang == "ko") return@LaunchedEffect
-        val pick = withContext(Dispatchers.IO) {
-            runCatching { Store.subPick(ctx, title.type, title.id, pm.epSeason, pm.epNumber) }.getOrNull()
-        }
-        if (pick != null) {
-            val text = withContext(Dispatchers.IO) {
-                runCatching { Wyz.fetchFile(pick.url) }.getOrNull()
+        try {
+            // A DUB keeps the embed's own captioning - the provider-track
+            // fallback below owns the pick for this episode.
+            if (pm.anipmLang == "dub") return@LaunchedEffect
+            val pick = withContext(Dispatchers.IO) {
+                runCatching { Store.subPick(ctx, title.type, title.id, pm.epSeason, pm.epNumber) }.getOrNull()
             }
-            if (text != null && pm.subs == null) {
-                setSub(pick.name, pick.lang, Subs.parse(text))
-                return@LaunchedEffect
+            if (pick != null) {
+                val text = withContext(Dispatchers.IO) {
+                    runCatching { Wyz.fetchFile(pick.url) }.getOrNull()
+                }
+                if (text != null && pm.subs == null) {
+                    setSub(pick.name, pick.lang, Subs.parse(text), manual = false)
+                    return@LaunchedEffect
+                }
             }
-        }
-        if (pm.subs != null) return@LaunchedEffect
-        // SMART PICK (0.230): popularity is NOT proof of compatibility. A
-        // file timed for a different cut (recap in/out, logo, ad breaks) is
-        // the "one step faster / one step slower" class - validate up to 3
-        // candidates against the REAL video duration and keep the most
-        // plausible one; downloads only break ties. Invalid files fall
-        // through to the next candidate automatically.
-        val cands = fetchSubChain().second
-        if (cands.isEmpty()) return@LaunchedEffect
-        var bestUrl = ""
-        var bestName = ""
-        var bestLang = ""
-        var bestCues: List<com.streambox.nativeapp.api.Cue>? = null
-        var bestScore = -1f
-        var used = 0
-        for (cand in cands) {
-            if (used >= 3 || bestScore >= 1f) break
-            used++
-            val text = withContext(Dispatchers.IO) {
-                runCatching { Wyz.fetchFile(cand.url) }.getOrNull()
-            } ?: continue
-            val cues = Subs.parse(text)
-            if (!usable(cues)) continue
-            val score = quality(cues, pm.dur) +
-                (cand.downloads.coerceAtMost(100000) / 1000000f) // tiebreak only
-            if (score > bestScore) {
-                bestScore = score
-                bestCues = cues
-                bestUrl = cand.url
-                bestName = cand.release
-                bestLang = cand.display.ifEmpty { pm.wyzLang.uppercase() }
+            if (pm.subs != null) return@LaunchedEffect
+            // SMART PICK (0.230): popularity is NOT proof of compatibility. A
+            // file timed for a different cut (recap in/out, logo, ad breaks) is
+            // the "one step faster / one step slower" class - validate up to 3
+            // candidates against the REAL video duration and keep the most
+            // plausible one; downloads only break ties. Invalid files fall
+            // through to the next candidate automatically.
+            val cands = fetchSubChain().second
+            if (cands.isEmpty()) return@LaunchedEffect
+            var bestUrl = ""
+            var bestName = ""
+            var bestLang = ""
+            var bestCues: List<com.streambox.nativeapp.api.Cue>? = null
+            var bestScore = -1f
+            var used = 0
+            for (cand in cands) {
+                if (used >= 3 || bestScore >= 1f) break
+                used++
+                val text = withContext(Dispatchers.IO) {
+                    runCatching { Wyz.fetchFile(cand.url) }.getOrNull()
+                } ?: continue
+                val cues = Subs.parse(text)
+                if (!usable(cues)) continue
+                val score = quality(cues, pm.dur) +
+                    (cand.downloads.coerceAtMost(100000) / 1000000f) // tiebreak only
+                if (score > bestScore) {
+                    bestScore = score
+                    bestCues = cues
+                    bestUrl = cand.url
+                    bestName = cand.release
+                    bestLang = cand.display.ifEmpty { pm.wyzLang.uppercase() }
+                }
             }
-        }
-        val cues = bestCues
-        if (cues != null && pm.subs == null) {
-            setSub(bestName, bestLang, cues)
-            if (bestScore < 0.5f) {
-                pm.subMsg = "This file may be a different cut - tap Sync This Line if lines lead or lag."
+            val cues = bestCues
+            if (cues != null && pm.subs == null) {
+                setSub(bestName, bestLang, cues, manual = false)
+                if (bestScore < 0.5f) {
+                    pm.subMsg = "This file may be a different cut - tap Sync This Line if lines lead or lag."
+                }
+                // Remember it as THIS episode's pick so reopening restores the
+                // same file instead of spending the chain again.
+                Store.saveSubPick(
+                    ctx, title.type, title.id, pm.epSeason, pm.epNumber,
+                    SubPick(bestUrl, bestName, bestLang),
+                )
             }
-            // Remember it as THIS episode's pick so reopening restores the
-            // same file instead of spending the chain again.
-            Store.saveSubPick(
-                ctx, title.type, title.id, pm.epSeason, pm.epNumber,
-                SubPick(bestUrl, bestName, bestLang),
-            )
+        } finally {
+            // Win, lose, or stand down: the provider-track fallback may now
+            // speak - and never a moment before (0.273 single door).
+            pm.subsChainTried = true
         }
     }
 
@@ -3006,6 +3021,42 @@ fun PlayerScreen(
         // the overlay floats with the bar and wears the styled pill
         if (pm.subs != null && pm.subsOwn && pm.mirror == "anipm" && pm.anipmSubIdx < 0) {
             cmd("window.__sb && window.__sb.subs(false)")
+        }
+    }
+
+    // Provider-track FALLBACK (0.273): the chain had its chance and found
+    // nothing (or this episode is a DUB) - THEN and only then the provider's
+    // own English track becomes the caption. Runs as a watcher so it also
+    // covers the race where the embed published its tracks before the chain
+    // search finished; a user pick (subsAutoDone) silences it for good.
+    LaunchedEffect(pm.subsChainTried, pm.subs, pm.vbSubs, pm.anipmSubLabels, pm.anipmSubUrls, pm.anipmLang) {
+        if (!pm.subsChainTried || pm.subs != null || pm.subsAutoDone || pm.koManual) return@LaunchedEffect
+        if (pm.mirror == "anipm") {
+            // their exact subtitle file through OUR styled overlay - the
+            // file URL the shell strips is the one we kept (0.273: parsed
+            // by the same clean pipeline as every other server).
+            val urls = pm.anipmSubUrls
+            val eng = urls.entries.firstOrNull {
+                Regex("eng|english", RegexOption.IGNORE_CASE).containsMatchIn(it.key)
+            } ?: urls.entries.firstOrNull()
+            if (eng != null && eng.value.startsWith("http")) {
+                pm.subsAutoDone = true
+                loadProviderIntoOurs(eng.key, eng.value, manual = false)
+            }
+            // no fetchable file: the embed's own in-frame caption (if any)
+            // is what exists - never invented over it.
+        } else if (pm.mirror == "vidbolt" && pm.contentLang == "ko") {
+            val en = pm.vbSubs.firstOrNull {
+                val l = it.first.lowercase()
+                l.contains("english") || l == "eng" || l == "en" ||
+                    l.startsWith("en-") || l.startsWith("en ")
+            }
+            if (en != null) {
+                pm.subsAutoDone = true
+                pm.koSubCmd = en.second
+                pm.vbSubSel = en.second
+                cmd("window.__sb && window.__sb.vbsub('" + en.second.replace("'", "") + "')")
+            }
         }
     }
 
@@ -3730,17 +3781,12 @@ fun PlayerScreen(
                                         }
                                         pm.anipmSubLabels = labels.distinct()
                                         if (urls.isNotEmpty()) pm.anipmSubUrls = urls
-                                        // THE anime subtitles, our style: the provider's own
-                                        // English track becomes the default caption when we have
-                                        // nothing loaded (matches the anime exactly)
-                                        if (pm.subs == null && pm.subsOwn) {
-                                            val eng = urls.entries.firstOrNull {
-                                                Regex("eng|english", RegexOption.IGNORE_CASE).containsMatchIn(it.key)
-                                            } ?: urls.entries.firstOrNull()
-                                            if (eng != null && eng.value.startsWith("http")) {
-                                                loadProviderIntoOurs(eng.key, eng.value)
-                                            }
-                                        }
+                                        // 0.273: the chain-first auto-match
+                                        // owns the default caption; this
+                                        // handler only RECORDS the real
+                                        // tracks. The provider-track
+                                        // FALLBACK watcher picks theirs when
+                                        // the chain found nothing (or a dub).
                                     }
                                     "anipm:lang" -> {
                                         val l = o.optString("lang").lowercase()
@@ -3855,16 +3901,11 @@ fun PlayerScreen(
                                                 pm.vbAudioSel = au.second
                                                 cmd("window.__sb && window.__sb.vbaudio('" + au.second.replace("'", "") + "')")
                                             }
-                                            val en = pm.vbSubs.firstOrNull {
-                                                val l = it.first.lowercase()
-                                                l.contains("english") || l == "eng" || l == "en" ||
-                                                    l.startsWith("en-") || l.startsWith("en ")
-                                            }
-                                            if (en != null && pm.koSubCmd != en.second) {
-                                                pm.koSubCmd = en.second
-                                                pm.vbSubSel = en.second
-                                                cmd("window.__sb && window.__sb.vbsub('" + en.second.replace("'", "") + "')")
-                                            }
+                                            // 0.273: the SUBTITLE pick moved
+                                            // to the provider-track fallback
+                                            // watcher (chain-first) - this
+                                            // block keeps only the Tagalog
+                                            // AUDIO default above.
                                         }
                                     }
                                     "anipm:autoplay" -> {
@@ -5110,6 +5151,7 @@ fun PlayerScreen(
                                 ) {
                                     pm.anipmSubIdx = -1
                                     pm.subsOwn = true // player captions off - ours shows again
+                                    pm.subsAutoDone = true // the user chose - no auto-pick may speak
                                     cmd("window.__sb && window.__sb.subs(false)")
                                 }
                                 Spacer(modifier = Modifier.height(6.dp))
@@ -5122,6 +5164,7 @@ fun PlayerScreen(
                                         big = big,
                                     ) {
                                         pm.anipmSubIdx = i
+                                        pm.subsAutoDone = true // the user chose - no auto-pick may speak
                                         val pu = pm.anipmSubUrls[lbl]
                                         if (pu != null && pu.startsWith("http")) {
                                             // their exact subtitle file, OUR styled overlay
@@ -5153,6 +5196,7 @@ fun PlayerScreen(
                                     pm.koManual = true
                                     pm.vbSubSel = "-1"
                                     pm.subsOwn = true // player captions off - ours shows again
+                                    pm.subsAutoDone = true // the user chose - no auto-pick may speak
                                     cmd("window.__sb && window.__sb.vbsub(-1)")
                                 }
                                 Spacer(modifier = Modifier.height(6.dp))
@@ -5168,6 +5212,7 @@ fun PlayerScreen(
                                         pm.koManual = true
                                         pm.vbSubSel = value
                                         pm.subsOwn = false // their track renders in-frame
+                                        pm.subsAutoDone = true // the user chose - no auto-pick may speak
                                         cmd("window.__sb && window.__sb.vbsub('" + value.replace("'", "") + "')")
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
