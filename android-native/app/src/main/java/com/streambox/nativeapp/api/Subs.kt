@@ -91,11 +91,33 @@ data class WyzItem(
     val url: String,
 )
 
-/** SRT/VTT parsing + Wyzie search - same behavior as the website's Subs
-    panel (promo-banner cues stripped, tags stripped, open-VTT tolerated). */
+/** SRT/VTT/ASS parsing + Wyzie search - same behavior as the website's Subs
+    panel (promo-banner cues stripped, tags stripped, open-VTT tolerated).
+    0.273: universal cue hygiene (cleanText) + real ASS/SSA support - the
+    provider track files carry ASS override blocks ({\an7}, {\i1}, {\k20}...)
+    and some are whole .ass files; both used to leak raw or fail entirely. */
 object Subs {
     private val PROMO = Regex("wyzie\\.io|unlock every source|ad-free subs", RegexOption.IGNORE_CASE)
     private val TS = Regex("(\\d{1,2}:)?\\d{1,2}:\\d{2}[.,]\\d{1,3}\\s*-->\\s*(\\d{1,2}:)?\\d{1,2}:\\d{2}[.,]\\d{1,3}")
+    // ASS/SSA override blocks: {\an7} {\i1} {\k20} {\pos(1,2)} {\r} etc.
+    private val OVERRIDE = Regex("\\{\\\\[^}]*\\}")
+    // stray backslash escapes left after block removal (\N handled first)
+    private val ESCAPE = Regex("\\\\[A-Za-z]+")
+    // SRT/VTT inline tags: <i>, <b>, <font color="#fff">, <c.white>, <v Name>
+    private val TAGS = Regex("<[^>]*>")
+
+    /** Cue text hygiene (0.273): the SAME text for every server and every
+        format - ASS override codes never render literally, ASS escapes
+        become real line breaks/spaces, HTML tags disappear. Idempotent. */
+    fun cleanText(raw: String): String {
+        var t = raw
+        t = OVERRIDE.replace(t, "")
+        t = t.replace("\\N", "\n").replace("\\n", "\n").replace("\\h", " ")
+        t = ESCAPE.replace(t, "")
+        t = TAGS.replace(t, "")
+        t = t.replace(Regex("[ \\t]+\\n"), "\n").replace(Regex("\n{3,}"), "\n\n")
+        return t.trim()
+    }
 
     fun parse(text: String): List<Cue> {
         val out = ArrayList<Cue>()
@@ -105,10 +127,13 @@ object Subs {
         var start: Float? = null
         var end: Float? = null
         val buf = ArrayList<String>()
+        // ASS [Events] column map (Format: line may reorder columns); the
+        // spec default is Layer,Start,End,Style,Name,ML,MR,MV,Effect,Text.
+        var assCols = intArrayOf(1, 2, 9)
 
         fun push() {
             if (start != null && end != null && buf.isNotEmpty()) {
-                val t = buf.joinToString("\n").replace(Regex("<[^>]*>"), "").trim()
+                val t = cleanText(buf.joinToString("\n"))
                 if (t.isNotEmpty() && end!! > start!! && !PROMO.containsMatchIn(t)) {
                     out.add(Cue(start!!, end!!, t))
                 }
@@ -125,6 +150,28 @@ object Subs {
                 ln.isBlank() -> push()
                 Regex("^(NOTE|STYLE|REGION)\\b", RegexOption.IGNORE_CASE).containsMatchIn(ln) -> {
                     while (i + 1 < lines.size && lines[i + 1].isNotBlank()) i++
+                }
+                // ASS/SSA: "Format: Layer, Start, End, ..." maps the columns
+                Regex("^Format:", RegexOption.IGNORE_CASE).containsMatchIn(ln) &&
+                    ln.contains("Start", ignoreCase = true) && ln.contains("Text", ignoreCase = true) -> {
+                    val cols = ln.substringAfter(":").split(",").map { it.trim().lowercase() }
+                    val si = cols.indexOf("start"); val ei = cols.indexOf("end"); val ti = cols.indexOf("text")
+                    if (si >= 0 && ei >= 0 && ti >= 0) assCols = intArrayOf(si, ei, ti)
+                }
+                // ASS/SSA dialogue: times are H:MM:SS.cc (centiseconds) -
+                // toSecs already reads the fraction correctly. The Text
+                // column is LAST and may contain commas.
+                Regex("^Dialogue:", RegexOption.IGNORE_CASE).containsMatchIn(ln) -> {
+                    push()
+                    val lim = assCols[2] + 1
+                    val parts = ln.substringAfter(":").split(",", limit = lim)
+                    if (parts.size > assCols[2]) {
+                        val s = toSecs(parts[assCols[0]])
+                        val e = toSecs(parts[assCols[1]])
+                        start = s; end = e
+                        buf.add(parts[assCols[2]])
+                        push()
+                    }
                 }
                 TS.containsMatchIn(ln) -> {
                     push()

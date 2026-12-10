@@ -1,11 +1,12 @@
-StreamBox Native 0.272 — micro-stutter fixes (from real-hardware report).
+StreamBox Native 0.273 — subtitle compatibility (from real-hardware reports).
 
 What changed (root-caused, all tested):
-- The biggest one: the picture "Crisp" filter was running a full-frame SVG convolution on every video frame — the app's own history already called that shader "an amplifier for the stutter class". It now runs only when you explicitly choose FluidMotion Boost (phones), never on TV, and slow/stalling sessions turn the picture pass off entirely to keep playback smooth. The everyday picture keeps its contrast/vividness pass, which is nearly free.
-- The sharpening level is now baked into the page at load: before this, a slow-loading player page could run the expensive convolution for the whole session (the setting arrived too late and never retried).
-- On phones, the display refresh-rate switch now happens at most once per real content rate — before, a quality change or reload could silently re-run the visible mode transition.
-- Steady small memory churn during playback (subtitle clock / position bookkeeping) is gone.
+- Those literal "{\an7}" codes in subtitles are gone — ASS/SSA override tags, style codes and HTML tags are stripped at parse time, on every server. Subtitle text now shows only text.
+- Real .ass subtitle files now work: anime fansub tracks (and any provider file in that format) parse with correct timing — before, they silently produced no cues and playback fell back to the provider's own captions.
+- Anime (ani.pm) and K-dramas (VidBolt) now get the SAME auto-matched subtitles as CineSrc: duration-validated files matched to your episode, rendered by our own caption engine — that's the direct fix for the "kinda fast" timing you felt (the old default rode the provider's early in-frame clock). Provider tracks stay one tap away in the Audio & Subtitles sheet and remain the automatic fallback when the chain finds nothing.
+- Dubs keep the provider's captions by default (a dub speaks a rewritten script — a sub-timed file would show lines nobody says). Tap any subtitle row to take manual control; auto-selection stands down permanently.
+- K-dramas still default to the Tagalog audio exactly as before.
 
-Verified: 33/33 deterministic tests (4 new), native QA gate 0 failures, Watch Party parity 26/26, both builds green. Full audit with every ruled-out suspect in NATIVE-MICRO-STUTTER-AUDIT.md.
+Verified: 44/44 deterministic tests (11 new subtitle tests), native QA gate 0 failures (one lock re-anchored to the new policy + strengthened, one new lock), Watch Party parity 26/26, both builds green. Details in NATIVE-SUBTITLE-COMPATIBILITY-REPORT.md.
 
-Honest note: the fixes remove real per-frame costs found by auditing the playback path, but the final word is your TV/phone — play one movie and tell me if the micro-stutters are gone. If anything still stutters, the audit lists the three exact questions that will isolate the rest. Rollback: native-v0.271 (settings/history survive via Android backup). Picture note: if you miss the extra sharpness, set Motion to Boost — and set it to Off to remove the picture pass completely.
+Your call to confirm on the TV: play one anime episode and one K-drama — subtitles should be clean text and land with the voices. A constant lead/lag is one tap on "Sync This Line" (remembered per title). Rollback: native-v0.272 (settings/history survive via Android backup).

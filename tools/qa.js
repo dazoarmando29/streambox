@@ -1298,19 +1298,29 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
 /* ---------- 56. K-drama VidBolt defaults ---------- */
 {
   const psK = fs.existsSync(psPath) ? qaPlayer(psPath) : "";
+  // 0.273 RE-ANCHOR (real-hardware request): K-dramas and anime now ride
+  // the SAME auto-matched subtitle chain as every other server (the CineSrc
+  // treatment) - the provider's own tracks became the documented FALLBACK
+  // (chain miss or a dub), not the default. The Tagalog AUDIO default is
+  // unchanged and stays pinned. The old "our chain stays off" pins are
+  // replaced by chain-first + single-door fallback pins (strengthened).
   if (!psK) bad("PlayerScreen.kt missing - K-drama defaults cannot be verified");
   else if (/var contentLang by (?:remember \{ )?mutableStateOf\(title\.lang\)/.test(psK) &&
            /var koManual by (?:remember \{ )?mutableStateOf\(false\)/.test(psK) &&
            /contains\("tagalog", true\)/.test(psK) &&
            /contains\("korean", true\)/.test(psK) &&
            /l\.contains\("english"\) \|\| l == "eng"/.test(psK) &&
-           /if \(contentLang == "ko"\) return@LaunchedEffect/.test(psK) &&
-           /K-Dramas use the provider's own English subtitles/.test(psK) &&
+           /subsChainTried = true/.test(psK) &&
+           /anipmLang == "dub"/.test(psK) &&
+           /subsChainTried, subs, vbSubs, anipmSubLabels/.test(psK) &&
+           /loadProviderIntoOurs\(eng\.key, eng\.value, manual = false\)/.test(psK) &&
+           /setSub\(pick\.name, pick\.lang, Subs\.parse\(text\), manual = false\)/.test(psK) &&
+           /subsAutoDone = true/.test(psK) &&
            /window\.__sb && window\.__sb\.vbaudio\(/.test(psK) &&
            /window\.__sb && window\.__sb\.vbsub\(-1\)/.test(psK)) {
-    ok("K-drama defaults: Tagalog audio (Korean fallback) + VidBolt's own English subs, our chain stays off");
+    ok("K-drama + anime subtitles are chain-first like every server (auto-matched, duration-validated) with the provider's English track as the single-door fallback (chain miss or dub), a tap silences all auto-picks, and the Tagalog audio default is intact");
   } else {
-    bad("K-dramas must default to the Tagalog dub (Korean fallback) and ride VidBolt's English subs - our chain never auto-loads over them (rules read contentLang, never raw title.lang)");
+    bad("subtitles must auto-match the chain on EVERY subbed server (K-drama + anime included) with the provider track only as the fallback after the chain had its turn (subsChainTried gate; a dub keeps embed captions; user picks silence auto-selection via subsAutoDone; the fallback loads through our clean parser) - and K-dramas keep the Tagalog audio default (rules read contentLang, never raw title.lang)");
   }
 }
 
@@ -2281,6 +2291,30 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
   if (mono && stale && bounded)
     ok("caption clock v5 parity: monotonic elapsed time, stale/out-of-order rejection, bounded backward heal (native) - web pin lives in the web repo's QA");
   else bad("CaptionClock.kt must match web capNow v5 (SystemClock.elapsedRealtime deltas, stale-echo rejection, bounded backward creep <=15%/s) - mono=" + mono + " stale=" + stale + " bounded=" + bounded);
+}
+
+/* ---------- 100. subtitle compatibility: one clean pipeline for every server ---------- */
+{
+  const rd = (p) => {
+    try { return require("fs").readFileSync(require("path").join(__dirname, "..", p), "utf8"); }
+    catch (e) { return ""; }
+  };
+  const sub = rd("android-native/app/src/main/java/com/streambox/nativeapp/api/Subs.kt");
+  const subTest = rd("android-native/app/src/test/java/com/streambox/nativeapp/api/SubsTest.kt");
+  // the {\an7} report class: ASS override blocks + escapes + HTML tags all
+  // vanish through cleanText at PARSE time - the overlay only ever sees text
+  const clean = /fun cleanText\(raw: String\): String/.test(sub) &&
+    /OVERRIDE/.test(sub) && /ESCAPE/.test(sub) && /TAGS/.test(sub) &&
+    /OVERRIDE\.replace/.test(sub) && /cleanText\(buf\.joinToString/.test(sub);
+  // real .ass files parse too: Dialogue lines with correct CENTIsecond
+  // timing + Format-line column mapping (the "kinda fast" class)
+  const ass = /\^Dialogue:/.test(sub) && /assCols/.test(sub) && /indexOf\("text"\)/.test(sub);
+  // the regression suite pins the reported cases verbatim
+  const pinned = /ass override blocks never render - the an7 report class/.test(subTest) &&
+    /ass dialogue parses with correct centisecond timing/.test(subTest);
+  if (clean && ass && pinned)
+    ok("subtitle compatibility: every server's files run through one clean pipeline (ASS override tags never render, escapes become real breaks, .ass parses with centisecond timing) with the regression suite pinned");
+  else bad("subtitles must run through ONE clean pipeline on every server: cleanText strips {\\\\...} override blocks + \\\\N escapes + HTML tags at parse time, Subs.parse reads .ass Dialogue lines with CENTIsecond timing and Format-column mapping, and SubsTest pins the reported cases - clean=" + clean + " ass=" + ass + " pinned=" + pinned);
 }
 
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
