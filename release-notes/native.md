@@ -1,12 +1,9 @@
-StreamBox Native 0.273 — subtitle compatibility (from real-hardware reports).
+StreamBox Native 0.274 — anime subtitles that match the dialogue (AniPM's own files).
 
-What changed (root-caused, all tested):
-- Those literal "{\an7}" codes in subtitles are gone — ASS/SSA override tags, style codes and HTML tags are stripped at parse time, on every server. Subtitle text now shows only text.
-- Real .ass subtitle files now work: anime fansub tracks (and any provider file in that format) parse with correct timing — before, they silently produced no cues and playback fell back to the provider's own captions.
-- Anime (ani.pm) and K-dramas (VidBolt) now get the SAME auto-matched subtitles as CineSrc: duration-validated files matched to your episode, rendered by our own caption engine — that's the direct fix for the "kinda fast" timing you felt (the old default rode the provider's early in-frame clock). Provider tracks stay one tap away in the Audio & Subtitles sheet and remain the automatic fallback when the chain finds nothing.
-- Dubs keep the provider's captions by default (a dub speaks a rewritten script — a sub-timed file would show lines nobody says). Tap any subtitle row to take manual control; auto-selection stands down permanently.
-- K-dramas still default to the Tagalog audio exactly as before.
+What changed (from the real-hardware report: subtitles "so fast and then slow, trying to catch up"):
+- Anime on ani.pm now auto-loads ANIPM'S OWN subtitle file into our styled overlay — the file timed to the exact stream you're watching, so lines land with the dialogue. The Wyzie/TSDB chain never runs for anime anymore: those files are timed to other releases, so they lead, then lag, and the sync chases forever (the fast-then-slow you felt)
+- Only our player renders subtitles on ani.pm: their in-frame captions stand down the moment our file is up
+- This restores the native auto behavior you liked (their exact track, our overlay), now as the primary path; manual picks still win; if a track has no fetchable file, their in-frame caption is the honest last resort
+- K-dramas unchanged: duration-validated chain match with VidBolt's English track as the fallback
 
-Verified: 44/44 deterministic tests (11 new subtitle tests), native QA gate 0 failures (one lock re-anchored to the new policy + strengthened, one new lock), Watch Party parity 26/26, both builds green. Details in NATIVE-SUBTITLE-COMPATIBILITY-REPORT.md.
-
-Your call to confirm on the TV: play one anime episode and one K-drama — subtitles should be clean text and land with the voices. A constant lead/lag is one tap on "Sync This Line" (remembered per title). Rollback: native-v0.272 (settings/history survive via Android backup).
+Verified: 44/44 deterministic tests, native QA gate 0 (subtitle policy lock re-anchored + strengthened), builds green. Rollback: native-v0.273 (settings/history survive via Android backup).
