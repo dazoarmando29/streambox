@@ -10,8 +10,8 @@ android {
         applicationId 'com.streambox.app'
         minSdk 24
         targetSdk 34
-        versionCode 62
-        versionName '3.29'
+        versionCode 63
+        versionName '3.30'
     }
 
     buildFeatures {

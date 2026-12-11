@@ -1930,7 +1930,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 264; // bump every release alongside version.txt
+  const BUILD_NUM = 265; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -11212,10 +11212,14 @@ async function wyzAutoSubs(){
   const myKey = subStorageKey();
   try {
     if (subFile && subFile.cues && subFile.cues.length) return;
-    // 0.274 (native 0.273 parity): EVERY subbed server auto-matches the
-    // chain like CineSrc - K-dramas on VidBolt and anime on AniPM included.
-    // The provider's own tracks are the documented FALLBACK after the
-    // chain's turn (koSubFallback), one tap away in the A/V sheet.
+    // 0.275: AniPM's OWN track files own anime (anipmAutoSubs) - chain files
+    // are timed to other releases and can never match this stream's dialogue
+    // (they lead, then lag, and the sync chases forever).
+    if (mirror === "anipm") return;
+    // 0.274 (native 0.273 parity): every OTHER subbed server auto-matches the
+    // chain like CineSrc - K-dramas on VidBolt included. The provider's own
+    // tracks are the documented FALLBACK after the chain's turn
+    // (koSubFallback), one tap away in the A/V sheet.
     if (wyzQuota && Date.now() - wyzQuota.at < 3600000) {
       wyzCapNote(); // capped: one calm switch-note per session, then silence
       bsAuto(); // capped: silent backup attempt, once per title (movies via TSDB)
@@ -11516,6 +11520,42 @@ function loadProviderTrack(t, fallbackName){
     return true;
   } catch(e){ return false; }
 }
+function anipmAutoSubs(){
+  // AUTO anime subtitles, native app parity (0.275): AniPM's OWN track files
+  // own anime captions - they match the stream's dialogue exactly. The
+  // Wyzie/TSDB chain files are timed to OTHER releases, so over this stream
+  // they lead, then lag, and the sync chases forever ("fast then slow") -
+  // the chain never runs for AniPM. Their in-frame text stands down (ONLY
+  // our overlay renders captions) unless a track has no fetchable file at
+  // all - then their in-frame is the only caption that exists. Any user
+  // pick stands this down for good.
+  try {
+    if (mirror !== "anipm") return;
+    if (window._anipmAutoDone) return;
+    if (window._anipmAutoOff) return; // a manual pick owns the question
+    if (subFile && subFile.cues && subFile.cues.length) { window._anipmAutoDone = true; return; }
+    const T = window._anipmTracks || {};
+    const tracks = Array.isArray(T.subTracks) ? T.subTracks : null;
+    if (!tracks || !tracks.length) return; // tracks not here yet - the event re-runs us
+    const label0 = (t, i) => anipmTrackLabel(t, i);
+    let pick = -1;
+    for (let i = 0; i < tracks.length; i++) {
+      if (/english|(^|[^a-z])eng([^a-z]|$)/i.test(label0(tracks[i], i))) { pick = i; break; }
+    }
+    if (pick < 0) pick = 0;
+    const t = tracks[pick];
+    window._anipmAutoDone = true;
+    window._anipmSubs = false;
+    try { anipmSend("setSubtitles", { enabled: false }); } catch(e){}
+    if (!loadProviderTrack(t, label0(t, pick))) {
+      // no fetchable file: their in-frame caption is the only one that
+      // exists - better than nothing, and still never the chain
+      window._anipmSubs = label0(t, pick);
+      try { anipmSend("setSubtitles", { enabled: true, label: t && (t.label || t.name) ? (t.label || t.name) : "" }); } catch(e){}
+    }
+    try { paintSubsBtn(); paintAV(); } catch(e){}
+  } catch(e){}
+}
 function ourSubsPill(subsBox){
   if (!subFile || !subFile.cues || !subFile.cues.length || !subsBox) return;
   const on = ourSubsActive();
@@ -11545,6 +11585,7 @@ function ctlSubsToggle(){
   }
   // nothing of ours loaded: AniPM's own tracks still toggle from the button
   if (mirror === "anipm") {
+    window._anipmAutoOff = true; // a manual pick owns the question (0.275)
     window._anipmSubs = window._anipmSubs === false;
     subSource = window._anipmSubs === false ? "theirs" : "theirs";
     anipmSend("setSubtitles", { enabled: !!window._anipmSubs });
@@ -11557,7 +11598,8 @@ function paintSubsBtn(){
   const b = document.getElementById("ctlSubs");
   if (!b) return;
   if (mirror === "anipm" && !(subFile && subFile.cues && subFile.cues.length)) {
-    // no file of ours: the button drives AniPM's own tracks (default on)
+    // no file of ours: the button drives AniPM's own tracks (0.275: default
+    // OFF - our overlay owns captions whenever a file exists)
     const on = window._anipmSubs !== false;
     b.dataset.s = on ? "1" : "0";
     b.textContent = on ? "CC \u{2713}" : "CC";
@@ -13261,6 +13303,10 @@ function anipmPlayKick(){
 /* live track state for the A/V sheet (filled by quality/subtitle/language
    events; defaults keep the sheet useful before the first event) */
 window._anipmTracks = { qualities: [1080, 720, 480], quality: "Auto", subTracks: null, lang: "sub" };
+/* 0.275: AniPM's in-frame captions are OFF by default - ONLY our overlay
+   renders subtitles (the file-based auto pick in anipmAutoSubs); the A/V
+   sheet can still hand the job back to their player per track. */
+window._anipmSubs = false;
 /* subtitle track names: the player often reports anonymous tracks, so name
    them from every field it might use, numbered when duplicated */
 function anipmTrackLabel(t, i){
@@ -13739,6 +13785,7 @@ window.addEventListener("message", (event)=>{
         if (!list.length) return;
         if (looksAudio) T.audioTracks = list;
         else if (!T.subTracks) T.subTracks = list;
+        try { anipmAutoSubs(); } catch(e){} // 0.275: their tracks auto-load into OUR overlay
       }
     });
   } catch(e){}
@@ -13800,6 +13847,7 @@ window.addEventListener("message", (event)=>{
       paintAV(); paintQuality(); break;
     case "subtitlechange":
       if (d.tracks) window._anipmTracks.subTracks = d.tracks;
+      try { anipmAutoSubs(); } catch(e){} // 0.275: their tracks auto-load into OUR overlay
       paintAV(); break;
     case "languagechange":
       if (d.lang) window._anipmTracks.lang = d.lang;
@@ -14019,6 +14067,7 @@ function paintAV(){
   const sel = window._anipmSubs;
   const off = sel === false;
   subs.appendChild(avPill((off ? "\u{25CF} " : "") + "Off", off, () => {
+    window._anipmAutoOff = true; // a manual pick owns the question (0.275)
     window._anipmSubs = false; subSource = "theirs";
     anipmSend("setSubtitles", { enabled: false }); paintAV(); paintSubsBtn(); paintCaps(true);
     try { PARTY.onLocalMediaChange(); } catch(e){} // host: intent · guest: personal
@@ -14032,6 +14081,7 @@ function paintAV(){
       else seen[label] = 1;
       const isOn = !off && (sel === true || sel === label);
       subs.appendChild(avPill((isOn && sel === label ? "\u{25CF} " : "") + label, sel === label, () => {
+        window._anipmAutoOff = true; // a manual pick owns the question (0.275)
         window._anipmSubs = label;
         const m = { enabled: true };
         if (t && t.language) m.language = t.language;
@@ -14040,12 +14090,14 @@ function paintAV(){
         // their track carries a file we can render? ride OUR overlay so it
         // floats with the bar like CineSrc; otherwise their in-frame text
         if (!loadProviderTrack(t, label)) subSource = "theirs";
+        else { window._anipmSubs = false; try { anipmSend("setSubtitles", { enabled: false }); } catch(e){} }
         paintAV(); paintSubsBtn(); paintCaps(true);
         try { PARTY.onLocalMediaChange(); } catch(e){} // host: intent · guest: personal
       }));
     });
   } else {
     subs.appendChild(avPill((!off ? "\u{25CF} " : "") + "On", !off, () => {
+      window._anipmAutoOff = true; // a manual pick owns the question (0.275)
       window._anipmSubs = true; subSource = "theirs";
       anipmSend("setSubtitles", { enabled: true }); paintAV(); paintSubsBtn(); paintCaps(true);
       try { PARTY.onLocalMediaChange(); } catch(e){} // host: intent · guest: personal
