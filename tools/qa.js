@@ -383,14 +383,21 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
     && !/isKDrama\(\)[\s\S]{0,40}return/.test(wyzAuto)
     && bsA && !/isKDrama\(\)/.test(bsA)
     && loadStored && !/isKDrama\(\)\s*&&\s*chain/.test(loadStored);
+  // 0.275: AniPM's OWN track files own anime (they match the dialogue -
+  // chain files are timed to other releases: "fast then slow"), loaded into
+  // OUR overlay automatically with their in-frame captions standing down.
+  const anipmAuto = fnBody("anipmAutoSubs");
+  const anipmOwns = anipmAuto && /_anipmAutoDone/.test(anipmAuto) && /loadProviderTrack\(t, /.test(anipmAuto)
+    && wyzAuto && /mirror === "anipm"\) return/.test(wyzAuto)
+    && /window\._anipmSubs = false/.test(html);
   const singleDoor = subFb && /_subsChainTried/.test(subFb) && /if \(subFile\) return/.test(subFb)
     && /option === "subtitles"/.test(subFb) && /english/i.test(subFb)
     && /boltMobileOption\(su\.option, su\.value\)/.test(subFb);
   const noDoubles = setS && /clearProviderCaptions\(\)/.test(setS);
   const note = /K-Dramas auto-match our subtitle chain/.test(html) && /KO_SUB_NOTE/.test(html);
-  if (chainFirst && singleDoor && noDoubles && note)
-    ok("chain-first subtitles on every server (K-drama + anime included): the chain auto-matches first, VidBolt's English track is the gated single-door fallback after _subsChainTried, our file clears the provider layer, chain picks restore, manual picks win");
-  else bad("0.274 parity broken - chain-first=" + !!chainFirst + " singleDoor=" + !!singleDoor + " noDoubles=" + !!noDoubles + " note=" + !!note + " (wyzAutoSubs/bsAuto/loadStoredSubs must chain everywhere, koSubFallback must gate on _subsChainTried + !subFile and echo the provider's own values, setSubs must clearProviderCaptions)");
+  if (chainFirst && singleDoor && noDoubles && note && anipmOwns)
+    ok("subtitle policy (0.275): anime rides AniPM's OWN track files into our overlay automatically (chain never runs on ani.pm - other releases' files can't match the dialogue), every other server chain-first (K-drama included) with the provider's English track as the gated single-door fallback, our file clears the provider layer, chain picks restore, manual picks win");
+  else bad("subtitle policy broken - chainFirst=" + !!chainFirst + " singleDoor=" + !!singleDoor + " noDoubles=" + !!noDoubles + " note=" + !!note + " anipmOwns=" + !!anipmOwns + " (anipmAutoSubs must auto-load AniPM's own files with the chain never running on ani.pm; wyzAutoSubs/bsAuto chain everywhere else; koSubFallback gates on _subsChainTried + !subFile; setSubs must clearProviderCaptions)");
 }
 
 /* ---------- 64. K-drama VidBolt defaults ---------- */
