@@ -1,5 +1,36 @@
 # Changelog
 
+## AI Cinema + Short Dramas - web 264
+
+### Added
+- **AI Cinema + Short Dramas sections** with their own nav entries (desktop
+  strip, mobile category strip, More sheet) and category **tab strips** over
+  lazy, provider-backed rows and a merged browse grid.
+- **Modular provider architecture** (`backend/src/extra.js` + the inline
+  `x*` UI module): Internet Archive (native MP4/WebM/HLS playback, keyless),
+  Hollywood.AI (keyless discovery + external hand-off), YouTube Data API v3
+  (optional `YOUTUBE_API_KEY`, discovery only). One normalized content model,
+  capability flags, cross-provider dedupe, per-provider circuit breakers.
+- **Native ad-free player**: MP4/WebM/HLS in our own `<video>` (lazy hls.js
+  only for real .m3u8), vertical 9:16 mode with swipe navigation, episode
+  drawer, auto-next, resume, PiP, speed, quality, subtitle tracks, buffering
+  + error recovery. Zero iframes in the player - no remote player pages, no
+  sandboxed embeds, no ads.
+- **Watch Party for the new content**: provider content ids ride the existing
+  room protocol (`party-server/protocol.js` + `backend/src/party.js`
+  extended), the native player registers as a full-capability sync adapter,
+  and party creation is gated to sources that can actually sync.
+- Global search merge (Movies / TV / AI Cinema / Short Dramas) with chips for
+  kind, "plays here", provider, genre, language and year; Continue Watching,
+  My List, history and resume points share the existing stores.
+
+### Changed
+- Desktop nav strip fits 1280px again (responsive labels for the two new
+  tabs); `tailwind.css` regenerated from current content.
+- Archive source ordering prefers faststart derived encodes (instant
+  metadata) with originals kept as quality options; municipal/educational
+  noise filtered from keyword results (same honesty rule as the YouTube gate).
+
 ## Aurora discovery toolbar - web 262 / wrapper 3.27 (60)
 
 ### Changed

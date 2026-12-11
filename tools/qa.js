@@ -359,38 +359,54 @@ else bad("workflow YAML has non-ASCII chars: " + nonAscii.map((c) => "U+" + c.ch
 try { JSON.parse(read("manifest.webmanifest")); ok("manifest.webmanifest parses"); }
 catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
 
-/* ---------- 63. K-drama chain suppression ---------- */
+/* ---------- 63. K-drama + anime: chain-first subtitles (0.274 RE-ANCHOR) ---------- */
 {
   const fnBody = (name) => {
     const m = html.match(new RegExp("function " + name + "\\s*\\([^)]*\\)\\s*\\{[\\s\\S]*?\\n\\}"));
     return m ? m[0] : null;
   };
+  // 0.274 RE-ANCHOR (real-hardware request, native 0.273 parity): K-dramas
+  // and anime ride the SAME auto-matched subtitle chain as every server. The
+  // provider's own English track is the single-door FALLBACK after the
+  // chain's turn (koSubFallback gated on _subsChainTried + no file), OUR file
+  // always clears the provider caption layer (no doubles), chain picks
+  // restore for K-dramas too, and a manual pick stands everything down. The
+  // old "chain suppression" pins described the exact policy this replaces.
   if (fnBody("isKDrama")) ok("isKDrama() present");
   else bad("isKDrama() missing");
   const wyzAuto = fnBody("wyzAutoSubs");
-  if (wyzAuto && /isKDrama\(\)/.test(wyzAuto)) ok("wyzAutoSubs never auto-loads over K-dramas");
-  else bad("wyzAutoSubs missing the isKDrama() guard -- chain must never auto-load over K-dramas");
-  const bsAutoB = fnBody("bsAuto");
-  if (bsAutoB && /isKDrama\(\)/.test(bsAutoB)) ok("bsAuto never auto-loads over K-dramas");
-  else bad("bsAuto missing the isKDrama() guard -- backups must never auto-load over K-dramas");
+  const subFb = fnBody("koSubFallback");
+  const setS = fnBody("setSubs");
+  const bsA = fnBody("bsAuto");
   const loadStored = fnBody("loadStoredSubs");
-  if (loadStored && /isKDrama\(\)\s*&&\s*chain/.test(loadStored)) ok("loadStoredSubs skips chain restores over K-dramas");
-  else bad("loadStoredSubs missing the K-drama chain-restore ban (manual files may still restore)");
-  if (/K-Dramas use the provider's own English subtitles/.test(html)) ok("K-drama Subs note string present");
-  else bad("K-drama Subs note string missing (provider tracks + note in the Subs column)");
+  const chainFirst = wyzAuto && /_subsChainTried = true/.test(wyzAuto) && /koSubFallback\(\)/.test(wyzAuto)
+    && !/isKDrama\(\)[\s\S]{0,40}return/.test(wyzAuto)
+    && bsA && !/isKDrama\(\)/.test(bsA)
+    && loadStored && !/isKDrama\(\)\s*&&\s*chain/.test(loadStored);
+  const singleDoor = subFb && /_subsChainTried/.test(subFb) && /if \(subFile\) return/.test(subFb)
+    && /option === "subtitles"/.test(subFb) && /english/i.test(subFb)
+    && /boltMobileOption\(su\.option, su\.value\)/.test(subFb);
+  const noDoubles = setS && /clearProviderCaptions\(\)/.test(setS);
+  const note = /K-Dramas auto-match our subtitle chain/.test(html) && /KO_SUB_NOTE/.test(html);
+  if (chainFirst && singleDoor && noDoubles && note)
+    ok("chain-first subtitles on every server (K-drama + anime included): the chain auto-matches first, VidBolt's English track is the gated single-door fallback after _subsChainTried, our file clears the provider layer, chain picks restore, manual picks win");
+  else bad("0.274 parity broken - chain-first=" + !!chainFirst + " singleDoor=" + !!singleDoor + " noDoubles=" + !!noDoubles + " note=" + !!note + " (wyzAutoSubs/bsAuto/loadStoredSubs must chain everywhere, koSubFallback must gate on _subsChainTried + !subFile and echo the provider's own values, setSubs must clearProviderCaptions)");
 }
 
 /* ---------- 64. K-drama VidBolt defaults ---------- */
 {
   const m = html.match(/function koAutoPick\s*\(\)\s*\{[\s\S]*?\n\}/);
+  const fb = html.match(/function koSubFallback\s*\(\)\s*\{[\s\S]*?\n\}/);
   if (!m) bad("koAutoPick() missing -- K-dramas need the Tagalog/English track defaults");
   else {
     const t = m[0];
     if (/tagalog\|filipino/i.test(t) && /korean/i.test(t)) ok("koAutoPick defaults Tagalog (Korean when none)");
     else bad("koAutoPick missing Tagalog-first / Korean-fallback audio pick");
-    if (/option === "subtitles"/.test(t) && /english/i.test(t)) ok("koAutoPick forces VidBolt own English subtitles");
-    else bad("koAutoPick missing the English provider-subtitle pick");
-    if (/boltMobileOption\(\s*(au|su)\.option,\s*(au|su)\.value\s*\)/.test(t)) ok("koAutoPick echoes provider option values verbatim");
+    // 0.274 re-anchor: the English provider-subtitle pick moved to the
+    // gated koSubFallback (chain-first) - same command, new single door.
+    if (fb && /option === "subtitles"/.test(fb[0]) && /english/i.test(fb[0])) ok("koSubFallback (chain-miss fallback) picks VidBolt's English subtitles");
+    else bad("koSubFallback missing the English provider-subtitle pick (the fallback must exist behind the chain)");
+    if (/boltMobileOption\(\s*(au|su)\.option,\s*(au|su)\.value\s*\)/.test(t) || /boltMobileOption\(au\.option, au\.value\)/.test(t)) ok("koAutoPick echoes provider option values verbatim");
     else bad("koAutoPick must send the provider option's own value (audio label / subtitle H index) -- never a label as a command value");
   }
 }

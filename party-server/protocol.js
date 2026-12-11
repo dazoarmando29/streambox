@@ -59,6 +59,19 @@ const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const CODE_LEN = 6;
 const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
 
+// AI Cinema + Short Dramas carry provider-scoped content ids ("ia:slug",
+// "hollywood:slug", "youtube:11char") alongside integer TMDB ids. One shared
+// normalizer per server copy keeps validation strict without blocking them.
+function contentType(t) {
+  return t === "movie" ? "movie" : t === "ai" ? "ai" : t === "drama" ? "drama" : "tv";
+}
+function contentId(v) {
+  if (typeof v === "string" && (/^(ia|hollywood):[\w.-]{1,120}$/.test(v) || /^youtube:[\w-]{11}$/.test(v))) return v;
+  const id = parseInt(v, 10);
+  return Number.isFinite(id) && id > 0 ? id : null;
+}
+
+
 // client -> server message types
 const CLIENT_MSGS = new Set([
   "hello", "create", "join", "leave", "end",
@@ -223,9 +236,9 @@ function validateClientMsg(raw, inRoom) {
       return { ok: true, msg };
     }
     case "content": {
-      const type = m.type === "movie" ? "movie" : "tv";
-      const id = parseInt(m.tmdbId, 10);
-      if (!Number.isFinite(id) || id <= 0) return { ok: false, error: "bad_message" };
+      const type = contentType(m.type);
+      const id = contentId(m.tmdbId);
+      if (id == null) return { ok: false, error: "bad_message" };
       return {
         ok: true,
         msg: {
@@ -380,9 +393,9 @@ function validateClientMsg(raw, inRoom) {
       if (!QUEUE_OPS.has(m.op)) return { ok: false, error: "bad_message" };
       const msg = { t, op: m.op };
       if (m.op === "add") {
-        const type = m.item && m.item.type === "movie" ? "movie" : "tv";
-        const id = m.item && parseInt(m.item.tmdbId, 10);
-        if (!Number.isFinite(id) || id <= 0) return { ok: false, error: "bad_message" };
+        const type = contentType(m.item && m.item.type);
+        const id = m.item && contentId(m.item.tmdbId);
+        if (id == null) return { ok: false, error: "bad_message" };
         msg.item = {
           type,
           tmdbId: id,
