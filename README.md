@@ -26,6 +26,108 @@
 - Mislabel guard: warns before you waste 20 minutes on the wrong cut of 16 famous remake/original pairs, with a Wrong-version jump
 - Official-trailer fallback for every title
 
+## AI Cinema & Short Dramas
+
+Two catalog-native sections (their own nav entries: **AI Cinema** / **Dramas**)
+for AI-generated movies, fantasy, sci-fi, horror, animation, mythology,
+series, short films and vertical short-form drama - each with a category tab
+strip (Featured / AI Movies / Fantasy / ... / AI Series / Short Films for AI
+Cinema; Trending / Latest / Fantasy / Romance / Revenge / Reincarnation /
+Supernatural / Historical / Comedy / Mystery / Action for Short Dramas).
+
+- **Modular provider adapters** normalize every upstream into one content
+  model (`xid / provider / title / synopsis / art / genres / date / runtime /
+  language / episodes / playback sources / subtitles / license / capabilities`)
+  - a new provider is one adapter + one row/tab config. Duplicate detection
+  collapses one original video across providers; a failing provider trips a
+  circuit breaker and can never take a page down.
+- **Ad-free by construction**: playback happens ONLY through our own native
+  `<video>` (authorized MP4 / WebM / HLS with Range seeking). Streambox
+  never embeds remote player pages, never sandboxes players, and carries no
+  ads of any kind. Sources that cannot play ad-free inside the app are
+  labeled and handed off to their original site in a new tab - never
+  embedded, never stripped of their own protections.
+- **Vertical short-drama player**: 9:16 stage, swipe up/down episode
+  navigation, prev/next + episode drawer, auto-next countdown, resume,
+  fullscreen, PiP, speed, quality (when an item ships multiple encodes),
+  subtitles (when a real VTT track exists), buffering + error recovery.
+- **Watch Party native**: the player registers in the party adapter registry
+  (`xsrc`, full play/pause/seek/rate sync over the existing room protocol);
+  rooms carry provider content ids, every participant resolves their own
+  authorized source from the shared id, and only native sources can open a
+  party (external hand-offs hide the door instead of faking sync).
+- **Search + user features**: global search merges catalogue + provider
+  results with chips (Movies / TV / AI Cinema / Short Dramas / Plays-here /
+  provider / genre / language / year); Continue Watching, My List, watch
+  history and resume points use the same stores as the TMDB catalogue.
+
+### Content providers (verified live, see `backend/test-extra.mjs`)
+
+| Provider | Class | Playback | Auth | Notes |
+|---|---|---|---|---|
+| **Internet Archive** | Fully compatible | Native MP4/WebM/HLS (206 + Accept-Ranges verified) | none | Public-domain + CC items; license surfaced per title; faststart derived encodes preferred for instant startup |
+| **Hollywood.AI** | Metadata only | External hand-off to the original upload | none | Free public agent API (`/api/agent/search`, `/title`, `/changes`); curated AI cinema + vertical drama catalog |
+| **YouTube Data API v3** | Requires configuration | External hand-off (never embedded) | `YOUTUBE_API_KEY` | Discovery + metadata only; embeddable videos; tutorials/reactions/tool reviews filtered server-side |
+| AITube | Rejected | - | paid | REST API is Creator/Pro-only ($16+/mo); playback rights unclear |
+| DramaBos | Rejected | - | - | Documented endpoints 404; re-serves commercial drama apps without authorization |
+| APIShort / DramaAPI | Rejected | - | paid | Unofficial re-hosts of commercial short-drama apps; DramaAPI is trial-then-$15/mo |
+
+### Watch Party + AI Cinema / Short Dramas
+
+Watch Parties work over the SAME room protocol and infrastructure as movies
+and TV - no parallel system. What the integration adds:
+
+- **Provider content in rooms**: `content` / queue messages carry
+  provider-scoped ids (`ia:<identifier>`, `hollywood:<slug>`,
+  `youtube:<11-char>`) alongside integer TMDB ids; both server copies
+  (`party-server/protocol.js` for self-host, `backend/src/party.js` for the
+  Worker Durable Object) validate them with one shared normalizer.
+- **Every participant resolves its own source**: rooms exchange only content
+  and episode identifiers - each client fetches its own authorized stream and
+  plays it natively. No media, URLs, or credentials ever cross the server.
+- **Full sync for native playback**: the player registers in the adapter
+  registry as `xsrc` (play / pause / seek / rate), so the existing sync math
+  (timestamp-based expected position, rate nudges below 0.2s drift, hard
+  seeks above 1.5s, cooldown against correction loops, readiness-gated
+  episode transitions, buffering holds) runs unchanged.
+- **Episode changes synchronize**: a host/controller switching episodes bumps
+  the shared session version; everyone reloads the same episode and lands on
+  the room timeline together (late joiners included).
+- **Permissions**: host/co-host drive everything; guests need `allowControl`
+  plus the granular `perms.episode` switch for episode changes. Host
+  succession hands control over when the host leaves.
+- **Honest gating**: sources that cannot sync (external hand-offs) hide the
+  Watch Party door instead of faking it. Public/private rooms, invite links
+  (`?party=CODE`), chat, reconnection and host transfer all work as before.
+
+Test it: `node --test party-server/test/party-provider.test.js` (provider
+content end-to-end) and `node --test party-server/test/party.test.js`
+(protocol core) - both suites run the real server over real WebSockets.
+
+### Environment variables (Worker secrets - see `backend/.env.example`)
+
+```sh
+npx wrangler@3 secret put TMDB_API_KEY     # existing catalog proxy
+npx wrangler@3 secret put YOUTUBE_API_KEY  # optional: YouTube discovery rows
+```
+
+Everything else (Internet Archive, Hollywood.AI) is keyless and works with a
+bare deploy. Without `YOUTUBE_API_KEY` the app runs fine: YouTube rows show an
+honest "not configured" note.
+
+### Backend + tests
+
+```sh
+cd backend && npm run check          # worker syntax
+node backend/test-extra.mjs          # live provider contract tests
+node tools/extra-ui-test.js          # UI module contract tests (stubbed DOM)
+node tools/extra-smoke.js            # headless-Edge smoke: tabs/detail/player/search
+node tools/qa.js                     # full QA gate (CI)
+node tools/responsive-test.js        # phone..4K overflow + target geometry
+node tools/click-test.js             # dead-click regression
+node party-server/test/party.test.js # Watch Party protocol suite
+```
+
 ## Player
 
 - Netflix-grade control bar on every screen: full-width seek row with live timecodes and a glowing progress track, one scrollable controls row, glass panel that never hides while a remote is parked on it

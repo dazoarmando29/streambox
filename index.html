@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -45,7 +45,16 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"></noscript>
 <style>
-  * { scrollbar-width: thin; scrollbar-color: #00F0B5 #111; }
+  /* 0.274 iPhone fix: the teal CSS scrollbar painted a green sliver down
+     every scrollable edge on iOS - keep the styled scrollbar for fine
+     pointers (desktop), let touch devices use their native overlay. */
+  @media (pointer: fine) {
+    * { scrollbar-width: thin; scrollbar-color: #00F0B5 #111; }
+  }
+  @media (pointer: coarse) {
+    * { scrollbar-width: none; }
+    ::-webkit-scrollbar { width: 0; height: 0; display: none; }
+  }
   ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
   html { -webkit-text-size-adjust: 100%; }
   body.modal-open { overflow: hidden; }
@@ -932,7 +941,8 @@
     overflow-x: auto; scrollbar-width: none; }
   .m-tabs::-webkit-scrollbar { display: none; }
   .m-tab-btn { background: none; border: 0; color: #9AA8BA; font-size: 13px; font-weight: 800;
-    padding: 10px 14px; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+    padding: 10px 14px; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap;
+    flex: 0 0 auto; /* 0.274 iPhone fix: buttons may NEVER shrink - the row scrolls, labels stay whole */ }
   .m-tab-btn.on { color: #00F0B5; border-bottom-color: #00F0B5; }
   .m-tab-btn:hover { color: #D6DEE9; }
   .m-tab { animation: endIn .18s ease; }
@@ -1019,8 +1029,15 @@
     background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16); outline: none;
     transition: border-color .15s ease, box-shadow .15s ease, background .15s ease; }
   .search-inp::placeholder { color: #7E8CA0; }
-  .search-inp:focus { border-color: rgba(0,240,181,.55); box-shadow: 0 0 0 3px rgba(0,240,181,.15);
+  .search-inp:focus { border-color: rgba(0,240,181,.55); box-shadow: 0 0 0 2px rgba(0,240,181,.12);
     background: rgba(255,255,255,.1); }
+  /* 0.274 iPhone fix: the search overlay sat under the notch/Dynamic Island */
+  #searchPanel {
+    padding-top: calc(16px + env(safe-area-inset-top, 0px));
+    padding-left: calc(16px + env(safe-area-inset-left, 0px));
+    padding-right: calc(16px + env(safe-area-inset-right, 0px));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
   .tv-mode .search-inp { font-size: 18px; padding: 16px 22px; }
   body.calm .m-shell { box-shadow: none; }
   @media (prefers-reduced-motion: reduce) {
@@ -1058,7 +1075,9 @@
   }
   body { background: var(--au-bg); color: var(--au-text); }
   /* ---- mobile featured carousel (§6): ONE immersive slide at a time ---- */
-  #mSpot { display: none; }
+  #mSpot { display: none; position: relative; /* 0.274 iPhone fix: the dots
+    row (absolute, bottom:12px) must anchor to the carousel - without this it
+    drifts mid-page and collides with content below */ }
   .au-spot-track {
     display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
     scrollbar-width: none; -webkit-overflow-scrolling: touch;
@@ -1117,10 +1136,13 @@
   .au-btn:focus-visible { outline: 2px solid var(--au-acc); outline-offset: 2px; }
   .au-spot-dots {
     position: absolute; left: 0; right: 0; bottom: 12px;
-    display: flex; gap: 6px; justify-content: center; z-index: 2;
+    display: flex; gap: 6px; justify-content: center; align-items: center;
+    height: 8px; z-index: 2;
   }
   .au-dot {
-    width: 6px; height: 6px; border-radius: 999px; border: 0; cursor: pointer;
+    width: 6px; height: 6px; max-width: 20px; max-height: 8px; /* hard cap */
+    min-width: 0; min-height: 0; flex: 0 0 auto;
+    border-radius: 999px; border: 0; cursor: pointer;
     background: rgba(255,255,255,.34); padding: 0;
     transition: width var(--au-med) ease, background var(--au-med) ease;
   }
@@ -1135,6 +1157,7 @@
   .au-cats::-webkit-scrollbar { display: none; }
   .au-cat {
     background: none; border: 0; cursor: pointer; white-space: nowrap;
+    flex: 0 0 auto; /* 0.274 iPhone fix: never shrink labels ("TV ShowsAnime") - the strip scrolls */
     font-size: 14px; font-weight: 700; color: var(--au-dim);
     padding: 8px 2px 10px; position: relative;
   }
@@ -1787,18 +1810,18 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 <!-- ROTATE HINT (always-landscape fallback): shown while the player turns
      sideways for a portrait-held phone/tablet (iOS/iPadOS browsers can never
      be rotation-locked from a page - the player rotates itself instead) -->
-<div id="fsRotateHint" aria-hidden="true">&#x1F504; Turn your phone — landscape view</div>
+<div id="fsRotateHint" aria-hidden="true">&#x1F504;&#xFE0E; Turn your phone — landscape view</div>
 
 <!-- REMOTE CURSOR: TV-box fallback pointer for players that ignore arrows -->
 <button id="cursorBtn" onclick="cursorToggle()" aria-label="Remote cursor" title="Remote cursor: arrows move a pointer, OK clicks - tap again to exit"
   class="fixed bottom-40 right-4 md:bottom-4 md:right-4 z-[96] w-11 h-11 rounded-full bg-white/10 border border-white/25 text-lg backdrop-blur hover:bg-white/25"><svg viewBox="0 0 24 24" width="18" height="18" fill="#fff" aria-hidden="true"><path d="M6 3l12 8.2-5.3 1.1L15 19l-2.6 1-2.4-6.4L6 17V3z"/></svg></button>
 
 <!-- TOUCH-THROUGH RETURN: visible only while the tap layer stands down -->
-<button id="tapThruBack" onclick="tapThruToggle()" class="hidden fixed bottom-40 right-4 z-[97] h-11 px-4 rounded-full bg-teal-500 hover:bg-teal-300 text-[#0B111E] text-sm font-bold">&#x270B; Our controls</button>
+<button id="tapThruBack" onclick="tapThruToggle()" class="hidden fixed bottom-40 right-4 z-[97] h-11 px-4 rounded-full bg-teal-500 hover:bg-teal-300 text-[#0B111E] text-sm font-bold">&#x270B;&#xFE0E; Our controls</button>
 
 <!-- HEALTH BANNER: shown when CineSrc can't be reached from this network -->
 <div id="healthBar" class="hidden fixed left-0 right-0 z-[94] bg-amber-500 text-[#0B111E] text-sm font-bold px-4 py-2.5 flex items-center gap-3">
-  <span class="flex-1">&#x26A0; CineSrc isn't reachable (down or blocked on this network) — mirrors still play. Try mobile data, VPN, or DNS 1.1.1.1.</span>
+  <span class="flex-1">&#x26A0;&#xFE0E; CineSrc isn't reachable (down or blocked on this network) — mirrors still play. Try mobile data, VPN, or DNS 1.1.1.1.</span>
   <button onclick="document.getElementById('healthBar').classList.add('hidden')" class="shrink-0 h-11 px-5 rounded-full bg-black/20 font-black">Got it</button>
 </div>
 
@@ -1809,9 +1832,105 @@ body.calm .p20-spin{ animation-duration:1.8s; }
   <span id="toastBtns" class="flex gap-2 shrink-0"></span>
 </div>
 
+<!-- ============ STREAMBOX EXTRA: AI CINEMA + SHORT DRAMAS (design layer) ============
+     Bespoke .x-* recipes layered on the existing Obsidian Glow tokens - glass
+     panels, poster frames and the teal accent are reused as-is so the two new
+     sections read as one product with Movies/TV. -->
+<style>
+  /* ---- hub hero (billboard, same family as #hero) ---- */
+  #xHero { position: relative; width: 100%; min-height: 62vh; display: flex; align-items: flex-end; overflow: hidden; }
+  .x-hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; animation: xHeroPush 26s ease-in-out infinite alternate; }
+  @keyframes xHeroPush { from { transform: scale(1.02); } to { transform: scale(1.1); } }
+  .x-hero-scrim { position: absolute; inset: 0; background: linear-gradient(to top, rgba(11,17,30,1) 2%, rgba(11,17,30,.55) 38%, rgba(11,17,30,.18) 70%), linear-gradient(to right, rgba(11,17,30,.85), rgba(11,17,30,0) 62%); }
+  .x-hero-body { position: relative; z-index: 2; padding: 1.1rem 1rem 2.2rem; max-width: 760px; }
+  @media (min-width: 768px) { .x-hero-body { padding: 2rem 2.5rem 3.2rem; } }
+  .x-hero-title { font-family: "Space Grotesk", sans-serif; font-weight: 700; letter-spacing: -0.01em; font-size: clamp(1.55rem, 4.6vw, 3.1rem); line-height: 1.06; }
+  .x-hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .75rem; margin-top: .55rem; font-size: .78rem; color: #C7D5E8; }
+  .x-hero-desc { margin-top: .7rem; color: #C7D5E8; font-size: .92rem; line-height: 1.55; max-width: 56ch; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .x-hero-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.05rem; }
+  .x-btn { display: inline-flex; align-items: center; gap: .5rem; border-radius: 999px; font-weight: 700; font-size: .86rem; padding: .62rem 1.25rem; min-height: 44px; cursor: pointer; transition: transform .18s ease, background .18s ease, box-shadow .18s ease; border: 1px solid transparent; }
+  .x-btn:active { transform: scale(.97); }
+  .x-btn-primary { background: #00F0B5; color: #0B111E; box-shadow: 0 0 22px rgba(0,240,181,.28); }
+  .x-btn-primary:hover { background: #7DF5DC; }
+  .x-btn-ghost { background: rgba(255,255,255,.1); color: #EAF2FF; border-color: rgba(255,255,255,.14); }
+  .x-btn-ghost:hover { background: rgba(255,255,255,.2); }
+  /* ---- provider + type badges (labels where appropriate) ---- */
+  .x-badge { display: inline-flex; align-items: center; gap: .32rem; font-size: .62rem; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; padding: .22rem .55rem; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); color: #EAF2FF; background: rgba(255,255,255,.08); white-space: nowrap; }
+  .x-badge-teal { color: #0B111E; background: #00F0B5; border-color: #00F0B5; }
+  .x-badge-cyan { color: #0B111E; background: #67E5FF; border-color: #67E5FF; }
+  .x-badge-amber { color: #0B111E; background: #F5A623; border-color: #F5A623; }
+  /* ---- chip rails (genre / search filters) + tab strips ---- */
+  .x-tab { flex-shrink: 0; padding: .55rem .25rem .5rem; margin-right: .85rem; font-size: .82rem; font-weight: 700; color: #8E9CAE; background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; transition: color .16s ease, border-color .16s ease; white-space: nowrap; }
+  .x-tab:hover { color: #EAF2FF; }
+  .x-tab[aria-selected="true"] { color: #fff; border-bottom-color: #00F0B5; }
+  .x-tabs { display: flex; gap: 0; overflow-x: auto; margin-top: 1.1rem; border-bottom: 1px solid rgba(255,255,255,.08); scrollbar-width: none; }
+  .x-tabs::-webkit-scrollbar { display: none; }
+  .x-chip { flex-shrink: 0; padding: .5rem .85rem; border-radius: .65rem; font-size: .74rem; font-weight: 600; color: #C7D5E8; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.06); cursor: pointer; transition: all .16s ease; white-space: nowrap; }
+  .x-chip:hover { background: rgba(255,255,255,.1); color: #fff; }
+  .x-chip.on { background: rgba(255,255,255,.16); color: #fff; border-color: rgba(255,255,255,.22); }
+  .x-rail { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .45rem; scrollbar-width: none; }
+  .x-rail::-webkit-scrollbar { display: none; }
+  /* ---- provider detail modal ---- */
+  #xDetail { position: fixed; inset: 0; z-index: 88; background: rgba(3,7,12,.82); backdrop-filter: blur(6px); overflow-y: auto; }
+  .x-detail-sheet { position: relative; width: min(960px, 100%); margin: 0 auto; min-height: 100%; background: #0F1729; border-left: 1px solid rgba(255,255,255,.07); border-right: 1px solid rgba(255,255,255,.07); }
+  .x-detail-hero { position: relative; overflow: hidden; }
+  .x-detail-hero img { width: 100%; height: clamp(220px, 42vw, 380px); object-fit: cover; opacity: .75; }
+  .x-detail-scrim { position: absolute; inset: 0; background: linear-gradient(to top, #0F1729 3%, rgba(15,23,41,.45) 55%, rgba(15,23,41,.2)); }
+  .x-detail-body { padding: 0 1.15rem 2.4rem; margin-top: -6.2rem; position: relative; z-index: 2; }
+  @media (min-width: 768px) { .x-detail-body { padding: 0 2.2rem 3rem; } }
+  .x-syn { color: #C7D5E8; font-size: .92rem; line-height: 1.65; }
+  .x-syn.clamped { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .x-ep-row { display: flex; gap: .85rem; padding: .55rem; border-radius: .95rem; cursor: pointer; border: 1px solid transparent; transition: background .16s ease, border-color .16s ease; }
+  .x-ep-row:hover { background: rgba(255,255,255,.06); }
+  .x-ep-row.on { background: rgba(0,240,181,.1); border-color: rgba(0,240,181,.35); }
+  .x-ep-thumb { position: relative; width: 128px; aspect-ratio: 16/9; border-radius: .65rem; overflow: hidden; flex-shrink: 0; background: rgba(255,255,255,.05); }
+  .x-ep-thumb.vertical { width: 78px; aspect-ratio: 9/16; }
+  .x-ep-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  /* ---- source player (landscape + 9:16 vertical) ---- */
+  #xPlayer { position: fixed; inset: 0; z-index: 93; background: #05070C; flex-direction: column; }
+  #xPlayer:not(.hidden) { display: flex; }
+  .xp-top { display: flex; align-items: center; gap: .75rem; padding: .7rem .85rem; background: linear-gradient(to bottom, rgba(5,7,12,.96), rgba(5,7,12,.25) 88%, transparent); position: relative; z-index: 3; }
+  .xp-iconbtn { width: 44px; height: 44px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); color: #EAF2FF; cursor: pointer; flex-shrink: 0; transition: background .16s ease; }
+  .xp-iconbtn:hover { background: rgba(255,255,255,.2); }
+  .xp-stage-wrap { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: pan-x; }
+  .xp-stage { position: relative; width: 100%; aspect-ratio: 16/9; max-height: 100%; background: #000; }
+  .xp-stage.landscape { width: min(100%, calc((100vh - 150px) * 16 / 9)); }
+  .xp-stage.vertical { width: auto; height: 100%; aspect-ratio: 9/16; max-width: 100%; }
+  .xp-stage iframe, .xp-stage video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+  .xp-bar { background: rgba(9,11,17,.97); border-top: 1px solid rgba(255,255,255,.08); padding: .55rem .85rem calc(.75rem + env(safe-area-inset-bottom, 0px)); position: relative; z-index: 3; }
+  .xp-seek { position: relative; height: 22px; display: flex; align-items: center; cursor: pointer; }
+  .xp-seek-track { position: relative; width: 100%; height: 5px; border-radius: 999px; background: rgba(255,255,255,.16); overflow: hidden; }
+  .xp-seek-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 999px; background: #00F0B5; box-shadow: 0 0 10px rgba(0,240,181,.55); }
+  .xp-seek-buf { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 999px; background: rgba(255,255,255,.14); }
+  .xp-time { font-variant-numeric: tabular-nums; font-size: .72rem; color: #8E9CAE; white-space: nowrap; }
+  .xp-vol { width: 84px; accent-color: #00F0B5; }
+  .xp-drawer { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; max-height: 62vh; overflow-y: auto; background: #0F1729; border-top: 1px solid rgba(255,255,255,.12); border-radius: 1.25rem 1.25rem 0 0; padding: .85rem .85rem calc(1.15rem + env(safe-area-inset-bottom, 0px)); transform: translateY(0); animation: xpDrawerUp .22s ease; }
+  @keyframes xpDrawerUp { from { transform: translateY(28px); opacity: .4; } to { transform: translateY(0); opacity: 1; } }
+  .xp-upnext { position: absolute; right: .85rem; bottom: .85rem; z-index: 4; width: min(320px, 82%); background: rgba(15,23,41,.96); border: 1px solid rgba(0,240,181,.4); border-radius: 1.1rem; padding: .85rem; box-shadow: 0 12px 34px rgba(0,0,0,.5); }
+  .xp-dead { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; text-align: center; padding: 1.25rem; background: rgba(5,7,12,.92); }
+  .xp-swipe-hint { position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px; z-index: 4; font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: rgba(234,242,255,.65); background: rgba(5,7,12,.55); padding: .32rem .8rem; border-radius: 999px; pointer-events: none; transition: opacity .5s ease; }
+  /* ---- rows + skeletons ---- */
+  .x-row-empty { color: #7A8798; font-size: .82rem; padding: .85rem .25rem; }
+  .x-row-error { color: #F5A623; font-size: .82rem; padding: .85rem .25rem; display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; }
+  .x-note { display: inline-flex; align-items: center; gap: .45rem; font-size: .72rem; color: #8E9CAE; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09); border-radius: .65rem; padding: .45rem .75rem; }
+  /* ---- vertical player bits on phones ---- */
+  /* .hidden must beat the .x-btn/.xp-iconbtn display rules (equal
+     specificity, this block loads after tailwind.css) */
+  .x-btn.hidden, .x-chip.hidden, .x-tab.hidden, .xp-iconbtn.hidden, .x-badge.hidden { display: none; }
+  @media (max-width: 599px) {
+    .xp-stage.vertical { width: 100%; height: auto; }
+    #xPlayer .xp-time { display: none; }
+    .x-detail-body { margin-top: -4.2rem; }
+  }
+  /* ---- calm mode (StreamBox Lite): no hero push-in, no drawer slide ---- */
+  body.calm .x-hero-bg { animation: none; }
+  body.calm .xp-drawer { animation: none; }
+  body.calm .x-btn, body.calm .xp-iconbtn { transition: none; }
+</style>
+
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 263; // bump every release alongside version.txt
+  const BUILD_NUM = 264; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -1827,6 +1946,8 @@ const TMDB_BASE = "https://streambox-api.dazoarmando.workers.dev/api/tmdb/3";
    (w342\u{2192}w185 still covers every card at display size); hero/stills keep
    their resolution since they're one image each */
 const IMG = (p, size="w500") => {
+  // absolute URLs (AI Cinema / Short Dramas provider posters) render as-is
+  if (typeof p === "string" && /^https?:\/\//i.test(p)) return p;
   if (size === "w342" && document.body.classList.contains("calm")) size = "w185";
   return p ? `https://image.tmdb.org/t/p/${size}${p}` : "https://via.placeholder.com/500x750?text=No+Image";
 };
@@ -1889,12 +2010,14 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
   </a>
   <!-- desktop tab strip needs ~1250px to fit beside the actions - below xl
        the bottom tab bar (mobileNav) carries navigation on phones + tablets -->
-  <div class="hidden xl:flex gap-2 text-sm">
+  <div class="hidden xl:flex gap-1.5 text-sm">
     <button id="navHome" onclick="goHome(event)" class="navlink nav-active">Home</button>
     <button id="navMovies" onclick="filterType('movie',event)" class="navlink">Movies</button>
     <button id="navTv" onclick="filterType('tv',event)" class="navlink">TV Shows</button>
     <button id="navAnime" onclick="filterType('anime',event)" class="navlink">Anime</button>
     <button id="navKdrama" onclick="filterType('ko',event)" class="navlink">KDrama</button>
+    <button id="navAi" onclick="xOpenHub('ai',event)" class="navlink"><span class="2xl:hidden">AI</span><span class="hidden 2xl:inline">AI Cinema</span></button>
+    <button id="navDrama" onclick="xOpenHub('drama',event)" class="navlink"><span class="2xl:hidden">Dramas</span><span class="hidden 2xl:inline">Short Dramas</span></button>
     <button id="navList" onclick="showList(event)" class="navlink">My List</button>
     <button id="navBrowse" onclick="openBrowseTab(event)" class="navlink">Browse</button>
     <button onclick="openTvGuide(event)" class="navlink hidden 2xl:inline-flex" title="How to install & use on TV"><svg class="ico ico-sm"><use href="#i-tvsetup"/></svg> TV Setup</button>
@@ -1944,6 +2067,8 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
     <button onclick="closeMoreSheet()" aria-label="Close menu" title="Close" class="absolute right-2 top-2 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-base font-bold">&#x2715;</button>
     <button onclick="closeMoreSheet()" aria-label="Dismiss menu" title="Close" class="flex items-center justify-center w-full py-2.5"><span class="block w-10 h-1 rounded-full bg-white/20"></span></button>
     <div class="grid grid-cols-3 gap-2 px-4 pt-1">
+      <button id="mnavAiMore" onclick="xOpenHub('ai',event);closeMoreSheet()" class="mnav-sheet-btn"><svg class="ico ico-lg"><use href="#i-spark"/></svg><span>AI Cinema</span></button>
+      <button id="mnavDramaMore" onclick="xOpenHub('drama',event);closeMoreSheet()" class="mnav-sheet-btn"><svg class="ico ico-lg"><use href="#i-episodes"/></svg><span>Short Dramas</span></button>
       <button id="mnavKdramaMore" onclick="filterType('ko',event);closeMoreSheet()" class="mnav-sheet-btn"><svg class="ico ico-lg"><use href="#i-spark"/></svg><span>KDrama</span></button>
       <button id="mnavBrowse" onclick="openBrowseTab(event);closeMoreSheet()" class="mnav-sheet-btn"><svg class="ico ico-lg"><use href="#i-filter"/></svg><span>Browse</span></button>
       <button onclick="partyOpen('join');closeMoreSheet()" class="mnav-sheet-btn"><svg class="ico ico-lg"><use href="#i-party"/></svg><span>Party</span></button>
@@ -1974,6 +2099,8 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
       <button id="mnavTv" class="au-cat" data-focusable="1" onclick="auCat('tv',event)" role="tab">TV Shows</button>
       <button id="mnavAnime" class="au-cat" data-focusable="1" onclick="auCat('anime',event)" role="tab">Anime</button>
       <button id="mnavKdrama" class="au-cat" data-focusable="1" onclick="auCat('ko',event)" role="tab">K-Drama</button>
+      <button id="mnavAi" class="au-cat" data-focusable="1" onclick="xOpenHub('ai',event)" role="tab">AI Cinema</button>
+      <button id="mnavDrama" class="au-cat" data-focusable="1" onclick="xOpenHub('drama',event)" role="tab">Short Dramas</button>
     </div>
   </div>
   <div id="mSpot" aria-roledescription="carousel" aria-label="Featured titles">
@@ -2037,7 +2164,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
         <div class="au-fg-head">
           <button class="au-fg-toggle" onclick="toggleFilterGroup('studios')" aria-expanded="true">
             <svg class="ico ico-sm au-fg-chev"><use href="#i-right"/></svg>
-            <span class="text-xs font-bold uppercase tracking-wider text-gray-400 flex items-center gap-2"><span class="text-teal-300">&#x1F3AC;</span> <span id="studiosLabel">Top Studios &amp; Franchises</span></span>
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-400 flex items-center gap-2"><span class="text-teal-300">&#x1F3AC;&#xFE0E;</span> <span id="studiosLabel">Top Studios &amp; Franchises</span></span>
           </button>
           <span class="text-[11px] text-gray-500 ml-auto pr-1">Swipe &middot; tap to filter</span>
         </div>
@@ -2087,7 +2214,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
       <span id="listCount" class="text-xs text-gray-500 font-bold"></span>
     </div>
     <div id="listEmpty" class="hidden text-center py-16 px-6">
-      <p class="text-4xl">&#x1F4CC;</p>
+      <p class="flex justify-center text-gray-600"><svg class="ico ico-lg" style="width:40px;height:40px" aria-hidden="true"><use href="#i-list"/></svg></p>
       <p class="font-black text-xl mt-4">Your list is empty</p>
       <p class="text-sm text-gray-400 mt-2 max-w-sm mx-auto">Save movies, shows and anime with <b>+ My List</b> — they land here for one-tap watching on every device.</p>
       <button onclick="goHome(event)" class="mt-6 bg-teal-500 hover:bg-teal-300 font-bold px-6 py-2.5 rounded-full text-sm">Browse titles</button>
@@ -2095,7 +2222,135 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
     <div id="listGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-4"></div>
   </main>
   <!-- FOOTER: brand + credits (text-only, never enters remote tab order) -->
-  <footer class="px-4 md:px-10 pb-10 pt-2 text-[11px] text-gray-600 flex flex-wrap items-center gap-x-2 gap-y-1" style="padding-right: 88px">
+  <!-- AI CINEMA + SHORT DRAMAS HUB (one surface, two kind configs) -->
+<main id="xHub" class="hidden pb-20">
+  <header id="xHero"></header>
+  <div id="xHubBar" class="sticky top-0 z-30 px-4 md:px-10 pb-2" style="background:linear-gradient(to bottom, rgba(9,11,14,.96), rgba(9,11,14,.72) 78%, transparent);padding-top:calc(56px + var(--au-safe-t))">
+    <div class="flex items-center gap-2 mb-2">
+      <h2 id="xHubTitle" class="row-title text-lg font-bold flex-1 truncate">AI Cinema</h2>
+      <button id="xHubSearchBtn" onclick="openSearch(event)" class="x-chip" aria-label="Search this section">
+        <svg class="ico ico-sm"><use href="#i-search"/></svg> Search
+      </button>
+    </div>
+    <div id="xHubTabs" class="x-rail" role="tablist" aria-label="Section categories"></div>
+  </div>
+  <div id="xContinueRow" class="px-4 md:px-10 mt-4 hidden">
+    <div class="sb-row">
+      <div class="flex items-center gap-2 mb-2"><h2 class="row-title text-lg font-bold flex-1">Continue Watching</h2></div>
+      <div id="xContinueGrid" class="flex gap-3 overflow-x-auto row-scroll pb-2"></div>
+    </div>
+  </div>
+  <div id="xHistoryRow" class="px-4 md:px-10 mt-4 hidden">
+    <div class="sb-row">
+      <div class="flex items-center gap-2 mb-2"><h2 class="row-title text-lg font-bold flex-1">Recently Viewed</h2></div>
+      <div id="xHistoryGrid" class="flex gap-3 overflow-x-auto row-scroll pb-2"></div>
+    </div>
+  </div>
+  <main id="xRows" class="px-4 md:px-10 pb-10 space-y-8 mt-6"></main>
+  <div id="xGridWrap" class="hidden px-4 md:px-10 pb-16">
+    <div class="flex items-center justify-between mb-4">
+      <h2 id="xGridTitle" class="row-title text-lg font-bold">Browse</h2>
+      <p id="xGridCount" class="text-xs text-gray-500"></p>
+    </div>
+    <div id="xGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-5"></div>
+    <div id="xGridEmpty" class="hidden text-center py-14">
+      <p class="text-sm text-gray-300 font-bold">Nothing here yet</p>
+      <p class="text-xs text-gray-500 mt-1">Try another genre or check back soon — new titles land weekly.</p>
+    </div>
+    <div class="flex justify-center mt-8">
+      <button id="xGridMore" onclick="xGridLoadMore()" class="x-btn-ghost x-btn">Load more</button>
+    </div>
+  </div>
+</main>
+
+<!-- AI CINEMA + SHORT DRAMAS DETAIL (provider titles) -->
+<div id="xDetail" class="hidden" role="dialog" aria-modal="true" aria-label="Title details">
+  <div class="x-detail-sheet">
+    <button onclick="xDetailClose()" aria-label="Close details" title="Close"
+      class="absolute right-3 top-3 z-[6] w-11 h-11 rounded-full bg-black/60 hover:bg-black/90 text-base font-bold">&#x2715;</button>
+    <div class="x-detail-hero">
+      <img id="xdBackdrop" alt="" onerror="this.style.display='none'">
+      <div class="x-detail-scrim"></div>
+    </div>
+    <div class="x-detail-body">
+      <div id="xdBadges" class="flex flex-wrap items-center gap-1.5"></div>
+      <h2 id="xdTitle" class="x-hero-title" style="font-size:clamp(1.45rem,3.6vw,2.35rem);margin-top:.45rem"></h2>
+      <p id="xdMeta" class="x-hero-meta"></p>
+      <div class="x-hero-actions">
+        <button id="xdPlayBtn" class="x-btn x-btn-primary" onclick="xdPlay()"><svg class="ico ico-sm"><use href="#i-play"/></svg><span id="xdPlayLabel">Play</span></button>
+        <button id="xdPartyBtn" class="x-btn x-btn-ghost" onclick="xPartyJoin()"><svg class="ico ico-sm"><use href="#i-party"/></svg><span>Watch Party</span></button>
+        <button id="xdListBtn" class="x-btn x-btn-ghost" onclick="xListToggle()"><svg class="ico ico-sm"><use href="#i-plus"/></svg><span>My List</span></button>
+        <a id="xdSource" class="x-btn x-btn-ghost" href="#" target="_blank" rel="noopener noreferrer"><svg class="ico ico-sm"><use href="#i-share"/></svg><span>Original upload</span></a>
+      </div>
+      <div id="xdTabBar" class="x-tabs" role="tablist" aria-label="Title sections"></div>
+      <div id="xdPOverview">
+        <p id="xdSynopsis" class="x-syn clamped" style="margin-top:1rem"></p>
+        <button id="xdMoreBtn" class="text-xs text-teal-300 hover:text-teal-200 font-semibold mt-1.5" onclick="xdSynToggle()">Show more</button>
+        <div id="xdKits" class="flex flex-wrap gap-1.5 mt-3"></div>
+        <p id="xdLicense" class="text-xs text-gray-500 mt-3"></p>
+      </div>
+      <div id="xdEpWrap" class="hidden mt-6"></div>
+      <div id="xdRelWrap" class="hidden mt-7"></div>
+    </div>
+  </div>
+</div>
+
+<!-- AI CINEMA + SHORT DRAMAS PLAYER (16:9 landscape + 9:16 vertical) -->
+<div id="xPlayer" class="hidden" role="dialog" aria-modal="true" aria-label="Video player">
+  <div class="xp-top">
+    <button class="xp-iconbtn" onclick="xPlayerClose()" aria-label="Close player" title="Close"><svg class="ico"><use href="#i-left"/></svg></button>
+    <div class="min-w-0 flex-1">
+      <p id="xpTitle" class="text-sm font-bold truncate"></p>
+      <p id="xpSub" class="text-[11px] text-gray-400 truncate"></p>
+    </div>
+    <span id="xpProvider" class="x-badge x-badge-teal"></span>
+    <button id="xpEpBtn" class="xp-iconbtn" onclick="xpDrawerToggle()" aria-label="Episode list" title="Episodes"><svg class="ico"><use href="#i-episodes"/></svg></button>
+    <button class="xp-iconbtn" onclick="xpFsToggle()" aria-label="Fullscreen" title="Fullscreen"><svg class="ico"><use href="#i-fs"/></svg></button>
+    <button class="xp-iconbtn" onclick="xPlayerClose()" aria-label="Close player" title="Close"><svg class="ico"><use href="#i-close"/></svg></button>
+  </div>
+  <div id="xpStageWrap" class="xp-stage-wrap">
+    <div id="xpStage" class="xp-stage landscape">
+      <div id="xpYt"></div>
+      <video id="xpVideo" class="hidden" playsinline preload="metadata"></video>
+      <div id="xpUpNext" class="xp-upnext hidden"></div>
+      <div id="xpDead" class="xp-dead hidden"></div>
+    </div>
+    <button id="xpPrevBtn" class="xp-iconbtn hidden" onclick="xpStep(-1)" aria-label="Previous episode" title="Previous episode"
+      style="position:absolute;left:.65rem;top:50%;transform:translateY(-50%)"><svg class="ico"><use href="#i-back10"/></svg></button>
+    <button id="xpNextBtn" class="xp-iconbtn hidden" onclick="xpStep(1)" aria-label="Next episode" title="Next episode"
+      style="position:absolute;right:.65rem;top:50%;transform:translateY(-50%)"><svg class="ico"><use href="#i-fwd30"/></svg></button>
+    <div id="xpSwipeHint" class="xp-swipe-hint hidden">Swipe up / down for episodes</div>
+  </div>
+  <div class="xp-bar">
+    <div id="xpSeek" class="xp-seek" role="slider" aria-label="Seek" tabindex="0" onclick="xpSeekClick(event)">
+      <div class="xp-seek-track"><div id="xpSeekBuf" class="xp-seek-buf"></div><div id="xpSeekFill" class="xp-seek-fill"></div></div>
+    </div>
+    <div class="flex items-center gap-2 mt-1">
+      <button id="xpPlayBtn" class="xp-iconbtn" onclick="xpPlayPause()" aria-label="Play or pause" title="Play / pause"><svg class="ico"><use href="#i-play"/></svg></button>
+      <button id="xpPrevEp" class="xp-iconbtn" onclick="xpStep(-1)" aria-label="Previous episode" title="Previous episode"><svg class="ico"><use href="#i-back10"/></svg></button>
+      <button id="xpNextEp" class="xp-iconbtn" onclick="xpStep(1)" aria-label="Next episode" title="Next episode"><svg class="ico"><use href="#i-fwd30"/></svg></button>
+      <span id="xpTimeNow" class="xp-time">0:00</span>
+      <input id="xpVol" class="xp-vol" type="range" min="0" max="100" value="100" oninput="xpVolume(this.value)" aria-label="Volume">
+      <button id="xpMuteBtn" class="xp-iconbtn" onclick="xpMuteToggle()" aria-label="Mute or unmute" title="Mute"><svg class="ico"><use href="#i-av"/></svg></button>
+      <button id="xpSpeedBtn" class="x-chip" onclick="xpSpeedCycle()" title="Playback speed" aria-label="Playback speed">1x</button>
+      <button id="xpQualBtn" class="x-chip hidden" onclick="xpQualityOpen()" title="Quality" aria-label="Quality">Quality</button>
+      <button id="xpSubsBtn" class="x-chip hidden" onclick="xpSubsOpen()" title="Subtitles" aria-label="Subtitles">Subs</button>
+      <button id="xpPipBtn" class="xp-iconbtn hidden" onclick="xpPipToggle()" aria-label="Picture in picture" title="Picture-in-picture"><svg class="ico"><use href="#i-tv"/></svg></button>
+      <span class="flex-1"></span>
+      <button id="xpPartyBtn" class="x-chip hidden" onclick="xPartyCreate()" title="Start a Watch Party"><svg class="ico ico-sm"><use href="#i-party"/></svg> Party</button>
+      <button id="xpAutoBtn" class="x-chip" onclick="xpAutoToggle()" aria-pressed="true" title="Auto-play next episode">Auto-next</button>
+    </div>
+  </div>
+  <div id="xpDrawer" class="xp-drawer hidden">
+    <div class="flex items-center gap-2 mb-2">
+      <h3 class="row-title text-sm font-bold flex-1">Episodes</h3>
+      <button class="xp-iconbtn" onclick="xpDrawerToggle()" aria-label="Close episode list"><svg class="ico"><use href="#i-close"/></svg></button>
+    </div>
+    <div id="xpDrawerList" class="flex flex-col gap-1"></div>
+  </div>
+</div>
+
+<footer class="px-4 md:px-10 pb-10 pt-2 text-[11px] text-gray-600 flex flex-wrap items-center gap-x-2 gap-y-1" style="padding-right: 88px">
     <span class="font-black text-sm text-gray-400">Stream<span class="text-teal-400">Box</span></span>
     <span>•</span><span>Catalog: TMDB</span><span>•</span><span>Playback: CineSrc + mirrors</span><span>•</span><span>Subs: Wyzie</span>
     <span>•</span><a href="install.html" class="hover:text-teal-300 underline decoration-transparent hover:decoration-teal-400">Install</a>
@@ -2175,8 +2430,8 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
         <div id="fluidStats" class="hidden"></div>
         <!-- trailer mode chip (control bar hides; trailers need no controls) -->
         <div id="trailerBar" class="hidden absolute top-3 left-3 z-[7] flex items-center gap-2 bg-black/70 rounded-full pl-4 pr-1.5 py-1.5 text-xs">
-          <span>&#x1F3AC; Trailer</span>
-          <button onclick="mirrorHome()" class="bg-teal-500 hover:bg-teal-300 font-bold px-3 py-1.5 rounded-full">&#x25B6; Watch feature</button>
+          <span class="flex items-center gap-1.5"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-film"/></svg> Trailer</span>
+          <button onclick="mirrorHome()" class="bg-teal-500 hover:bg-teal-300 font-bold px-3 py-1.5 rounded-full"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-play"/></svg> Watch feature</button>
         </div>
         <!-- volume readout for TV remotes (bar buttons stay focused underneath) -->
         <div id="volToast" class="hidden absolute bottom-24 right-4 z-[7] bg-black/70 rounded-full px-4 py-2 text-sm font-bold pointer-events-none"></div>
@@ -2197,7 +2452,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
           <p id="upNextCMeta" class="upn-meta"></p>
           <p id="upNextCount" class="upn-count"></p>
           <div class="flex gap-2 mt-3">
-            <button id="upNextPlay2" onclick="upNextPlayNow()" class="bg-teal-500 hover:bg-teal-300 font-bold px-4 py-2 rounded-full text-[13px]">&#9654; Play Next</button>
+            <button id="upNextPlay2" onclick="upNextPlayNow()" class="bg-teal-500 hover:bg-teal-300 font-bold px-4 py-2 rounded-full text-[13px]"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-play"/></svg> Play Next</button>
             <button onclick="hideUpNext()" class="bg-white/10 hover:bg-white/20 px-4 py-2 rounded-full text-[13px]">Dismiss</button>
           </div>
         </div>
@@ -2273,8 +2528,8 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
            pointless on phones (no keys) - they get the clean player instead -->
       <div id="hotkeysStrip" class="no-cinema glass mt-3 px-4 py-3 hidden md:flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-400">
         <span class="font-bold text-gray-300 flex items-center gap-2"><span class="text-teal-300">&#x1F3AE;</span> Cinema Remote Hotkeys:</span>
-        <span class="flex items-center gap-1.5"><kbd class="px-2 py-1 rounded bg-white/10 border border-white/15 font-bold text-gray-200">&#x25C0;</kbd> = -10s</span>
-        <span class="flex items-center gap-1.5"><kbd class="px-2 py-1 rounded bg-white/10 border border-white/15 font-bold text-gray-200">&#x25B6;</kbd> = +30s</span>
+        <span class="flex items-center gap-1.5"><kbd class="px-2 py-1 rounded bg-white/10 border border-white/15 font-bold text-gray-200">&#x25C0;&#xFE0E;</kbd> = -10s</span>
+        <span class="flex items-center gap-1.5"><kbd class="px-2 py-1 rounded bg-white/10 border border-white/15 font-bold text-gray-200">&#x25B6;&#xFE0E;</kbd> = +30s</span>
         <span class="flex items-center gap-1.5"><kbd class="px-2 py-1 rounded bg-white/10 border border-white/15 font-bold text-gray-200">OK</kbd>/<kbd class="px-2 py-1 rounded bg-white/10 border border-white/15 font-bold text-gray-200">Space</kbd> = Play / Pause</span>
         <span class="flex items-center gap-1.5"><kbd class="px-2 py-1 rounded bg-white/10 border border-white/15 font-bold text-gray-200">C</kbd> = Subtitles</span>
         <button onclick="openTvGuide(event)" class="ml-auto text-teal-300 font-semibold underline">Need Remote Pairing Help?</button>
@@ -2305,7 +2560,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
             <span class="flex-1 min-w-0"><b class="block text-sm text-white flex items-center gap-1.5"><svg class="ico ico-sm text-teal-300"><use href="#i-fwd30"/></svg> Auto-Skip Intro</b><span class="block text-[11px] text-gray-500">Bypasses OP/ED intros</span></span>
             <input type="checkbox" id="optAutoskip" class="switch">
           </label>
-          <label class="flex items-center gap-3 bg-white/[0.04] border border-white/10 rounded-2xl px-4 py-3 cursor-pointer" title="Stuck player hops mirrors by itself. Off = we name the server to try and you hop with &#x21C4; Source.">
+          <label class="flex items-center gap-3 bg-white/[0.04] border border-white/10 rounded-2xl px-4 py-3 cursor-pointer" title="Stuck player hops mirrors by itself. Off = we name the server to try and you hop with &#x21C4;&#xFE0E; Source.">
             <span class="flex-1 min-w-0"><b class="block text-sm text-white flex items-center gap-1.5"><svg class="ico ico-sm text-teal-300"><use href="#i-swap"/></svg> Auto-Switch Server</b><span class="block text-[11px] text-gray-500">Stuck players heal themselves</span></span>
             <input type="checkbox" id="optAutoswitch" class="switch" onchange="autoSwitchSave()">
           </label>
@@ -2482,7 +2737,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
     <p class="rd-title">Resume watching?</p>
     <p id="rdName" class="rd-name"></p>
     <p id="rdPos" class="rd-pos"></p>
-    <button id="rdContinue" onclick="resumePick(true)" class="rd-btn rd-primary">&#9654; Continue</button>
+    <button id="rdContinue" onclick="resumePick(true)" class="rd-btn rd-primary"><svg class="ico ico-sm" aria-hidden="true"><use href="#i-play"/></svg> Continue</button>
     <button onclick="resumePick(false)" class="rd-btn">&#8635; Start over</button>
   </div>
 </div>
@@ -2677,7 +2932,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
 <div id="tvGuide" class="hidden fixed inset-0 z-[70] bg-black/85 flex items-center justify-center p-4" onclick="if(event.target===this)closeTvGuide()">
   <div class="bg-[#131B2C] max-w-2xl w-full rounded-2xl overflow-hidden border border-white/10 max-h-[90vh] overflow-y-auto p-6 md:p-8 relative">
     <button onclick="closeTvGuide()" aria-label="Close guide" class="absolute top-3 right-3 bg-black/60 w-9 h-9 rounded-full">&#x2715;</button>
-    <h2 class="text-2xl font-black">&#x1F4FA; StreamBox on your TV</h2>
+    <h2 class="text-2xl font-black flex items-center gap-2.5"><svg class="ico ico-lg" aria-hidden="true"><use href="#i-tv"/></svg> StreamBox on your TV</h2>
     <p class="text-sm text-gray-400 mt-1">Get the app on Android TV / Fire TV and drive it with your remote.</p>
 
     <h3 class="font-bold mt-6 mb-2">1 · Install the APK (one time)</h3>
@@ -2691,9 +2946,9 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
     <h3 class="font-bold mt-6 mb-2">2 · Remote controls</h3>
     <ul class="text-sm text-gray-300 space-y-1.5 ml-1">
       <li>&#x2B05;&#xFE0F; &#x27A1;&#xFE0F; &#x2B06;&#xFE0F; &#x2B07;&#xFE0F; — move between posters, buttons and episodes</li>
-      <li>&#x2705; <b>OK</b> — open details / press &#x25B6; Watch Now / start an episode</li>
+      <li>&#x2713;&#xFE0E; <b>OK</b> — open details / press &#x25B6;&#xFE0E; Watch Now / start an episode</li>
       <li>&#x1F519; <b>Back</b> — close popup &#x2192; straight home &#x2192; exit app</li>
-      <li>On a movie popup, focus starts on <b>&#x25B6; Watch Now</b> — one OK press plays.</li>
+      <li>On a movie popup, focus starts on <b>&#x25B6;&#xFE0E; Watch Now</b> — one OK press plays.</li>
       <li>Change season/episode with the <b>‹ ›</b> steppers, never a dropdown.</li>
     </ul>
 
@@ -2702,7 +2957,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
       <li>&#x1F4F6; Use <b>5 GHz Wi-Fi or Ethernet</b> — 2.4 GHz stutters on HD streams.</li>
       <li>&#x1F6E1;&#xFE0F; Keep <b>Ad Shield ON</b> (blocks popup ads and tab hijacks).</li>
       <li>&#x21BB; If a video stalls, press <b>Reload</b> under the player, or try another episode/server.</li>
-      <li>&#x21C4; <b>Wrong film playing?</b> Some free servers mislabel titles — press <b>&#x21C4; Source</b> under the player to switch to another source. <b>Right title, wrong cut (remake plays the original)?</b> Press <b>&#x1F3AC; Wrong version?</b> to jump to the next mirror.</li>
+      <li>&#x21C4;&#xFE0E; <b>Wrong film playing?</b> Some free servers mislabel titles — press <b>&#x21C4;&#xFE0E; Source</b> under the player to switch to another source. <b>Right title, wrong cut (remake plays the original)?</b> Press <b>&#x1F3AC;&#xFE0E; Wrong version?</b> to jump to the next mirror.</li>
       <li>&#x1F5A5;&#xFE0F; <b>Edges cut off in fullscreen?</b> Set your TV Picture mode to <b>Just Scan / Screen Fit / 16:9</b> (not Zoom) — TVs crop the picture by default (overscan).</li>
       <li>&#x1F50C; Close other apps on cheap TV sticks to free RAM.</li>
     </ul>
@@ -2774,7 +3029,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
     </div>
 
     <div id="paneSubs" class="hidden">
-      <p id="koSubNote" class="hidden text-xs text-teal-300 bg-teal-500/10 border border-teal-400/30 rounded-xl px-3 py-2 mb-3">K-Dramas use the provider&#39;s own English subtitles - not our chain. Load a .srt/.vtt below to override.</p>
+      <p id="koSubNote" class="hidden text-xs text-teal-300 bg-teal-500/10 border border-teal-400/30 rounded-xl px-3 py-2 mb-3">K-Dramas auto-match our subtitle chain like every server. VidBolt&#39;s own English track is the fallback when the chain finds nothing &#8212; pick any track below to override.</p>
       <p class="text-xs text-gray-400 font-bold mb-2">SEARCH WYZIE SUBTITLES</p>
       <div id="wyzLangRow" class="flex flex-wrap gap-2 mb-2"></div>
       <div id="wyzResults" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
@@ -2853,7 +3108,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
       <p class="text-xs text-gray-400 leading-relaxed">Our player is subtitles-safe: captions show automatically. To change language or toggle tracks, briefly show the video's own buttons, use its <b>CC / &#x2699; &#x2192; Subtitles</b> menu, then hide them again — position is kept.</p>
       <button id="pctlBtnSubs" onclick="togglePControls()" class="mt-3 w-full py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-sm">Video buttons: Hidden</button>
       <button onclick="closePanels();focusPlayer(true)" class="mt-2 w-full py-2.5 rounded-full bg-teal-500 hover:bg-teal-300 font-bold text-sm">Open player menu</button>
-      <p class="text-[11px] text-gray-500 mt-2">No languages listed? That server carries no subs — try &#x21C4; Source on the watch screen.</p>
+      <p class="text-[11px] text-gray-500 mt-2">No languages listed? That server carries no subs — try &#x21C4;&#xFE0E; Source on the watch screen.</p>
     </div>
 
     <div id="paneServers" class="hidden">
@@ -2947,11 +3202,11 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
 <div id="searchPanel" class="hidden fixed inset-0 z-[68] bg-black/85 p-4" onclick="if(event.target===this)closeSearch()">
   <div class="max-w-4xl mx-auto mt-[6vh] bg-[#131B2C] border border-white/10 rounded-2xl p-4 md:p-5 max-h-[86vh] flex flex-col">
     <div class="flex gap-2 items-center">
-      <span class="text-xl pl-1">&#x1F50D;</span>
+      <span class="pl-1 shrink-0"><svg class="ico ico-sm"><use href="#i-search"/></svg></span>
       <input id="searchBox" enterkeyhint="search" inputmode="search" autocomplete="off" placeholder="Search movies, shows, anime&hellip;"
         oninput="onOverlaySearch(this.value)"
         class="search-inp flex-1 min-w-0">
-      <button onclick="closeSearch()" aria-label="Close search" class="w-11 h-11 shrink-0 rounded-full bg-black/50 hover:bg-black/80">&#x2715;</button>
+      <button onclick="closeSearch()" aria-label="Close search" class="w-11 h-11 shrink-0 grid place-items-center rounded-full bg-black/50 hover:bg-black/80"><svg class="ico ico-sm"><use href="#i-close"/></svg></button>
     </div>
     <div id="recentWrap" class="mt-3">
       <div class="flex items-center justify-between mb-1.5">
@@ -2961,6 +3216,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
       <div id="recentRow" class="flex flex-wrap gap-2"></div>
     </div>
     <p id="searchHint" class="text-xs text-gray-500 mt-3">Type to search — use &#x2193; to jump into results, OK to open, Back to close.</p>
+    <div id="xSearchFilters" class="x-rail mt-2" aria-label="Search filters"></div>
     <div id="searchResults" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 mt-2 overflow-y-auto p-5"></div>
   </div>
 </div>
@@ -3107,9 +3363,9 @@ function dirOf(e){
 }
 /* Virtual cursor for TV boxes: drives a real pointer when a mirror's player
    won't answer arrows. Arrows nudge it, OK clicks whatever is under it —
-   our own buttons (\u{26F6}, \u{25B6}, CC, Episodes, mirror pills) always work. NOTE: it
+   our own buttons (\u{26F6}, \u{25B6}\uFE0E, CC, Episodes, mirror pills) always work. NOTE: it
    cannot click INSIDE a cross-origin player (browser rule) — for actually
-   driving the player use the \u{1F3AF} handoff instead. Pointer-events:none, so it
+   driving the player use the \u{1F3AF}\uFE0E handoff instead. Pointer-events:none, so it
    never blocks a real tap on phone/desktop. */
 window._cursor = { on: false, x: 0, y: 0, gx: 0, gy: 0, el: null, dirs: new Set(), speed: 0, raf: 0, last: 0 };
 /* TOUCH-THROUGH: phones/tablets can't click the provider's own buttons
@@ -3154,7 +3410,7 @@ function cursorToggle(){
     if (!c.raf) c.raf = requestAnimationFrame(cursorLoop);
     if (btn) btn.classList.add("!bg-teal-500");
     const ws = document.getElementById("watchStatus");
-    if (ws) ws.textContent = "\u{1F5B1} Cursor ON — hold arrows to glide, OK clicks. \u{1F5B1} again (or Esc) to exit.";
+    if (ws) ws.textContent = "\u{1F5B1}\uFE0E Cursor ON — hold arrows to glide, OK clicks. \u{1F5B1}\uFE0E again (or Esc) to exit.";
   } else {
     if (c.el) c.el.style.display = "none";
     c.dirs.clear(); c.speed = 0;
@@ -3590,6 +3846,7 @@ function cardEl(x, type, variant){
   let preT = 0;
   const warm = (isFocus) => {
     if (isFocus && document.body.classList.contains("tv-mode")) return;
+    if (x._x) return; // AI Cinema / Short Dramas card: never prefetch TMDB for provider ids
     preconnectCinesrc();
     clearTimeout(preT);
     preT = setTimeout(() => { tmdb(`/${type}/${x.id}?append_to_response=credits`).catch(() => {}); }, 300);
@@ -3948,7 +4205,7 @@ function purgeRetiredCaches(){
         }
         if (!ownBar) {
           // VidRift U/D: \u{25B2} climbs to the health banner, \u{25BC} cycles the
-          // in-bar handoff (\u{1F3AF} Control / \u{21C4} home — same split as our bar row,
+          // in-bar handoff (\u{1F3AF}\uFE0E Control / \u{21C4}\uFE0E home — same split as our bar row,
           // so L/R can stay pure seek and focus always has somewhere to go).
           // Other mirrors: their own controls.
           if (mirror === "vidrift") {
@@ -4530,21 +4787,27 @@ function auCwHtml(x){
   const pct = (x.dur > 60 && x.pos > 5) ? Math.min(99, Math.round(x.pos / x.dur * 100)) : 0;
   const left = (x.dur > 60 && x.pos > 5 && x.pos < x.dur) ? Math.max(1, Math.round((x.dur - x.pos) / 60)) + "m left" : "";
   const art = x.backdrop || x.poster || "";
+  // provider entries (AI Cinema / Short Dramas) name their unit honestly
+  const xLabel = x.type === "tv" ? `S${x.s || 1} E${x.e || 1}`
+    : (x.type === "ai" || x.type === "drama") ? (x.seriesName ? `E${x.e || 1}` : (x.type === "drama" ? "Short Drama" : "AI"))
+    : "Movie";
   return `
     <div class="au-cw-img">
       <img loading="lazy" decoding="async" src="${escapeHtml(IMG(art, "w500"))}" alt="" onerror="this.onerror=null;this.style.display='none'">
-      <div class="au-cw-play"><span>&#x25B6;</span></div>
+      <div class="au-cw-play"><span><svg class="ico ico-sm" aria-hidden="true"><use href="#i-play"/></svg></span></div>
       ${pct ? `<div class="au-cw-bar"><div style="width:${pct}%"></div></div>` : ""}
-      <button class="au-cw-more" aria-label="More actions for ${escapeHtml(x.title || "")}" onclick="auMenuOpen(event,'${x.type}',${Number(x.id) | 0})">&#x22EE;</button>
+      <button class="au-cw-more" aria-label="More actions for ${escapeHtml(x.title || "")}" onclick="auMenuOpen(event,'${x.type}','${String(x.id)}')">&#x22EE;</button>
     </div>
     <div class="au-cw-meta">
       <p class="au-cw-title">${escapeHtml(x.title || "")}</p>
-      <p class="au-cw-sub">${x.type === "tv" ? `S${x.s || 1} E${x.e || 1}` : "Movie"}${left ? ` &#x00B7; ${left}` : ""}${pct ? ` &#x00B7; ${pct}%` : ""}</p>
+      <p class="au-cw-sub">${x.type === "tv" ? `S${x.s || 1} E${x.e || 1}` : xLabel}${left ? ` &#x00B7; ${left}` : ""}${pct ? ` &#x00B7; ${pct}%` : ""}</p>
     </div>`;
 }
 function auMenuOpen(ev, type, id){
   try {
     if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+    // provider titles keep their string ids; TMDB ids stay numeric
+    if (typeof id === "string" && /^\d+$/.test(id)) id = Number(id);
     const m = document.getElementById("auMenu");
     if (!m) return;
     window._auMenuTarget = { type, id };
@@ -4577,7 +4840,8 @@ function auMenuAct(what){
     else if (what === "details") openDetail(t.type, t.id);
     else if (what === "restart") openWatch(t.type, t.id, item.s || 1, item.e || 1, 0);
     else if (what === "franchise") {
-      if (typeof contOpenCollection === "function") contOpenCollection(t.type, t.id);
+      if (isXId(String(t.id || ""))) openDetail(t.type, t.id);
+      else if (typeof contOpenCollection === "function") contOpenCollection(t.type, t.id);
       else openDetail(t.type, t.id);
     } else if (what === "remove") {
       const k = "streambox_continue";
@@ -4685,37 +4949,37 @@ async function runOverlaySearch(q){
   clearTimeout(overlayTimer); // direct callers (recent chips) cancel any pending debounce run
   const grid = document.getElementById("searchResults");
   const hint = document.getElementById("searchHint");
-  if (!q) { grid.innerHTML = ""; hint.textContent = "Type to search — use \u{2193} to jump into results, OK to open, Back to close."; return; }
+  XS.q = q;
+  if (!q) {
+    grid.innerHTML = ""; XS.tmdb = []; XS.prov = [];
+    xPaintSearchFilters();
+    hint.textContent = "Type to search \u{2014} use \u{2193} to jump into results, OK to open, Back to close.";
+    return;
+  }
   try { if (overlayCtrl) overlayCtrl.abort(); } catch(e){}
   overlayCtrl = new AbortController();
   grid.innerHTML = `<div class="col-span-full grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">${Array(10).fill('<div class="skel-poster"></div>').join("")}</div>`;
+  // AI Cinema + Short Dramas ride alongside the TMDB catalogue (one merged
+  // result surface, filtered by the chip rail above the grid)
+  xSearchProviders(q).then(() => {
+    if (XS.q !== q) return;
+    xPaintSearchFilters();
+    xPaintSearch();
+  }).catch(() => {});
   try {
     const r = await fetch(`${TMDB_BASE}/search/multi?query=${encodeURIComponent(q)}&include_adult=false&language=en-US`, { signal: overlayCtrl.signal });
     if (!r.ok) throw new Error("search " + r.status);
     const data = await r.json();
     const lockedSr = adultLocked();
     const items = (data.results || []).filter(x => (x.media_type === "movie" || x.media_type === "tv") && x.poster_path && (!lockedSr || !isAdult(x)));
-    grid.innerHTML = "";
-    hint.textContent = items.length ? `${items.length} result${items.length > 1 ? "s" : ""} — \u{2193} to browse, OK to open` : "No results found.";
-    if (!items.length) {
-      grid.innerHTML = `<div class="col-span-full text-center py-10">
-        <p class="text-3xl">&#x1F50D;</p>
-        <p class="text-sm text-gray-300 font-bold mt-2">No matches for &ldquo;${escapeHtml(q)}&rdquo;</p>
-        <p class="text-xs text-gray-500 mt-1">Check the spelling or try a shorter title.</p></div>`;
-      return;
-    }
-    items.slice(0, 30).forEach(x => {
-      const type = x.media_type === "tv" ? "tv" : "movie";
-      const card = cardEl(x, type);
-      const open = activatable(() => { saveRecent(q); closeSearch(); openDetail(type, x.id); });
-      card.onclick = open;
-      card.onkeydown = (ev) => { if (okPressed(ev)) { ev.preventDefault(); open(); } };
-      grid.appendChild(card);
-    });
+    XS.tmdb = items;
+    xPaintSearchFilters();
+    xPaintSearch();
   } catch(e) {
-    if (overlayCtrl && overlayCtrl.signal.aborted) return; // superseded — leave the new search alone
-    grid.innerHTML = `<p class="text-sm text-gray-500 col-span-full">Search failed — check your connection and try again.</p>`;
-    hint.textContent = "Search hit a snag — type to retry.";
+    if (overlayCtrl && overlayCtrl.signal.aborted) return; // superseded \u{2014} leave the new search alone
+    if (XS.provReady && XS.prov.length) { xPaintSearchFilters(); xPaintSearch(); return; }
+    grid.innerHTML = `<p class="text-sm text-gray-500 col-span-full">Search failed \u{2014} check your connection and try again.</p>`;
+    hint.textContent = "Search hit a snag \u{2014} type to retry.";
   }
 }
 function saveRecent(q){
@@ -4748,6 +5012,7 @@ function renderRecent(){
 
 /* ---------- BROWSE GRID ---------- */
 function showRows(){
+  try { xHideHub(); } catch(e){}
   document.getElementById("gridView").classList.add("hidden");
   document.getElementById("listView").classList.add("hidden");
   document.getElementById("rows").classList.remove("hidden");
@@ -4764,7 +5029,7 @@ function setListBtn(btn, saved){
     : '<svg class="ico ico-sm"><use href="#i-plus"/></svg>My List';
 }
 function paintNav(which){
-  ["navHome", "navMovies", "navTv", "navAnime", "navKdrama", "navList", "navBrowse"].forEach(id => {
+  ["navHome", "navMovies", "navTv", "navAnime", "navKdrama", "navAi", "navDrama", "navList", "navBrowse"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.toggle("nav-active", id === which);
   });
@@ -4774,7 +5039,7 @@ function paintNav(which){
     const el = document.getElementById(m);
     if (el) el.classList.toggle("on", d === which);
   });
-  const cMap = { navMovies: "mnavMovies", navTv: "mnavTv", navAnime: "mnavAnime", navKdrama: "mnavKdrama" };
+  const cMap = { navMovies: "mnavMovies", navTv: "mnavTv", navAnime: "mnavAnime", navKdrama: "mnavKdrama", navAi: "mnavAi", navDrama: "mnavDrama" };
   Object.entries(cMap).forEach(([d, m]) => {
     const el = document.getElementById(m);
     if (el) el.classList.toggle("on", d === which);
@@ -4782,7 +5047,7 @@ function paintNav(which){
   });
   // sheet destinations (KDrama/Browse) live behind More - light it too
   const more = document.getElementById("mnavMore");
-  if (more) more.classList.toggle("on", which === "navKdrama" || which === "navBrowse");
+  if (more) more.classList.toggle("on", which === "navKdrama" || which === "navBrowse" || which === "navAi" || which === "navDrama");
 }
 /* phone tab bar never covers the player: hidden on the watch screen */
 function syncMobileNav(){
@@ -5122,6 +5387,7 @@ async function getGenres(type){
 }
 async function openBrowse(type, ev){
   if (ev) ev.preventDefault();
+  try { xHideHub(); } catch(e){}
   if (!document.getElementById("watchView").classList.contains("hidden")) goHome();
   browse = { type, genre: 0, year: 0, studio: 0, sort: 0, page: 0, totalPages: 1, loading: false };
   document.getElementById("rows").classList.add("hidden");
@@ -5435,7 +5701,7 @@ async function browseMore(focusFirst){
     try {
       const gc = document.getElementById("gridCount");
       if (gc && d.total_results) {
-        gc.textContent = Number(d.total_results).toLocaleString() + (browse.type === "movie" ? " Titles" : " Series");
+        gc.textContent = Number(d.total_results).toLocaleString() + (browse.type === "movie" ? "\u00A0Titles" : "\u00A0Series");
       }
     } catch(e){}
     const grid = document.getElementById("grid");
@@ -5486,6 +5752,9 @@ async function browseMore(focusFirst){
 /* ---------- DETAIL MODAL ---------- */
 let modalSeasons = [], modalSeasonIdx = 0, modalEpisodes = [], modalEpIdx = 0, lastOpener = null;
 async function openDetail(type, id){
+  // AI Cinema / Short Dramas titles carry provider ids ("hollywood:*" /
+  // "youtube:*") - they open the provider detail sheet, never a TMDB call
+  if (typeof id === "string" && /^(hollywood|youtube):/.test(id)) { return xOpenDetail(id); }
   lastOpener = document.activeElement;
   const my = ++detailReq; // ignore stale responses if user already moved on
   let d;
@@ -6111,6 +6380,8 @@ function closeTvGuide(){
 
 /* ---------- WATCH ---------- */
 async function openWatch(type, id, s=1, e=1, t=0){
+  // AI Cinema / Short Dramas resume: the provider source player owns these
+  if (typeof id === "string" && /^(hollywood|youtube):/.test(id)) { return xPlayFromContinue(id, s, e, t); }
   // normalize the id: a string id splits every strict-equality store
   // (Continue / My List / server memory) into duplicate entries
   if (typeof id === "string" && /^\d+$/.test(id)) id = Number(id);
@@ -6144,7 +6415,7 @@ async function openWatch(type, id, s=1, e=1, t=0){
   try {
     // provisional route until the TMDB detail lands (K-dramas pick below);
     // a saved pref from a previous title must never leak into the next one —
-    // mid-viewing \u{21C4} hops still work, they just don't stick past Back.
+    // mid-viewing \u{21C4}\uFE0E hops still work, they just don't stick past Back.
     mirror = "cinesrc";
   } catch(e){ mirror = "cinesrc"; }
   trailerKey = null; // trailer is a per-viewing fallback, never default
@@ -8088,7 +8359,7 @@ function buildEmbedUrlClean(){
   return `https://cinesrc.st/embed/tv/${watchState.id}?s=${watchState.s}&e=${watchState.e}&${p}`;
 }
 /* Server hopping: automatic by nobody's default — a stuck player NAMES its
-   fallback and you hop with \u{21C4} Source (strip \u{21C4} button or \u{2699} \u{2192} \u{21C4} Source).
+   fallback and you hop with \u{21C4}\uFE0E Source (strip \u{21C4}\uFE0E button or \u{2699} \u{2192} \u{21C4}\uFE0E Source).
    Tick Playback Settings \u{2192} Auto-switch server to restore the old self-heal. */
 function autoSwitchOn(){
   try { return !!document.getElementById("optAutoswitch").checked; }
@@ -8108,11 +8379,11 @@ function autoSwitchRestore(){
 function stuckRecommend(msg, fbName){
   window._stuckShown = true;
   const ws = document.getElementById("watchStatus");
-  if (ws) ws.textContent = msg + ` — press \u{21C4} Source to try ${fbName}`;
+  if (ws) ws.textContent = msg + ` — press \u{21C4}\uFE0E Source to try ${fbName}`;
   try {
     const t = document.getElementById("volToast");
     if (t) {
-      t.textContent = `\u{26A0} Stuck — \u{21C4} Source tries ${fbName}`;
+      t.textContent = `\u{26A0} Stuck — \u{21C4}\uFE0E Source tries ${fbName}`;
       t.classList.remove("hidden");
       clearTimeout(window._stuckT);
       window._stuckT = setTimeout(() => { try { t.classList.add("hidden"); } catch(e){} }, 8000);
@@ -8290,7 +8561,7 @@ function armTapHint(){
     try {
       const t = document.getElementById("volToast");
       if (t) {
-        t.textContent = "\u{25B6} Click the video once — your browser blocks auto-start. Our bar drives it after that.";
+        t.textContent = "\u{25B6}\uFE0E Click the video once — your browser blocks auto-start. Our bar drives it after that.";
         t.classList.remove("hidden");
         clearTimeout(window._tapMsgT);
         window._tapMsgT = setTimeout(() => { try { t.classList.add("hidden"); } catch(e){} }, 9000);
@@ -8374,7 +8645,7 @@ function armStuckWatchdogs(){
       if (!PBC.mayResume()) return; // P0: never hop (reload+autoplay) over a pause
       window._autoHopped = true;
       const wsa = document.getElementById("watchStatus");
-      if (wsa) wsa.textContent = `AniPM isn't starting here — moved you to ${nmA}. \u{21C4} Source anytime to hop again`;
+      if (wsa) wsa.textContent = `AniPM isn't starting here — moved you to ${nmA}. \u{21C4}\uFE0E Source anytime to hop again`;
       setMirror(fbA, true);
     }, _aTV ? 60000 : 20000);
     return;
@@ -8393,14 +8664,14 @@ function armStuckWatchdogs(){
       if (!PBC.mayResume()) return; // P0: never hop (reload+autoplay) over a pause
       window._autoHopped = true;
       const ws3 = document.getElementById("watchStatus");
-      if (ws3) ws3.textContent = `VidRift is showing a check this remote can't complete — moved you to ${nm3}. \u{21C4} Source anytime to hop again`;
+      if (ws3) ws3.textContent = `VidRift is showing a check this remote can't complete — moved you to ${nm3}. \u{21C4}\uFE0E Source anytime to hop again`;
       setMirror(fb3, true);
     }, 60000);
   }
   // VidBolt/VidZen had NO clocks (a frame that never reports progress sat
   // black forever with no guidance — exactly the TV report). Same patience
   // scale as the rest: warn first, then heal once (manual mode just names
-  // the fallback and waits for \u{21C4} Source — never ping-pongs).
+  // the fallback and waits for \u{21C4}\uFE0E Source — never ping-pongs).
   if (mirror === "vidbolt" || mirror === "vidzen") {
     const nm = (MIRRORS.find(x => x.id === mirror) || {}).name || mirror;
     const fb = stuckFallback(watchState.anime ? "anipm" : isKDrama() ? "cinesrc" : "yapgrid");
@@ -8417,7 +8688,7 @@ function armStuckWatchdogs(){
       if (!PBC.mayResume()) return; // P0: never hop (reload+autoplay) over a pause
       window._autoHopped = true;
       const wsb = document.getElementById("watchStatus");
-      if (wsb) wsb.textContent = `${nm} stayed stuck \u{2014} moved you to ${fbn}. \u{21C4} Source anytime to go back.`;
+      if (wsb) wsb.textContent = `${nm} stayed stuck \u{2014} moved you to ${fbn}. \u{21C4}\uFE0E Source anytime to go back.`;
       setMirror(fb, true);
     }, _aTV ? 90000 : 35000);
     return;
@@ -8591,13 +8862,13 @@ function loadPlayer(){
       if (window._cinePlaying || mirror !== "cinesrc") return;
       const ws = document.getElementById("watchStatus");
       if (ws) ws.textContent = _isTV
-        ? "CineSrc is taking a while — slow boxes can need a full minute. If it never starts, press \u{21C4} Source"
+        ? "CineSrc is taking a while — slow boxes can need a full minute. If it never starts, press \u{21C4}\uFE0E Source"
         : "CineSrc found the title but playback is stuck — desktop ad-blocker? Allow this site + cinesrc.st (Brave: Shields down), or switch Source";
       const hb = document.getElementById("healthBar");
       if (hb) {
         hb.querySelector("span").textContent = _isTV
-          ? "\u{26A0} CineSrc is still loading — slow boxes can need a full minute. Wait a little, or use \u{21C4} Source. Mirrors still play."
-          : "\u{26A0} CineSrc won't start here — desktop ad-blockers (Brave Shields etc.) break its player even while video loads. Allow this site + cinesrc.st, or use \u{21C4} Source. Mirrors still play.";
+          ? "\u{26A0} CineSrc is still loading — slow boxes can need a full minute. Wait a little, or use \u{21C4}\uFE0E Source. Mirrors still play."
+          : "\u{26A0} CineSrc won't start here — desktop ad-blockers (Brave Shields etc.) break its player even while video loads. Allow this site + cinesrc.st, or use \u{21C4}\uFE0E Source. Mirrors still play.";
         hb.classList.remove("hidden");
       }
     }, _isTV ? 45000 : 18000);
@@ -8610,7 +8881,7 @@ function loadPlayer(){
       window._autoHopped = true;
       setMirror(fb, true);
       const ws2 = document.getElementById("watchStatus");
-      if (ws2) ws2.textContent = `CineSrc stayed stuck — moved you to ${nm}. \u{21C4} Source anytime to go back.`;
+      if (ws2) ws2.textContent = `CineSrc stayed stuck — moved you to ${nm}. \u{21C4}\uFE0E Source anytime to go back.`;
     }, _isTV ? 90000 : 35000);
   }
   if (mirror === "vidrift" || mirror === "vidzen") {
@@ -8652,15 +8923,15 @@ function loadPlayer(){
     if (spin) spin.style.display = "none";
     const ws = document.getElementById("watchStatus");
     if (ws && mirror === "cinesrc" && /Now playing|Loading/.test(ws.textContent || ""))
-      ws.textContent = "Still loading? Press \u{21BB} Reload, or \u{21C4} Source to try another server.";
+      ws.textContent = "Still loading? Press \u{21BB} Reload, or \u{21C4}\uFE0E Source to try another server.";
   }, document.body.classList.contains("tv-mode") ? 25000 : 8000);
   if (mirror === "cinesrc") ctlPollStart();
   else ctlPollStop();
   // No auto-handoff into alt-mirror frames: a robot/phone check page swallows
   // every key and traps the remote (only system Back escapes). Focus stays on
-  // OUR strip — arrows/OK keep working, \u{21C4} hops away. AniPM keeps its own
+  // OUR strip — arrows/OK keep working, \u{21C4}\uFE0E hops away. AniPM keeps its own
   // load-time handoff above (their player demands first press inside);
-  // every other mirror is manual \u{1F3AF} only. TV *browsers* never had auto-handoff.
+  // every other mirror is manual \u{1F3AF}\uFE0E only. TV *browsers* never had auto-handoff.
   pokeHud(); // reveal HUD + bar briefly on every (re)load
   window._barFromTap = false; // the load-time auto-bar is not user-summoned
   showTitleCard();
@@ -8668,7 +8939,7 @@ function loadPlayer(){
 }
 function reloadPlayer(){ loadPlayer(); }
 function otherSource(){
-  // Context-aware \u{21C4} Source (one button, all 3 targets):
+  // Context-aware \u{21C4}\uFE0E Source (one button, all 3 targets):
   // nothing played on this title yet + a proven mirror exists \u{2192} jump straight
   // there (fleeing death, not exploring). Otherwise on CineSrc \u{2192} drop the
   // pinned server and re-pick (keeps position); on any other mirror \u{2192} cycle
@@ -9013,6 +9284,7 @@ function showList(ev){
   if (ev) ev.preventDefault();
   closePanels();
   if (!document.getElementById("watchView").classList.contains("hidden")) stopPlayerNow(); // browsing stops the video
+  try { xHideHub(); } catch(e){}
   document.getElementById("hero").classList.add("hidden");
   document.getElementById("rows").classList.add("hidden");
   document.getElementById("continueRow").classList.add("hidden");
@@ -9043,6 +9315,8 @@ function renderList(){
     // the card object MUST carry id/dates/votes — without an id openDetail
     // fetched /tv/undefined and opened the empty "Untitled" modal
     const c = cardEl({
+      _label: x.provider ? (x.provider === "youtube" ? "YOUTUBE" : "HOLLYWOOD.AI") : "",
+      _x: !!x.provider,
       id: x.id, title: x.title, name: x.title, poster_path: x.poster,
       vote_average: x.rating, vote_count: x.votes || 0,
       release_date: x.type === "movie" && x.year ? `${x.year}-01-01` : "",
@@ -9062,7 +9336,7 @@ function renderList(){
 
   /* ---------- Bar auto-hide: visible on interaction, gone after 4s idle.
      (A focus-parked guard was tried and REVERTED: on TV the remote parks on
-     \u{25B6} forever, so "never hide under focus" meant "never hide".) ---------- */
+     \u{25B6}\uFE0E forever, so "never hide under focus" meant "never hide".) ---------- */
   function inCinema(){
     return document.body.classList.contains("video-fs");
   }
@@ -9399,7 +9673,7 @@ function sendPlayPause(play){
   } // events correct us
   // VidRift has no play API: hand keys into its player instead - its own
   // OK/space/arrows drive it, Back returns (TV app). VidBolt + VidZen HAVE
-  // play APIs, so \u{25B6} talks straight to them (events correct us).
+  // play APIs, so \u{25B6}\uFE0E talks straight to them (events correct us).
   if (mirror === "vidrift") { focusMirror(); return; }
   if (mirror === "vidbolt") { boltSend(play ? { type: "play" } : { type: "pause" }); pState.paused = !play; ctlPaint(); return; }
   if (mirror === "vidzen") { zenSend(play ? { type: "play" } : { type: "pause" }); pState.paused = !play; ctlPaint(); return; }
@@ -9713,7 +9987,7 @@ function nudgePlayerSize(){
   } catch(e){}
 }
 function focusPlayer(fromFs){
-  // give the remote to the player itself ONLY on explicit request (\u{1F3AF}):
+  // give the remote to the player itself ONLY on explicit request (\u{1F3AF}\uFE0E):
   // its own buttons/menu become drivable, but ONLY its own keys work there.
   const f = document.getElementById("player");
   if (!fromFs) { try { f.scrollIntoView({ block: "center", behavior: "auto" }); } catch(e){} }
@@ -9733,7 +10007,7 @@ function focusMirror(){
   try {
     const t = document.getElementById("volToast");
     if (t) {
-      t.textContent = `\u{1F3AF} Inside ${label}: OK plays/pauses · \u{25C0} \u{25B6} seek · Back returns`;
+      t.textContent = `\u{1F3AF}\uFE0E Inside ${label}: OK plays/pauses · \u{25C0}\uFE0E \u{25B6}\uFE0E seek · Back returns`;
       t.classList.remove("hidden");
       clearTimeout(window._volT);
       window._volT = setTimeout(() => { try { t.classList.add("hidden"); } catch(e){} }, 3000);
@@ -10091,7 +10365,7 @@ function forgetServer(){
 }
 /* source mirrors: CineSrc default + alternates. CineSrc/AniPM/VidRift/VidBolt/
    VidZen speak a two-way protocol (our bar drives them — VidRift play/pause
-   excepted: their published surface has no play command, so \u{25B6} hands keys in
+   excepted: their published surface has no play command, so \u{25B6}\uFE0E hands keys in
    there); the rest use their own player entirely.
    NO_SANDBOX members load UNSANDBOXED (see applyMirrorSandbox): Ad Shield is
    off there by necessity, use Brave/uBlock for in-stream ads. All other
@@ -10162,7 +10436,7 @@ function isKDrama(){
   try { if (currentItem && currentItem.original_language === "ko" && watchState && watchState.type === "tv") return true; } catch(e){}
   return false;
 }
-const KO_SUB_NOTE = "K-Dramas use the provider's own English subtitles - not our chain.";
+const KO_SUB_NOTE = "K-Dramas auto-match our subtitle chain like every server. VidBolt's own English track is the fallback when the chain finds nothing.";
 function koSubNote(){
   try {
     const ws = document.getElementById("watchStatus");
@@ -10212,14 +10486,31 @@ function koAutoPick(){
     if (!opts.length) return;
     const au = opts.find(o => o.option === "audio" && /tagalog|filipino/i.test(String(o.label || "")))
       || opts.find(o => o.option === "audio" && /korean/i.test(String(o.label || "")));
-    const su = opts.find(o => o.option === "subtitles" && String(o.value) !== "-1"
-      && (/english/i.test(String(o.label || "")) || /^(en|eng|en-\w+)$/i.test(String(o.label || "").trim())));
-    if (!au && !su) return;
+    if (!au) { koSubFallback(); return; }
     window._koAutoDone = bk;
     if (au && !au.selected) {
       boltMobileOption(au.option, au.value);
       opts.forEach(x => { if (x.option === "audio") x.selected = (x === au); });
     }
+    // 0.274: the SUBTITLE pick moved to koSubFallback (chain-first like
+    // every server) - this block keeps only the Tagalog/Korean AUDIO default.
+    koSubFallback();
+  } catch(e){}
+}
+function koSubFallback(){
+  // Provider-track FALLBACK (0.274, native 0.273 parity): the chain had its
+  // turn and found nothing - THEN and only then VidBolt's own English track
+  // becomes the caption (provider option values echoed verbatim; a manual
+  // pick stands everything down via _koAuto=false).
+  try {
+    if (!isKDrama() || mirror !== "vidbolt") return;
+    if (window._koAuto === false) return;
+    if (subFile) return;
+    if (!window._subsChainTried) return;
+    const bk = `${watchState.type}/${watchState.id}/${watchState.s || 0}/${watchState.e || 0}`;
+    const opts = (((window._boltPanels || {})[bk]) || []).filter(o => o && typeof o === "object" && o.option != null);
+    const su = opts.find(o => o.option === "subtitles" && String(o.value) !== "-1"
+      && (/english/i.test(String(o.label || "")) || /^(en|eng|en-\w+)$/i.test(String(o.label || "").trim())));
     if (su && !su.selected) {
       boltMobileOption(su.option, su.value);
       opts.forEach(x => { if (x.option === "subtitles") x.selected = (x === su); });
@@ -10379,7 +10670,7 @@ function mirrorUrl(id){
       // ad-free player with its OWN auto subs + in-player translation:
       // movies keep captions here even when Wyzie is capped.
       // lang = its UI + preferred subs follow your Subs language;
-      // autoplay saves one OK press (blocked-with-sound just shows \u{25B6}).
+      // autoplay saves one OK press (blocked-with-sound just shows \u{25B6}\uFE0E).
       // Bonus: a Wyzie-loaded track rides along as its default subtitles
       // (their file host is CORS-open, so the player can fetch it) — pick
       // the language in OUR Subs UI, no in-player menu needed on TV.
@@ -10560,7 +10851,7 @@ function updateMirrorUI(){
   try { tapLayerSync(); } catch(e){} // the tap layer serves OUR bar only
   // paired mirrors ride ctlBar now, so the strip stays away — in cinema it
   // used to pin over our bar (two bars piled at the bottom on TV). VidRift
-  // keeps its \u{1F3AF} handoff + all paired keep \u{21C4} home as in-bar buttons.
+  // keeps its \u{1F3AF}\uFE0E handoff + all paired keep \u{21C4}\uFE0E home as in-bar buttons.
   document.getElementById("mirrorBar").classList.toggle("hidden", isCS || isTrailer || isPaired);
   // A/V sheet button: AniPM carries tracks; VidBolt carries the full Player
   // sheet (servers + quality + subtitles + audio from cached panels)
@@ -10573,8 +10864,8 @@ function updateMirrorUI(){
     if (av.getAttribute("aria-label") !== at) av.setAttribute("aria-label", at);
     if (av.title !== tt) av.title = tt;
   }
-  // paired in-bar extras: VidRift keeps its \u{1F3AF} handoff here (no play API),
-  // every paired mirror keeps \u{21C4} home to the primary (the strip is hidden).
+  // paired in-bar extras: VidRift keeps its \u{1F3AF}\uFE0E handoff here (no play API),
+  // every paired mirror keeps \u{21C4}\uFE0E home to the primary (the strip is hidden).
   const cc = document.getElementById("ctlControl");
   if (cc) cc.classList.toggle("hidden", mirror !== "vidrift");
   const ch = document.getElementById("ctlHome");
@@ -10630,14 +10921,14 @@ function updateMirrorUI(){
     }
     if (mirror === "anipm") {
       document.getElementById("watchStatus").textContent = watchState.anime
-        ? "AniPM: our bar drives it after one \u{25B6} tap inside · sub/dub + skip-intro built in"
-        : "AniPM: our bar drives it after one \u{25B6} tap inside · \u{21C4} Source anytime";
+        ? "AniPM: our bar drives it after one \u{25B6}\uFE0E tap inside · sub/dub + skip-intro built in"
+        : "AniPM: our bar drives it after one \u{25B6}\uFE0E tap inside · \u{21C4}\uFE0E Source anytime";
       return;
     }
     if (mirror === "vidrift") {
       document.getElementById("watchStatus").textContent = watchState.anime
-        ? "VidRift: anime home — sub/dub, 30-language subs and auto-next live in its player · \u{1F3AF}/\u{1F5B1} drive it on TV · no Ad Shield (player refuses sandbox)"
-        : "VidRift: sub/dub, auto-next and its own subs live in its player · \u{1F3AF}/\u{1F5B1} drive it on TV · no Ad Shield (player refuses sandbox)";
+        ? "VidRift: anime home — sub/dub, 30-language subs and auto-next live in its player · \u{1F3AF}\uFE0E/\u{1F5B1}\uFE0E drive it on TV · no Ad Shield (player refuses sandbox)"
+        : "VidRift: sub/dub, auto-next and its own subs live in its player · \u{1F3AF}\uFE0E/\u{1F5B1}\uFE0E drive it on TV · no Ad Shield (player refuses sandbox)";
       return;
     }
     if (mirror === "vidzen") {
@@ -10652,7 +10943,7 @@ function updateMirrorUI(){
       ? `Mirror: ${label} — no Ad Shield here (it blocks sandboxed players). Use Brave/uBlock.`
       : `Mirror: ${label} — use its own player controls` + ((typeof subFile !== "undefined" && subFile && subFile.cues && subFile.cues.length) ? " · your Wyzie subs return on CineSrc" : "");
   } else if (isTrailer) {
-    document.getElementById("watchStatus").textContent = "\u{1F3AC} Playing official trailer";
+    document.getElementById("watchStatus").textContent = "\u{1F3AC}\uFE0E Playing official trailer";
   }
 }
 /* Per-mirror sandbox: these refuse ANY sandboxed iframe (measured - the
@@ -10735,15 +11026,15 @@ function paintMirrors(){
     mk(id, (MIRRORS.find(m => m.id === id) || {}).name || id, true, MAIN_HINTS[id]));
   head("MORE SERVERS \u00B7 THEIR OWN PLAYER (REMOTE CURSOR ON TV)");
   tvSafeList().filter(m => !MAIN_PLAYERS.includes(m.id)).forEach(m => mk(m.id, m.name, true));
-  mk("trailer", trailerKey ? "\u25B6 Trailer" : "\u25B6 \u2026", !!trailerKey);
+  mk("trailer", trailerKey ? "\u25B6\uFE0E Trailer" : "\u25B6\uFE0E \u2026", !!trailerKey);
 }
 /* server tiers for the picker: OUR PLAYERS (our bar + remote drive the
-   video) vs MORE SERVERS (their own player — cursor/\u{1F3AF} on TV). VidRift rides
+   video) vs MORE SERVERS (their own player — cursor/\u{1F3AF}\uFE0E on TV). VidRift rides
    with ours: remote seeks + auto-skip sync + progress feed our UI. */
 const MAIN_PLAYERS = ["cinesrc", "anipm", "vidrift", "vidzen", "vidbolt", "vidcore"];
 const MAIN_HINTS = {
   cinesrc: "Our bar drives everything: play, seek, subs, speed",
-  anipm: "Our bar drives it after one \u{25B6} tap inside: sub/dub, quality, skip",
+  anipm: "Our bar drives it after one \u{25B6}\uFE0E tap inside: sub/dub, quality, skip",
   vidrift: "Remote seeks + auto-skip sync; Up Next + quality follow our UI; our bar drives seek/skip/subs; phone panels open in our sheet",
   vidzen: "Our bar drives play, seek, skip; server picker + subs in its player",
   vidbolt: "Our bar drives play, seek, skip; A/V holds servers, quality, subtitles; our CC overlay works too",
@@ -10874,7 +11165,7 @@ async function wyzSearch(){
     // Wyzie delivered — backups stay one tap away (same list, appended below)
     const ab = document.createElement("button");
     ab.id = "wyzBackupBtn";
-    ab.textContent = "\u{21C4} Also try backups (TSDB + BetaSeries)";
+    ab.textContent = "\u{21C4}\uFE0E Also try backups (TSDB + BetaSeries)";
     ab.className = "mt-2 px-4 h-11 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold";
     ab.onclick = () => bsSearch(true);
     box.appendChild(ab);
@@ -10921,8 +11212,10 @@ async function wyzAutoSubs(){
   const myKey = subStorageKey();
   try {
     if (subFile && subFile.cues && subFile.cues.length) return;
-    if (isKDrama()) { koSubNote(); return; } // K-dramas ride VidBolt's own English subs
-    if (mirror !== "cinesrc" && mirror !== "vidbolt" && mirror !== "anipm") return;
+    // 0.274 (native 0.273 parity): EVERY subbed server auto-matches the
+    // chain like CineSrc - K-dramas on VidBolt and anime on AniPM included.
+    // The provider's own tracks are the documented FALLBACK after the
+    // chain's turn (koSubFallback), one tap away in the A/V sheet.
     if (wyzQuota && Date.now() - wyzQuota.at < 3600000) {
       wyzCapNote(); // capped: one calm switch-note per session, then silence
       bsAuto(); // capped: silent backup attempt, once per title (movies via TSDB)
@@ -10983,6 +11276,12 @@ async function wyzAutoSubs(){
     }
     if (!loaded) bsAuto(); // nothing validated cleanly: existing backup chain
   } catch(e){}
+  finally {
+    // 0.274 single door: whether we won, lost, or stood down, the
+    // provider-track fallback may now speak - never a moment before.
+    window._subsChainTried = true;
+    try { koSubFallback(); } catch(e){}
+  }
 }
 /* Backup subtitles (BetaSeries): used ONLY when the Wyzie free key is capped.
    TV shows only (BetaSeries lists no movie subs). The whole chain (TMDB tvdb
@@ -11104,7 +11403,7 @@ async function bsSearch(append){
     list.forEach(s => box.appendChild(bsRow(s, "Backup")));
   } catch(err) {
     if (append) {
-      if (busy) { busy.disabled = false; busy.textContent = "\u{21C4} Also try backups (TSDB + BetaSeries)"; }
+      if (busy) { busy.disabled = false; busy.textContent = "\u{21C4}\uFE0E Also try backups (TSDB + BetaSeries)"; }
       const p = document.createElement("p");
       p.className = "text-xs text-red-400";
       p.textContent = (err && err.message) || "Backup failed.";
@@ -11138,6 +11437,8 @@ async function bsDownload(sub){
   }
 }
 async function bsAuto(){
+  // 0.274: chain-first on EVERY subbed server (K-dramas included) - the
+  // provider-track fallback waits its turn in koSubFallback.
   // silent one-shot backup for auto-subs: same title won't retry this session
   try {
     const myKey = subStorageKey(); // stale-guard (same as wyzAutoSubs)
@@ -11145,7 +11446,6 @@ async function bsAuto(){
     if (bsTriedKey === k) return;
     bsTriedKey = k;
     if (subFile && subFile.cues && subFile.cues.length) return;
-    if (isKDrama()) return; // K-dramas ride VidBolt's own English subs — chain never auto-loads
     if (mirror !== "cinesrc" && mirror !== "vidbolt") return;
     let list = await tsdbFindSubs().catch(() => []);
     if (!list.length && watchState.type === "tv") { try { list = await bsFindSubs(); } catch(e){ list = []; } }
@@ -11388,6 +11688,8 @@ function setSubs(o, remember = true){
   subFile = o;
   subsOn = true;
   subSource = "ours"; // our file shows through OUR overlay (floats with the bar)
+  // 0.274: our file ALWAYS supersedes the provider's captions (no doubles)
+  try { clearProviderCaptions(); } catch(e){}
   try { applySubSource(); } catch(e){}
   // SMART SYNC bind: never carry corrections across episodes/mirrors/
   // releases; restore remembered timing ONLY when the release fingerprint
@@ -11463,7 +11765,7 @@ function loadStoredSubs(){
         // K-dramas never restore a CHAIN file over VidBolt's own English subs
         // (manual files still restore — the escape hatch)
         const chain = o.src === "wyzie" || o.src === "tsdb" || o.src === "betaseries";
-        if (o.cues.length && !(isKDrama() && chain)) { migrateSubPos(o); subFile = o; }
+        if (o.cues.length) { migrateSubPos(o); subFile = o; } // 0.274: chain picks restore for K-dramas too
         else if (!o.cues.length) { try { localStorage.removeItem(subStorageKey()); } catch(e){} }
       }
     }
@@ -12283,7 +12585,7 @@ function skipOutroNow(){
     // credits \u{2192} straight into the next episode (unaired/finale never reach here)
     nextEpisode(1);
     const ws = document.getElementById("watchStatus");
-    if (ws) ws.textContent = "Credits skipped — next episode \u{25B6}";
+    if (ws) ws.textContent = "Credits skipped — next episode \u{25B6}\uFE0E";
     paintSkipPill();
     return;
   }
@@ -12338,7 +12640,7 @@ function paintSkipPill(){
     if (cHit) { const t = "\u{23ED} Skip Recap"; if (fl.textContent !== t) fl.textContent = t; }
     else if (inHit) { const t = "\u{23ED} Skip Intro"; if (fl.textContent !== t) fl.textContent = t; }
     else if (oHit) { const t = hasNext ? "\u{23ED} Next Episode" : "\u{23ED} Skip Credits"; if (fl.textContent !== t) fl.textContent = t; }
-    // focus rescue: the pill just left while a remote sat on it — park on \u{25B6}
+    // focus rescue: the pill just left while a remote sat on it — park on \u{25B6}\uFE0E
     // instead of stranding focus on a hidden pill
     if (fl.classList.contains("hidden") && document.activeElement === fl && isTV) {
       const p = document.getElementById("ctlPlay");
@@ -12424,7 +12726,7 @@ function openVrSheet(panel, options, current, reply){
   // Subtitles / Source (/Servers) sheet arrives as data and renders in OUR
   // chrome — same ≥48px pills + Back/Esc + D-pad walk as the A/V sheet.
   // VidRift never delegates on TV/desktop (its own menus stay); VidBolt
-  // emits whenever its settings opens — the \u{1F5B1} cursor can reach it there.
+  // emits whenever its settings opens — the \u{1F5B1}\uFE0E cursor can reach it there.
   // Fullscreen never arrives either (their sheet wins there by design). A
   // pick replies through the mirror's own answer channel and closes;
   // dismissing keeps their previous value. Garbage shapes get a graceful
@@ -13375,7 +13677,7 @@ async function loadAnipmPlayer(){
   window._aniPlayId = ids.mal ? ("MAL " + ids.mal) : ("AniList " + ids.ani);
   const aniHint = document.body.classList.contains("tv-mode")
     ? "TV auto-starts; our bar drives playback"
-    : "first \u{25B6} tap goes inside, then our bar drives";
+    : "first \u{25B6}\uFE0E tap goes inside, then our bar drives";
   if (ws) ws.textContent = `Now playing S${watchState.s} E${watchState.e} · ${window._aniPlayId} — ${aniHint}`;
   if ((watchState.t || 0) > 0) { window._anipmResume = Math.floor(watchState.t); watchState.t = 0; resumeAt = -1; }
   else window._anipmResume = 0;
@@ -13643,8 +13945,8 @@ function paintBoltAV(){
       const p = document.createElement("p");
       p.className = "text-xs text-gray-500";
       p.textContent = id === "avSubs"
-        ? "No player tracks loaded yet — open the player's settings menu once (\u{1F5B1} cursor can click it), or use CC for our subtitles."
-        : "Not loaded yet — open the player's settings menu once (\u{1F5B1} cursor can click it).";
+        ? "No player tracks loaded yet — open the player's settings menu once (\u{1F5B1}\uFE0E cursor can click it), or use CC for our subtitles."
+        : "Not loaded yet — open the player's settings menu once (\u{1F5B1}\uFE0E cursor can click it).";
       box.appendChild(p);
       return;
     }
@@ -14020,7 +14322,7 @@ window.addEventListener("message", (event)=>{
       window._autoHopped = true;
       setMirror(fb, true);
       const wse = document.getElementById("watchStatus");
-      if (wse) wse.textContent = `CineSrc hit an error — moved you to ${nm}. \u{21C4} Source anytime to go back.`;
+      if (wse) wse.textContent = `CineSrc hit an error — moved you to ${nm}. \u{21C4}\uFE0E Source anytime to go back.`;
       return;
     }
     stuckRecommend("CineSrc hit an error", nm);
@@ -14039,7 +14341,7 @@ window.addEventListener("message", (event)=>{
       try { if (document.fullscreenElement) document.exitFullscreen(); } catch(e){}
       if (document.body.classList.contains("video-fs")) exitVideoFs();
       const ws = document.getElementById("watchStatus");
-      if (ws) ws.textContent = "Playback ended — press \u{25B6} to replay";
+      if (ws) ws.textContent = "Playback ended — press \u{25B6}\uFE0E to replay";
     }
     if (!sleepOnEnd) { try { maybeUpNext(); } catch(e){} }
   }
@@ -14111,6 +14413,11 @@ const PARTY = (() => {
 
   /* ---- adapter registry: what each mirror can REALLY do (audit-verified) ---- */
   function adapter(){
+    // AI Cinema / Short Dramas native player: our OWN <video>, full control
+    // (play/pause/seek/rate) - registered like every audited mirror bridge
+    if (typeof window !== "undefined" && window._xpActive && window.XP_ADAPTER) {
+      try { return window.XP_ADAPTER(); } catch(e){}
+    }
     const m = (typeof mirror !== "undefined") ? mirror : "";
     const pos = () => (typeof pState !== "undefined" ? (pState.cur || 0) : 0);
     const dur = () => (typeof pState !== "undefined" ? (pState.dur || 0) : 0);
@@ -14698,7 +15005,7 @@ const PARTY = (() => {
         if (!S.room) return;
         S.room.intermission = m.op === "start" ? { until: m.until, seconds: m.seconds, by: m.by } : null;
         try { paintIntermission(); } catch(e){}
-        sysMsg(m.op === "start" ? ("Break started by " + (m.by || "host") + " \u{2615}") : "Break over \u{25B6}");
+        sysMsg(m.op === "start" ? ("Break started by " + (m.by || "host") + " \u{2615}\uFE0E") : "Break over \u{25B6}\uFE0E");
         return;
       }
       case "chat": {
@@ -14991,7 +15298,10 @@ const PARTY = (() => {
   /* ---- peer observability (additive sync_report: dur + source) ---- */
   let _reportAt = 0;
   function sourceName(){
-    try { return (MIRRORS.find(x => x.id === mirror) || {}).name || (mirror || ""); } catch(e){ return mirror || ""; }
+    try {
+      if (typeof window !== "undefined" && window._xpActive) return "Native";
+      return (MIRRORS.find(x => x.id === mirror) || {}).name || (mirror || "");
+    } catch(e){ return mirror || ""; }
   }
   function reportPeerState(){
     if (!inRoom()) return;
@@ -15021,6 +15331,7 @@ const PARTY = (() => {
   }
   function sourceMismatch(){
     try {
+      if (typeof window !== "undefined" && window._xpActive) return false; // native player: no mirror to mismatch
       const want = (S.room && S.room.source) || "";
       return !!(want && mirror && want !== mirror);
     } catch(e){ return false; }
@@ -15052,7 +15363,7 @@ const PARTY = (() => {
       const cur = `${watchState.type}/${watchState.id}/${watchState.s || 1}/${watchState.e || 1}`;
       if (cur !== S.lastContentKey) {
         openWatch(c.type, c.tmdbId, c.season || 1, c.episode || 1, 0);
-        if (!silent) sysMsg("Now watching: " + (c.type === "tv" ? `S${c.season} E${c.episode}` : "movie"));
+        if (!silent) sysMsg("Now watching: " + (c.type === "tv" ? `S${c.season} E${c.episode}` : (c.type === "ai" || c.type === "drama") ? `E${c.episode || 1}` : "movie"));
       }
     } catch(e){}
     // land on the room timeline once THIS player is actually ready (joiners
@@ -15770,10 +16081,10 @@ const PARTY = (() => {
           <option value="anime">Anime Night</option>
           <option value="movie">Movie Night</option>
         </select>
-        <button onclick="PARTY.intermission('start')" class="px-3 py-1.5 rounded-full bg-white/10 font-bold">\u{2615} Start break (5 min)</button>
+        <button onclick="PARTY.intermission('start')" class="px-3 py-1.5 rounded-full bg-white/10 font-bold">\u{2615}\uFE0E Start break (5 min)</button>
         ${isHost() ? `<button onclick="PARTY.toggleLock()" class="px-3 py-1.5 rounded-full ${S.room.locked ? "bg-amber-500 text-black" : "bg-white/10"} font-bold">${S.room.locked ? "\u{1F512} Locked" : "\u{1F513} Lock room"}</button>` : ""}
       </div>` : ""}
-      ${S.room.intermission ? `<div class="mt-2 text-teal-300 font-bold">\u{2615} Break \u{2014} back in ${escapeHtml(String(Math.max(0, Math.round(((S.room.intermission.until || 0) - serverNow()) / 1000))))}s</div>` : ""}
+      ${S.room.intermission ? `<div class="mt-2 text-teal-300 font-bold">\u{2615}\uFE0E Break \u{2014} back in ${escapeHtml(String(Math.max(0, Math.round(((S.room.intermission.until || 0) - serverNow()) / 1000))))}s</div>` : ""}
     </div>`);
     box.innerHTML = parts.join("");
   }
@@ -18130,6 +18441,1805 @@ setTimeout(function(){
     }
   } catch(e){}
 }, 20000);
+</script>
+
+<!-- AI CINEMA + SHORT DRAMAS: provider layer, hubs, detail + source player -->
+<script>
+/* ================= STREAMBOX EXTRA: AI CINEMA + SHORT DRAMAS =================
+   Two new content worlds on the existing StreamBox surface:
+     - AI Cinema: AI-generated movies, fantasy, sci-fi, horror, animation,
+       action, romance, mythology, series and short films
+     - Short Dramas: vertical / short-form episodic drama with the 9:16
+       swipe player
+
+   Provider architecture: one normalized XItem contract, one capability
+   matrix per provider, one row/tab config to add content:
+     - Internet Archive (keyless): PUBLIC-DOMAIN + CC items with DIRECT
+       MP4/WebM/HLS files -> NATIVE playback in our own <video> (ad-free,
+       Watch-Party capable). The only in-app playback provider.
+     - Hollywood.AI (keyless agent API): curated AI cinema + vertical drama
+       catalog -> discovery + EXTERNAL hand-off ("watch on the original
+       upload"). Never embedded: we do not assume embeds are ad-free and we
+       do not load remote player pages.
+     - YouTube Data API v3 (key on the Worker): discovery + metadata only;
+       playback hands off to YouTube. Tutorials/reactions/tool reviews are
+       filtered server-side.
+   Everything user-facing reuses the existing stores (streambox_continue,
+   streambox_mylist) with kind "ai" / "drama" and provider-scoped ids
+   ("ia:<identifier>", "hollywood:<slug>", "youtube:<11>"), so Continue
+   Watching, My List, search and Watch Party behave exactly like the TMDB
+   catalogue. Watch Party: this player is registered in PARTY's adapter
+   registry as "xsrc" (full sync: play/pause/seek/rate) and keeps the shared
+   pState fresh so room sync math runs unchanged. */
+"use strict";
+
+/* ---------- 0. tiny helpers ---------- */
+const XW = "https://streambox-api.dazoarmando.workers.dev";
+const XH = "https://hollywood.ai/api/agent";
+const XA = "https://archive.org";
+function xEsc(s){ s = String(s == null ? "" : s); try { return escapeHtml(s); } catch(e){ return s.replace(/[&<>"']/g, (c) => "&" + "#x" + c.charCodeAt(0).toString(16) + ";"); } }
+function xIsXId(id){ return typeof id === "string" && /^(ia|hollywood|youtube):/.test(id); }
+function xProviderOf(id){ return String(id || "").split(":")[0]; }
+function xKeyOf(id){ return String(id || "").split(":").slice(1).join(":"); }
+function xSafeUrl(u){ try { const p = new URL(String(u || "")); return p.protocol === "https:" ? p.href : null; } catch(e){ return null; } }
+function xYtThumb(vid, q){ return vid ? "https://i.ytimg.com/vi/" + vid + "/" + (q || "hqdefault") + ".jpg" : null; }
+function xVidFromUrl(u){ const m = String(u || "").match(/(?:youtu\.be\/|v=|\/vi\/|\/embed\/)([\w-]{11})/); return m ? m[1] : null; }
+function xIsoDate(s){ const d = new Date(s || ""); return isNaN(d) ? "" : d.toISOString().slice(0, 10); }
+function xYear(s){ return String(s || "").slice(0, 4); }
+function xMins(mins){ if (mins == null) return ""; const m = Math.round(Number(mins) || 0); return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + "m"; }
+function xFmtTime(sec){ sec = Math.max(0, Math.floor(Number(sec) || 0)); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60; return (h ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + String(s).padStart(2, "0"); }
+function xStore(key, fallback){ try { return JSON.parse(localStorage.getItem(key) || "null") || fallback; } catch(e){ return fallback; } }
+function xStoreSet(key, val){ try { localStorage.setItem(key, JSON.stringify(val)); } catch(e){} }
+function xCaps(x){ return (x && x.caps) || { playback: "external", party: false, ads: "unknown" }; }
+function xNative(x){ return xCaps(x).playback === "native"; }
+/* Archive keyword queries can surface civic/educational noise (a "board
+   budget session" description matches "generated automatically using AI"):
+   narrative entertainment only - the same honesty rule as the YouTube
+   noise gate. */
+const X_IA_NOISE = /\b(board|budget|hearing|selectmen|town of|city of|minutes|workshop|webinar|seminar|lecture|training|keynote|panel|conference|meeting|presentation|classroom|curriculum|podcast)\b/i;
+function xIaKeep(title){ return !X_IA_NOISE.test(String(title || "")); }
+
+/* circuit breaker: three consecutive provider failures open a 60s window -
+   a dead provider must never be hammered into a second outage */
+const xCircuit = {};
+function xCbOk(p){ const c = xCircuit[p]; return !(c && c.open && Date.now() < c.openUntil); }
+function xCbFail(p){ const c = xCircuit[p] = xCircuit[p] || { fails: 0, open: false, openUntil: 0 }; c.fails++; if (c.fails >= 3) { c.open = true; c.openUntil = Date.now() + 60000; c.fails = 0; } }
+function xCbPass(p){ const c = xCircuit[p]; if (c) { c.fails = 0; c.open = false; } }
+
+/* ---------- 1. fetch layer: TTL memory cache + timeout + worker-first ---- */
+const xMem = new Map();
+function xCached(url, ttlMs){
+  const now = Date.now();
+  const hit = xMem.get(url);
+  if (hit && now - hit.t < ttlMs) return Promise.resolve(hit.d);
+  return withTimeout(fetch(url), 12000, "x:" + url.slice(0, 60)).then((r) => {
+    if (!r.ok) { const e = new Error("http " + r.status); e.status = r.status; throw e; }
+    return r.json();
+  }).then((d) => {
+    if (xMem.size >= 56) { const k = xMem.keys().next().value; if (k !== undefined) xMem.delete(k); }
+    xMem.set(url, { t: now, d });
+    return d;
+  });
+}
+function xOpenCircuit(provider, err){
+  // only transport-ish failures trip the breaker; validation 400s do not
+  if (err && (err.status === 400 || err.status === 404)) return;
+  xCbFail(provider);
+}
+function xWorkerOrDirect(provider, workerPath, directPath, mapDirect, ttlMs){
+  if (!xCbOk(provider)) return Promise.reject(new Error(provider + "_circuit_open"));
+  return xCached(XW + "/api/extra" + workerPath, ttlMs).then(
+    (d) => { xCbPass(provider); return d; },
+    (err) => {
+      if (err && (err.status === 404 || err.status === 502 || /timeout|fetch|network|load/i.test(String(err.message))) && directPath) {
+        return xCached(directPath(), ttlMs).then((raw) => { xCbPass(provider); return mapDirect(raw); });
+      }
+      xOpenCircuit(provider, err);
+      throw err;
+    }
+  );
+}
+
+/* ---------- 2. normalization: upstream -> XItem (client mirrors) ---------- */
+function xNormalize(d){
+  if (!d) return null;
+  return {
+    xid: d.xid, externalId: d.externalId || null, provider: d.provider,
+    kind: d.kind || "ai", ctype: d.ctype || "ai_short",
+    title: d.title || "Untitled", description: d.description || "",
+    poster: xSafeUrl(d.poster) || xYtThumb(xVidFromUrl(d.sourceUrl)) || null,
+    backdrop: xSafeUrl(d.backdrop) || xSafeUrl(d.poster) || xYtThumb(xVidFromUrl(d.sourceUrl), "maxresdefault"),
+    genres: d.genres || [], releaseDate: d.releaseDate || null,
+    durationMin: d.durationMin != null ? d.durationMin : null,
+    language: d.language || null, rating: d.rating != null ? d.rating : null,
+    seriesName: d.seriesName || null, epNumber: d.epNumber || null, epOf: d.epOf || null,
+    playback: d.playback || null,
+    sources: d.sources || (d.playback ? [d.playback] : []),
+    subtitles: d.subtitles || [],
+    sourceUrl: xSafeUrl(d.sourceUrl), creator: d.creator || null,
+    vertical: !!d.vertical,
+    caps: d.caps || { playback: d.playback ? "native" : "external", party: !!d.playback, ads: "unknown" },
+    license: d.license || null,
+  };
+}
+function xMapHw(r){
+  const fmt = String(r.format || "");
+  return {
+    xid: "hollywood:" + String(r.id || ""), externalId: String(r.id || ""), provider: "hollywood",
+    kind: "ai", ctype: fmt === "series" ? "ai_series" : fmt === "vertical" ? "short_drama" : fmt === "music" ? "ai_short" : "ai_movie",
+    title: r.title || "Untitled", description: r.synopsis || r.description || "",
+    poster: xSafeUrl(r.thumbnail), backdrop: xSafeUrl(r.thumbnail),
+    genres: r.genres || [], releaseDate: r.addedAt || null,
+    durationMin: typeof r.runtimeMinutes === "number" ? r.runtimeMinutes : null,
+    language: r.language || null, rating: null,
+    seriesName: r.series && r.series.name ? r.series.name : null,
+    epNumber: r.series && r.series.episode ? Number(r.series.episode) || null : null,
+    epOf: r.series && r.series.of ? Number(r.series.of) || null : null,
+    playback: null, sources: [], subtitles: [],
+    sourceUrl: xSafeUrl(r.url), creator: r.creator || null,
+    vertical: fmt === "vertical",
+    caps: { playback: "external", party: false, ads: "unknown" },
+    license: null,
+  };
+}
+function xMapIaDoc(d){
+  const ident = String((d && d.identifier) || "");
+  if (!/^[\w.-]{1,100}$/.test(ident)) return null;
+  if (!xIaKeep(d.title)) return null;
+  const subj = Array.isArray(d.subject) ? d.subject : (d.subject ? [d.subject] : []);
+  return {
+    xid: "ia:" + ident, externalId: ident, provider: "ia",
+    kind: "ai", ctype: "ai_movie",
+    title: d.title || ident,
+    description: String(typeof d.description === "string" ? d.description : (Array.isArray(d.description) ? d.description[0] : "") || "").slice(0, 600),
+    poster: XA + "/services/img/" + encodeURIComponent(ident),
+    backdrop: XA + "/services/img/" + encodeURIComponent(ident),
+    genres: subj.map((s) => String(s).slice(0, 40)).slice(0, 6),
+    releaseDate: d.date ? String(d.date) : (d.year ? String(d.year) : null),
+    durationMin: null, language: null, rating: null,
+    seriesName: null, epNumber: null, epOf: null,
+    playback: null, sources: [], subtitles: [],
+    sourceUrl: XA + "/details/" + encodeURIComponent(ident),
+    creator: Array.isArray(d.creator) ? String(d.creator[0] || "").slice(0, 120) : String(d.creator || "").slice(0, 120) || null,
+    vertical: false,
+    caps: { playback: "native", party: true, ads: false },
+    license: xSafeUrl(d.licenseurl),
+  };
+}
+function xMapIaMeta(b){
+  const meta = (b && b.metadata) || {};
+  const id = String(meta.identifier || "");
+  if (!/^[\w.-]{1,100}$/.test(id)) return null;
+  if (!xIaKeep(meta.title)) return null;
+  const files = [];
+  (b.files || []).forEach((f) => {
+    const name = String((f && f.name) || "");
+    if (!name || /[/\\]/.test(name)) return;
+    const fmt = String(f.format || "");
+    let type = null;
+    if (/MPEG4|Matroska|WebM/i.test(fmt) && /\.(mp4|webm|mkv)$/i.test(name)) type = /\.webm$/i.test(name) ? "webm" : "mp4";
+    else if (/hls/i.test(fmt) && /\.m3u8$/i.test(name)) type = "hls";
+    if (!type) return;
+    files.push({
+      type,
+      url: XA + "/download/" + encodeURIComponent(id) + "/" + encodeURIComponent(name),
+      height: parseInt(String(f.height || "0"), 10) || null,
+      width: parseInt(String(f.width || "0"), 10) || null,
+      faststart: /512KbMPEG4|512kb|_ia\.|h\.264/i.test(fmt + " " + name) ? 1 : 0,
+    });
+  });
+  // derived faststart encodes first: instant metadata + streaming startup
+  files.sort((a, z) => (z.faststart - a.faststart) || (a.type === z.type ? (z.height || 0) - (a.height || 0) : a.type === "mp4" ? -1 : 1));
+  const best = files[0] || null;
+  const subs = [];
+  (b.files || []).forEach((f) => {
+    const name = String((f && f.name) || "");
+    if (name && !/[/\\]/.test(name) && /\.vtt$/i.test(name))
+      subs.push({ lang: String(f.language || "und").slice(0, 12), url: XA + "/download/" + encodeURIComponent(id) + "/" + encodeURIComponent(name), type: "vtt" });
+  });
+  const subj = Array.isArray(meta.subject) ? meta.subject : (meta.subject ? String(meta.subject).split(";") : []);
+  return {
+    xid: "ia:" + id, externalId: id, provider: "ia",
+    kind: "ai", ctype: best && (best.height || 0) <= 640 ? "ai_short" : "ai_movie",
+    title: meta.title || id,
+    description: String(meta.description || meta.synopsis || "").slice(0, 900),
+    poster: XA + "/services/img/" + encodeURIComponent(id),
+    backdrop: XA + "/services/img/" + encodeURIComponent(id),
+    genres: subj.map((s) => String(s).slice(0, 40)).filter(Boolean).slice(0, 6),
+    releaseDate: meta.date ? String(meta.date) : (meta.year ? String(meta.year) : null),
+    durationMin: null,
+    language: meta.language ? String(meta.language).slice(0, 24) : null,
+    rating: null, seriesName: null, epNumber: null, epOf: null,
+    playback: best ? { type: best.type, url: best.url } : null,
+    sources: files.slice(0, 4),
+    subtitles: subs.slice(0, 6),
+    sourceUrl: XA + "/details/" + encodeURIComponent(id),
+    creator: Array.isArray(meta.creator) ? String(meta.creator[0] || "").slice(0, 120) : String(meta.creator || "").slice(0, 120) || null,
+    vertical: !!(best && best.width && best.height && best.width < best.height),
+    caps: { playback: best ? "native" : "none", party: !!best, ads: false },
+    license: xSafeUrl(meta.licenseurl) || (meta.rights ? String(meta.rights).slice(0, 200) : null),
+  };
+}
+
+/* ---------- 3. provider registry (one call shape per provider) ----------- */
+const XP = {
+  list(rowCfg){
+    const p = rowCfg.p;
+    if (p === "ia") return xIaSearch(rowCfg.q);
+    if (p === "youtube") return xYtSearch(rowCfg.q);
+    return xHwSearch(rowCfg.q);
+  },
+  detail(xid){
+    const p = xProviderOf(xid);
+    if (p === "ia") return xIaTitle(xid);
+    if (p === "hollywood") return xHwTitle(xid);
+    return xYtDetail(xid);
+  },
+};
+function xHwSearch(params, ttlMs){
+  const qs = new URLSearchParams();
+  Object.entries(params || {}).forEach(([k, v]) => { if (v != null && v !== "" && v !== 0) qs.set(k, String(v)); });
+  const path = "/search?" + qs.toString();
+  return xWorkerOrDirect("hollywood", "/hollywood" + path,
+    () => XH + path,
+    (raw) => ({ items: (raw.results || []).map(xMapHw), next: raw.next || null, total: raw.total }),
+    ttlMs || 1800000
+  ).then((d) => ({ items: (d.items || []).map(xNormalize), next: d.next || null, total: d.total }));
+}
+function xHwTitle(id, ttlMs){
+  const key = xKeyOf(id);
+  return xWorkerOrDirect("hollywood", "/hollywood/title/" + encodeURIComponent(key),
+    () => XH + "/title/" + encodeURIComponent(key),
+    (raw) => xHwTitleDirectShape(raw),
+    ttlMs || 21600000
+  ).then((d) => ({
+    item: xNormalize(d.item),
+    episodes: (d.episodes || []).map(xNormalize),
+    related: (d.related || []).map(xNormalize),
+    awards: d.awards || [], tools: d.tools || [],
+    sourceUrl: xSafeUrl(d.sourceUrl),
+  }));
+}
+function xHwTitleDirectShape(b){
+  const item = xMapHw(b);
+  return {
+    item,
+    episodes: ((b.series && b.series.name)
+      ? [] : []), // episode lists need a series search; the worker path owns that
+    related: (b.related || []).map(xMapHw).slice(0, 6),
+    awards: (b.awards || []).slice(0, 6), tools: (b.tools || []).slice(0, 8),
+    sourceUrl: item.sourceUrl,
+  };
+}
+function xIaSearch(params, ttlMs){
+  const qs = new URLSearchParams();
+  Object.entries(params || {}).forEach(([k, v]) => { if (v != null && v !== "") qs.set(k, String(v)); });
+  const path = "/search?" + qs.toString();
+  return xWorkerOrDirect("ia", "/ia" + path,
+    () => {
+      // direct fallback: the same field-query grammar the worker builds
+      const q = new URLSearchParams();
+      const parts = ["mediatype:movies"];
+      if (params && params.q) parts.push("(" + String(params.q).replace(/[^\w\s"'.-]/g, " ").trim() + ")");
+      if (params && params.genre) parts.push("subject:(" + String(params.genre).replace(/[^\w-]/g, " ").trim() + ")");
+      q.set("q", parts.join(" AND "));
+      ["identifier", "title", "description", "licenseurl", "year", "date", "creator", "subject"].forEach((f) => q.append("fl[]", f));
+      q.set("rows", String((params && params.limit) || 24));
+      q.set("page", String((params && params.page) || 1));
+      q.set("output", "json");
+      return XA + "/advancedsearch.php?" + q.toString();
+    },
+    (raw) => {
+      const docs = ((raw || {}).response || {}).docs || [];
+      const numFound = ((raw || {}).response || {}).numFound || 0;
+      const page = (params && params.page) || 1, limit = (params && params.limit) || 24;
+      return { items: docs.map(xMapIaDoc).filter(Boolean), next: page * limit < numFound ? String(page + 1) : null, total: numFound };
+    },
+    ttlMs || 1800000
+  ).then((d) => ({ items: (d.items || []).map(xNormalize), next: d.next || null, total: d.total }));
+}
+function xIaTitle(id, ttlMs){
+  const key = xKeyOf(id);
+  return xWorkerOrDirect("ia", "/ia/title/" + encodeURIComponent(key),
+    () => XA + "/metadata/" + encodeURIComponent(key),
+    (raw) => {
+      const item = xMapIaMeta(raw);
+      return { item, episodes: [], related: [], awards: [], tools: [], sourceUrl: item && item.sourceUrl };
+    },
+    ttlMs || 21600000
+  ).then((d) => ({
+    item: xNormalize(d.item),
+    episodes: (d.episodes || []).map(xNormalize),
+    related: (d.related || []).map(xNormalize),
+    awards: d.awards || [], tools: d.tools || [],
+    sourceUrl: xSafeUrl(d.sourceUrl),
+  }));
+}
+function xYtSearch(params){
+  const qs = new URLSearchParams();
+  Object.entries(params || {}).forEach(([k, v]) => { if (v != null && v !== "") qs.set(k, String(v)); });
+  if (!xCbOk("youtube")) return Promise.reject(new Error("youtube_circuit_open"));
+  return xCached(XW + "/api/extra/youtube/search?" + qs.toString(), 21600000).then(
+    (d) => { xCbPass("youtube"); return { items: (d.items || []).map(xNormalize), next: d.next || null }; },
+    (err) => {
+      const e = new Error(String((err && err.message) || "youtube_down"));
+      e.ytDown = true; e.status = err && err.status;
+      xOpenCircuit("youtube", err);
+      throw e;
+    }
+  );
+}
+function xYtDetail(xid){
+  const vid = xKeyOf(xid);
+  return xCached(XW + "/api/extra/youtube/videos?ids=" + encodeURIComponent(vid), 86400000).then(
+    (d) => {
+      const item = (d.items || []).map(xNormalize).find((x) => x.xid === xid) || xVideoMemory[vid] || null;
+      return { item, episodes: [], related: [], awards: [], tools: [], sourceUrl: item && item.sourceUrl };
+    },
+    () => ({ item: xVideoMemory[vid] || null, episodes: [], related: [], awards: [], tools: [], sourceUrl: "https://www.youtube.com/watch?v=" + vid })
+  );
+}
+const xVideoMemory = {};
+
+/* ---------- 4. dedupe + card adapter (reuses the existing card system) ---- */
+function xDedupe(items){
+  const seen = new Set(); const out = [];
+  (items || []).forEach((x) => {
+    if (!x || !x.xid) return;
+    // one original video == one card, whichever provider surfaced it first
+    const vid = xVidFromUrl(x.sourceUrl) || xVidFromUrl(x.poster) || xVidFromUrl(x.backdrop) || "";
+    const k = x.provider + ":" + (x.externalId || x.xid);
+    const k2 = vid ? "v:" + vid : "";
+    if (seen.has(k) || (k2 && seen.has(k2))) return;
+    seen.add(k); if (k2) seen.add(k2);
+    out.push(x); if (vid) xVideoMemory[vid] = x;
+  });
+  return out;
+}
+function xCardLabel(x){
+  if (x.provider === "ia") return "FREE TO WATCH";
+  if (x.provider === "youtube") return "YOUTUBE";
+  if (x.ctype === "ai_series") return x.vertical ? "DRAMA" : "AI SERIES";
+  if (x.ctype === "short_drama") return "SHORT DRAMA";
+  if (x.ctype === "ai_movie") return "AI FILM";
+  return "AI SHORT";
+}
+function xAsCard(x){
+  return {
+    id: x.xid, title: x.title, name: x.title,
+    poster_path: x.poster, backdrop_path: x.backdrop, overview: x.description,
+    release_date: x.releaseDate ? xIsoDate(x.releaseDate) + "T00:00:00" : "",
+    first_air_date: x.releaseDate ? xIsoDate(x.releaseDate) + "T00:00:00" : "",
+    vote_average: x.rating || 0, vote_count: x.rating ? 10 : 0,
+    media_type: x.kind, _label: xCardLabel(x), _x: true,
+  };
+}
+
+/* ---------- 5. hub configuration: rows + category TABS ------------------- */
+const X_TABS = {
+  ai: [
+    { id: "all", label: "Featured", home: true },
+    { id: "movies", label: "AI Movies", hw: { format: "film", sort: "popular" }, ia: { q: "\"AI generated\" OR \"AI-generated\" OR \"AI animated\"" } },
+    { id: "fantasy", label: "Fantasy", hw: { genre: "fantasy", sort: "popular" }, ia: { genre: "fantasy" } },
+    { id: "scifi", label: "Science Fiction", hw: { genre: "science-fiction", sort: "popular" }, ia: { genre: "science fiction" } },
+    { id: "horror", label: "Horror", hw: { genre: "horror", sort: "popular" }, ia: { genre: "horror" } },
+    { id: "animation", label: "Animation", hw: { genre: "animation", sort: "popular" }, ia: { genre: "animation" } },
+    { id: "action", label: "Action", hw: { genre: "action", sort: "popular" }, ia: { genre: "action" } },
+    { id: "romance", label: "Romance", hw: { genre: "romance", sort: "popular" }, ia: { genre: "romance" } },
+    { id: "mythology", label: "Mythology", hw: { q: "mythology gods legends epic" }, ia: { q: "mythology legends" } },
+    { id: "series", label: "AI Series", hw: { format: "series", sort: "popular" }, ia: { q: "serial episodes" } },
+    { id: "shorts", label: "Short Films", hw: { format: "film", maxMinutes: 12, sort: "popular" }, ia: { q: "short film" } },
+    { id: "aitv", label: "AI Video", hw: null, ia: { q: "\"AI generated\" OR \"AI-generated\" OR \"generative AI\"" }, yt: { q: "AI generated cinematic movie", order: "viewCount" } },
+  ],
+  drama: [
+    { id: "all", label: "Featured", home: true },
+    { id: "trending", label: "Trending", hw: { format: "vertical", sort: "popular" }, ia: { q: "melodrama short" } },
+    { id: "latest", label: "Latest", hw: { format: "vertical", sort: "new" }, ia: { q: "drama short", sort: "date desc" } },
+    { id: "fantasy", label: "Fantasy", hw: { genre: "fantasy", sort: "popular" }, ia: { genre: "fantasy" } },
+    { id: "romance", label: "Romance", hw: { genre: "romance", sort: "popular" }, ia: { genre: "romance" } },
+    { id: "revenge", label: "Revenge", hw: { q: "revenge" }, ia: { q: "revenge drama" } },
+    { id: "reincarnation", label: "Reincarnation", hw: { q: "reincarnation" }, ia: { q: "reincarnation rebirth" } },
+    { id: "supernatural", label: "Supernatural", hw: { q: "supernatural" }, ia: { genre: "supernatural" } },
+    { id: "historical", label: "Historical", hw: { q: "historical" }, ia: { genre: "history" } },
+    { id: "comedy", label: "Comedy", hw: { genre: "comedy", sort: "popular" }, ia: { genre: "comedy" } },
+    { id: "mystery", label: "Mystery", hw: { q: "mystery secret thriller" }, ia: { genre: "mystery" } },
+    { id: "action", label: "Action", hw: { genre: "action", sort: "popular" }, ia: { genre: "action" } },
+  ],
+};
+const X_HUBS = {
+  ai: {
+    nav: "navAi", name: "AI Cinema",
+    tag: "AI-generated movies, fantasy worlds, sci-fi, horror, animation, mythology and series - curated, ad-free, free to watch.",
+    rows: [
+      { title: "Free to Watch: AI Movies & Shorts", p: "ia", q: { q: "\"AI generated\" OR \"AI-generated\" OR \"AI animated\"", limit: 24, sort: "downloads desc" } },
+      { title: "Trending AI Movies", p: "hollywood", q: { format: "film", sort: "popular" } },
+      { title: "Free to Watch: Science Fiction", p: "ia", q: { genre: "science fiction", limit: 24, sort: "downloads desc" } },
+      { title: "Recently Added", p: "hollywood", q: { sort: "new" } },
+      { title: "AI Fantasy", p: "hollywood", q: { genre: "fantasy", sort: "popular" } },
+      { title: "Free to Watch: Fantasy & Adventure", p: "ia", q: { genre: "fantasy", limit: 24, sort: "downloads desc" } },
+      { title: "AI Science Fiction", p: "hollywood", q: { genre: "science-fiction", sort: "popular" } },
+      { title: "AI Horror", p: "hollywood", q: { genre: "horror", sort: "popular" } },
+      { title: "Free to Watch: Horror", p: "ia", q: { genre: "horror", limit: 24, sort: "downloads desc" } },
+      { title: "AI Animated Films", p: "hollywood", q: { genre: "animation", sort: "popular" } },
+      { title: "Free to Watch: Animation", p: "ia", q: { genre: "animation cartoon", limit: 24, sort: "downloads desc" } },
+      { title: "AI Action", p: "hollywood", q: { genre: "action", sort: "popular" } },
+      { title: "AI Romance", p: "hollywood", q: { genre: "romance", sort: "popular" } },
+      { title: "AI Mythology & Legends", p: "hollywood", q: { q: "mythology gods legends epic", sort: "popular" } },
+      { title: "Popular AI Series", p: "hollywood", q: { format: "series", sort: "popular" } },
+      { title: "AI Short Films", p: "hollywood", q: { format: "film", maxMinutes: 12, sort: "popular" } },
+    ],
+  },
+  drama: {
+    nav: "navDrama", name: "Short Dramas",
+    tag: "Bite-size vertical drama - fantasy, romance, revenge, reincarnation, supernatural and more, one episode at a time.",
+    rows: [
+      { title: "Free to Watch: Short Dramas", p: "ia", q: { q: "melodrama short", limit: 24, sort: "downloads desc" } },
+      { title: "Trending Short Dramas", p: "hollywood", q: { format: "vertical", sort: "popular" } },
+      { title: "Latest Releases", p: "hollywood", q: { format: "vertical", sort: "new" } },
+      { title: "Popular Drama Series", p: "hollywood", q: { format: "series", sort: "popular" } },
+      { title: "Free to Watch: Romance", p: "ia", q: { genre: "romance", limit: 24, sort: "downloads desc" } },
+      { title: "Fantasy Dramas", p: "hollywood", q: { genre: "fantasy", sort: "popular" } },
+      { title: "Romance Dramas", p: "hollywood", q: { genre: "romance", sort: "popular" } },
+      { title: "Revenge Stories", p: "hollywood", q: { q: "revenge" } },
+      { title: "Reincarnation Stories", p: "hollywood", q: { q: "reincarnation" } },
+      { title: "Supernatural Stories", p: "hollywood", q: { q: "supernatural" } },
+      { title: "Historical Dramas", p: "hollywood", q: { q: "historical" } },
+      { title: "Action Dramas", p: "hollywood", q: { genre: "action", sort: "popular" } },
+      { title: "Comedy Dramas", p: "hollywood", q: { genre: "comedy", sort: "popular" } },
+      { title: "Mystery & Suspense", p: "hollywood", q: { q: "mystery secret thriller", sort: "popular" } },
+    ],
+  },
+};
+
+/* ---------- 6. user stores (shared with the legacy catalogue) ------------- */
+function xContinueAll(){ return xStore("streambox_continue", []).filter((x) => xIsXId(String(x.id || ""))); }
+function xContinueKind(kind){ return xContinueAll().filter((x) => x.type === kind); }
+function xSaveContinue(item, ep, pos, dur){
+  try {
+    const k = "streambox_continue";
+    let arr = xStore(k, []);
+    const entry = {
+      type: item.kind === "short_drama" || item.ctype === "short_drama" ? "drama" : "ai",
+      id: item.xid, s: 1, e: ep || 1,
+      title: item.seriesName ? item.seriesName + " - E" + (ep || 1) : item.title,
+      poster: item.poster || "", backdrop: item.backdrop || "",
+      overview: item.description || "", anime: false, ko: false,
+      pos: Math.floor(pos || 0), dur: Math.floor(dur || 0), at: Date.now(),
+      provider: item.provider, seriesName: item.seriesName || "", vertical: !!item.vertical,
+    };
+    arr = [entry, ...arr.filter((x) => !(x.type === entry.type && x.id === entry.id))].slice(0, 20);
+    xStoreSet(k, arr);
+  } catch(e) {}
+}
+function xHistoryPush(item){
+  try {
+    const k = "streambox_xhistory";
+    let arr = xStore(k, []).filter((x) => x.xid !== item.xid);
+    arr.unshift({ xid: item.xid, kind: item.kind === "short_drama" ? "drama" : "ai", title: item.title, poster: item.poster,
+      provider: item.provider, genres: (item.genres || []).slice(0, 4), at: Date.now() });
+    xStoreSet(k, arr.slice(0, 24));
+  } catch(e) {}
+}
+function xHistoryKind(kind){ return xStore("streambox_xhistory", []).filter((x) => x.kind === kind).slice(0, 12); }
+
+/* ---------- 7. hub rendering (tabs + hero + lazy rows) ------------------- */
+const XH2 = { kind: null, tab: "all", heroItem: null };
+function xOpenHub(kind, ev){
+  if (ev && ev.preventDefault) ev.preventDefault();
+  try { if (!document.getElementById("watchView").classList.contains("hidden")) stopPlayerNow(); } catch(e){}
+  try { closePanels(); } catch(e){}
+  try { if (!document.getElementById("searchPanel").classList.contains("hidden")) closeSearch(); } catch(e){}
+  const hub = X_HUBS[kind];
+  if (!hub) return;
+  XH2.kind = kind;
+  XH2.tab = "all";
+  ["hero", "rows", "continueRow", "gridView", "listView", "xGridWrap"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.add("hidden");
+  });
+  ["xHub", "xContinueRow", "xHistoryRow"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("hidden");
+  });
+  document.getElementById("homeView").classList.remove("hidden");
+  document.getElementById("xHubTitle").textContent = hub.name;
+  paintNav(hub.nav);
+  try { window.scrollTo(0, 0); } catch(e){}
+  xPaintTabs(kind);
+  xPaintLocalRows(kind);
+  xBuildRows(kind);
+  xBuildHero(kind);
+  xMarkFocusables();
+}
+function xHideHub(){
+  try {
+    const hub = document.getElementById("xHub");
+    if (!hub || hub.classList.contains("hidden")) return;
+    hub.classList.add("hidden");
+    xPlayerClose();
+    xDetailClose(true);
+  } catch(e) {}
+}
+function xPaintTabs(kind){
+  const host = document.getElementById("xHubTabs");
+  if (!host) return;
+  host.innerHTML = "";
+  (X_TABS[kind] || []).forEach((t) => {
+    const b = document.createElement("button");
+    b.className = "x-tab";
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", XH2.tab === t.id ? "true" : "false");
+    b.setAttribute("data-focusable", "1");
+    b.textContent = t.label;
+    b.onclick = () => xHubTab(t);
+    host.appendChild(b);
+  });
+}
+function xHubTab(t){
+  XH2.tab = t.id;
+  xPaintTabs(XH2.kind);
+  if (t.home) {
+    const wrap = document.getElementById("xGridWrap");
+    if (wrap) wrap.classList.add("hidden");
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch(e){}
+    return;
+  }
+  xOpenGrid(XH2.kind, t);
+}
+function xLocalCard(entry){
+  const d = document.createElement("div");
+  d.className = "au-cw focusable";
+  d.tabIndex = 0;
+  d.setAttribute("role", "button");
+  d.setAttribute("data-focusable", "1");
+  d.setAttribute("aria-label", (entry.title || "") + " (" + (entry.type === "drama" ? "Short Drama" : "AI") + ")");
+  d.innerHTML = auCwHtml(entry);
+  d.onclick = activatable(() => openDetail(entry.type, entry.id));
+  d.onkeydown = (ev) => { if (okPressed(ev)) { ev.preventDefault(); activatable(() => openDetail(entry.type, entry.id))(); } };
+  try {
+    const play = d.querySelector(".au-cw-play");
+    if (play) play.onclick = (ev) => {
+      ev.stopPropagation();
+      const resumeAt = (entry.dur > 60 && entry.pos > 10) ? entry.pos : 0;
+      openWatch(entry.type, entry.id, entry.s || 1, entry.e || 1, resumeAt);
+    };
+  } catch(e){}
+  return d;
+}
+function xPaintLocalRows(kind){
+  const cg = document.getElementById("xContinueGrid");
+  const cr = document.getElementById("xContinueRow");
+  const cont = xContinueKind(kind);
+  if (cg && cr) {
+    cg.innerHTML = "";
+    if (cont.length) {
+      cr.classList.remove("hidden");
+      cont.forEach((e) => cg.appendChild(xLocalCard(e)));
+    } else cr.classList.add("hidden");
+  }
+  const hg = document.getElementById("xHistoryGrid");
+  const hr = document.getElementById("xHistoryRow");
+  const hist = xHistoryKind(kind).map((h) => ({ type: h.kind, id: h.xid, title: h.title, poster: h.poster, backdrop: "", overview: "", pos: 0, dur: 0, e: 1, s: 1, seriesName: "" }));
+  if (hg && hr) {
+    hg.innerHTML = "";
+    if (hist.length) {
+      hr.classList.remove("hidden");
+      hist.forEach((e) => hg.appendChild(xLocalCard(e)));
+    } else hr.classList.add("hidden");
+  }
+}
+function xBuildRows(kind){
+  const host = document.getElementById("xRows");
+  if (!host) return;
+  host.innerHTML = "";
+  const rows = [];
+  const recs = xRecRowCfg(kind);
+  if (recs) rows.push(recs);
+  X_HUBS[kind].rows.forEach((r, i) => rows.push(Object.assign({ key: "r" + i }, r)));
+  rows.forEach((r) => host.appendChild(xRowShell(r)));
+  xObserveRows(host, kind);
+}
+function xRecRowCfg(kind){
+  const counts = {};
+  xHistoryKind(kind).forEach((h) => {
+    (h.genres || []).forEach((g) => {
+      const slug = X_REC_GENRE_SLUG[String(g).toLowerCase()];
+      if (slug) counts[slug] = (counts[slug] || 0) + 1;
+    });
+  });
+  const topGenre = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+  if (!topGenre) return null;
+  return { key: "rec", title: "Recommended for you", p: "hollywood", q: { genre: topGenre, sort: "popular" } };
+}
+const X_REC_GENRE_SLUG = {
+  "science fiction": "science-fiction", "fantasy": "fantasy", "horror": "horror", "thriller": "thriller",
+  "action": "action", "romance": "romance", "comedy": "comedy", "drama": "drama", "animation": "animation",
+  "adventure": "adventure", "documentary": "documentary", "mystery": "thriller", "supernatural": "horror",
+};
+function xRowShell(cfg){
+  const div = document.createElement("div");
+  div.className = "sb-row";
+  div.innerHTML = `<div class="flex items-center gap-2 mb-2"><h2 class="row-title text-lg font-bold flex-1">${xEsc(cfg.title)}</h2><span class="x-badge">${cfg.p === "ia" ? "FREE TO WATCH" : cfg.p === "youtube" ? "YOUTUBE" : "HOLLYWOOD.AI"}</span>${rowArrows()}</div>`;
+  const sc = document.createElement("div");
+  sc.className = "flex gap-3 overflow-x-auto row-scroll pb-2";
+  sc.innerHTML = Array(7).fill('<div class="skel-poster"></div>').join("");
+  div.appendChild(sc);
+  div._xCfg = cfg;
+  return div;
+}
+let xRowObserver = null;
+function xObserveRows(host, kind){
+  if (xRowObserver) xRowObserver.disconnect();
+  xRowObserver = new IntersectionObserver((entries) => {
+    entries.forEach((en) => {
+      if (en.isIntersecting) {
+        xRowObserver.unobserve(en.target);
+        xRowLoad(en.target, kind);
+      }
+    });
+  }, { rootMargin: "700px 0px" });
+  Array.from(host.children).forEach((row) => xRowObserver.observe(row));
+}
+function xRowLoad(row, kind){
+  const cfg = row._xCfg;
+  if (!cfg) return;
+  const sc = row.querySelector(".row-scroll");
+  XP.list(cfg).then((res) => {
+    const items = xDedupe(res.items || []).filter((x) => !adultLocked() || !isAdult({ title: x.title, overview: x.description }));
+    if (!items.length) {
+      sc.innerHTML = `<p class="x-row-empty">No titles in this row right now - new ones land often.</p>`;
+      return;
+    }
+    sc.innerHTML = "";
+    items.slice(0, 24).forEach((x) => sc.appendChild(cardEl(xAsCard(x), x.kind)));
+    try { paintRowArrows(sc); } catch(e){}
+  }).catch((err) => {
+    sc.innerHTML = "";
+    const p = document.createElement("p");
+    p.className = "x-row-error";
+    if (err && err.ytDown) p.innerHTML = `YouTube discovery needs the YOUTUBE_API_KEY Worker secret. <button class="x-chip" onclick="xRowRetry(this)">Retry</button>`;
+    else p.innerHTML = `This row could not load right now. <button class="x-chip" onclick="xRowRetry(this)">Retry</button>`;
+    p._xRetry = () => xRowLoad(row, kind);
+    sc.appendChild(p);
+    try { paintRowArrows(sc); } catch(e){}
+  });
+}
+function xRowRetry(btn){
+  try {
+    const p = btn.closest(".x-row-error");
+    if (p && p._xRetry) {
+      const sc = p.parentElement;
+      sc.innerHTML = Array(7).fill('<div class="skel-poster"></div>').join("");
+      p._xRetry();
+    }
+  } catch(e){}
+}
+function xBuildHero(kind){
+  const host = document.getElementById("xHero");
+  if (!host) return;
+  host.innerHTML = `<div class="x-hero-scrim"></div><div class="x-hero-body"><div class="skel-poster" style="width:280px;height:28px;border-radius:8px"></div></div>`;
+  // hero prefers PLAYABLE content (native), falls back to the catalog view
+  xIaSearch(kind === "drama" ? { q: "\"short drama\" OR melodrama", limit: 12, sort: "downloads desc" } : { q: "\"AI generated\" OR \"AI-generated\" OR \"AI animated\"", limit: 12, sort: "downloads desc" })
+    .then((res) => xDedupe(res.items || []))
+    .catch(() => [])
+    .then((iaItems) => {
+      if (iaItems.length) return iaItems;
+      return xHwSearch(kind === "drama" ? { format: "series", sort: "popular", limit: 12 } : { format: "film", sort: "popular", limit: 12 })
+        .then((r2) => xDedupe(r2.items || []))
+        .catch(() => []);
+    })
+    .then((items) => {
+      items = items.filter((x) => x.backdrop || x.poster);
+      if (!items.length) return;
+      const pick = items[0];
+      XH2.heroItem = pick;
+      host.innerHTML = "";
+      const img = document.createElement("img");
+      img.className = "x-hero-bg";
+      img.alt = "";
+      img.loading = "eager";
+      img.src = pick.backdrop || pick.poster;
+      img.onerror = () => { img.style.display = "none"; };
+      const scrim = document.createElement("div");
+      scrim.className = "x-hero-scrim";
+      const body = document.createElement("div");
+      body.className = "x-hero-body";
+      body.innerHTML = `
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="x-badge x-badge-teal">${kind === "drama" ? "SHORT DRAMAS" : "AI CINEMA"}</span>
+          <span class="x-badge">${xNative(pick) ? "FREE TO WATCH" : "FEATURED"}</span>
+          ${pick.seriesName ? `<span class="x-badge x-badge-cyan">${xEsc(pick.seriesName)}</span>` : ""}
+        </div>
+        <h1 class="x-hero-title">${xEsc(pick.title)}</h1>
+        <div class="x-hero-meta">
+          ${pick.durationMin != null ? `<span>${xMins(pick.durationMin)}</span><span>·</span>` : ""}
+          ${pick.genres && pick.genres.length ? `<span>${xEsc(pick.genres.slice(0, 3).join(", "))}</span><span>·</span>` : ""}
+          <span>${xEsc(pick.creator || (pick.provider === "ia" ? "Internet Archive" : "Hollywood.AI"))}</span>
+        </div>
+        <p class="x-hero-desc">${xEsc(pick.description || "")}</p>
+        <div class="x-hero-actions"></div>`;
+      const actions = body.querySelector(".x-hero-actions");
+      actions.appendChild(xPrimaryAction(pick, false));
+      const info = document.createElement("button");
+      info.className = "x-btn x-btn-ghost";
+      info.innerHTML = '<svg class="ico ico-sm"><use href="#i-info"/></svg> More info';
+      info.onclick = () => xOpenDetail(pick.xid);
+      actions.appendChild(info);
+      host.appendChild(img);
+      host.appendChild(scrim);
+      host.appendChild(body);
+      xMarkFocusables();
+    })
+    .catch(() => {
+      host.innerHTML = `<div class="x-hero-scrim"></div><div class="x-hero-body"><h1 class="x-hero-title">${kind === "drama" ? "Short Dramas" : "AI Cinema"}</h1><p class="x-hero-desc">${kind === "drama" ? "Vertical drama, one episode at a time." : "AI-generated cinema from creators everywhere."}</p></div>`;
+    });
+}
+function xPrimaryAction(item, inDetail){
+  // the ONE honest primary action per capability: native = play in our own
+  // ad-free player; external = hand off to the original site (never embed)
+  const b = document.createElement(xNative(item) ? "button" : "a");
+  b.className = "x-btn x-btn-primary";
+  if (xNative(item)) {
+    b.innerHTML = '<svg class="ico ico-sm"><use href="#i-play"/></svg> Play';
+    b.onclick = () => {
+      if (inDetail) xdPlay();
+      else xOpenDetail(item.xid);
+    };
+  } else {
+    b.href = item.sourceUrl || "#";
+    b.target = "_blank";
+    b.rel = "noopener noreferrer";
+    b.innerHTML = '<svg class="ico ico-sm"><use href="#i-share"/></svg> Watch on ' + (item.provider === "youtube" ? "YouTube" : "Hollywood.AI");
+  }
+  return b;
+}
+
+/* ---------- 8. grid browse: merged providers, tab-driven ----------------- */
+const XG = { kind: null, tab: null, nexts: {}, done: false, title: "" };
+function xOpenGrid(kind, tab){
+  XG.kind = kind;
+  XG.tab = tab;
+  XG.nexts = {};
+  XG.done = false;
+  XG.title = tab.label;
+  const wrap = document.getElementById("xGridWrap");
+  const grid = document.getElementById("xGrid");
+  const more = document.getElementById("xGridMore");
+  const empty = document.getElementById("xGridEmpty");
+  if (!wrap || !grid) return;
+  wrap.classList.remove("hidden");
+  document.getElementById("xGridTitle").textContent = XG.title;
+  grid.innerHTML = Array(12).fill('<div class="skel-poster"></div>').join("");
+  if (empty) empty.classList.add("hidden");
+  if (more) more.classList.add("hidden");
+  xGridPage(true);
+  try { wrap.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch(e){}
+}
+function xGridLoadMore(){ xGridPage(false); }
+function xGridPage(first){
+  const grid = document.getElementById("xGrid");
+  const more = document.getElementById("xGridMore");
+  const empty = document.getElementById("xGridEmpty");
+  const count = document.getElementById("xGridCount");
+  const tab = XG.tab || {};
+  const jobs = [];
+  if (tab.ia) {
+    const q = Object.assign({}, tab.ia, { limit: 24 });
+    if (!first && XG.nexts.ia) q.page = Number(XG.nexts.ia);
+    if (!(first && XG.loaded && XG.loaded.ia) && (first || XG.nexts.ia !== null))
+      jobs.push(xIaSearch(q).then((r) => ({ p: "ia", r })).catch(() => ({ p: "ia", r: { items: [], next: null } })));
+  }
+  if (tab.hw) {
+    const q = Object.assign({}, tab.hw, { limit: 24 });
+    if (!first && XG.nexts.hw) q.cursor = XG.nexts.hw;
+    if (!(first && XG.loaded && XG.loaded.hw) && (first || XG.nexts.hw !== null))
+      jobs.push(xHwSearch(q).then((r) => ({ p: "hw", r })).catch(() => ({ p: "hw", r: { items: [], next: null } })));
+  }
+  if (tab.yt) {
+    const q = Object.assign({}, tab.yt, { limit: 18 });
+    if (first) jobs.push(xYtSearch(q).then((r) => ({ p: "yt", r })).catch(() => ({ p: "yt", r: { items: [], next: null } })));
+  }
+  Promise.all(jobs).then((rs) => {
+    XG.loaded = XG.loaded || {};
+    let items = [];
+    rs.forEach(({ p, r }) => {
+      items = items.concat(r.items || []);
+      XG.nexts[p] = r.next || null;
+      if (first) XG.loaded[p] = true;
+    });
+    items = xDedupe(items).filter((x) => !adultLocked() || !isAdult({ title: x.title, overview: x.description }));
+    // relevance: playable-in-app first, then catalog depth
+    items.sort((a, b) => (xNative(b) ? 1 : 0) - (xNative(a) ? 1 : 0));
+    if (first) grid.innerHTML = "";
+    items.forEach((x) => grid.appendChild(cardEl(xAsCard(x), x.kind)));
+    const hasNext = Object.values(XG.nexts).some((v) => v != null);
+    if (more) more.classList.toggle("hidden", !hasNext);
+    if (empty) empty.classList.toggle("hidden", grid.children.length > 0);
+    if (count) count.textContent = grid.children.length + " titles";
+    xMarkFocusables();
+  }).catch(() => {
+    if (first) {
+      grid.innerHTML = "";
+      if (empty) {
+        empty.classList.remove("hidden");
+        empty.querySelector("p.text-sm").textContent = "Catalogue unavailable right now";
+        empty.querySelector("p.text-xs").textContent = "This provider did not answer - try again in a moment.";
+      }
+      if (more) more.classList.add("hidden");
+    } else if (more) more.classList.remove("hidden");
+  });
+}
+
+/* ---------- 9. detail overlay (tabs: Overview / Episodes / Related) ------ */
+const XD = { ctx: null, opener: null, tab: "overview" };
+function xOpenDetail(id){
+  XD.opener = document.activeElement;
+  XD.tab = "overview";
+  const panel = document.getElementById("xDetail");
+  if (!panel) return;
+  panel.classList.remove("hidden");
+  document.body.classList.add("modal-open");
+  const t = document.getElementById("xdTitle");
+  if (t) t.textContent = "Loading...";
+  const meta = document.getElementById("xdMeta");
+  if (meta) meta.innerHTML = "";
+  const syn = document.getElementById("xdSynopsis");
+  if (syn) { syn.textContent = ""; syn.classList.add("clamped"); }
+  const play = document.getElementById("xdPlayBtn");
+  if (play) play.disabled = true;
+  ["xdEpWrap", "xdRelWrap"].forEach((id2) => { const el = document.getElementById(id2); if (el) el.classList.add("hidden"); });
+  XP.detail(id).then((ctx) => {
+    if (!ctx.item) {
+      xDetailClose();
+      toast("That title is unavailable right now.");
+      return;
+    }
+    XD.ctx = ctx;
+    xHistoryPush(ctx.item);
+    xPaintDetail(ctx);
+    try { if (!document.getElementById("xHub").classList.contains("hidden")) xPaintLocalRows(ctx.item.ctype === "short_drama" ? "drama" : "ai"); } catch(e){}
+  }).catch(() => {
+    xDetailClose();
+    toast("Couldn't load details - check connection and try again.");
+  });
+}
+function xPaintDetail(ctx){
+  const item = ctx.item;
+  const bd = document.getElementById("xdBackdrop");
+  if (bd) {
+    bd.style.display = "";
+    bd.src = item.backdrop || item.poster || "";
+    if (!bd.src) bd.style.display = "none";
+  }
+  const badges = document.getElementById("xdBadges");
+  if (badges) {
+    badges.innerHTML = "";
+    const chip = (cls, txt) => {
+      const s = document.createElement("span");
+      s.className = "x-badge " + (cls || "");
+      s.textContent = txt;
+      badges.appendChild(s);
+    };
+    chip("x-badge-teal", item.provider === "ia" ? "INTERNET ARCHIVE" : item.provider === "youtube" ? "YOUTUBE" : "HOLLYWOOD.AI");
+    chip("", xCardLabel(item));
+    if (xNative(item)) chip("x-badge-cyan", "PLAYS HERE");
+    else chip("x-badge-amber", "ORIGINAL SITE");
+    if (item.vertical) chip("x-badge-cyan", "9:16");
+    if (item.language) chip("", String(item.language).toUpperCase());
+    if (item.epNumber) chip("x-badge-amber", "EP " + item.epNumber + (item.epOf ? " / " + item.epOf : ""));
+  }
+  const title = document.getElementById("xdTitle");
+  if (title) title.textContent = item.title;
+  const meta = document.getElementById("xdMeta");
+  if (meta) {
+    const bits = [];
+    if (item.seriesName) bits.push(xEsc(item.seriesName) + " · Episode " + (item.epNumber || 1) + (item.epOf ? " of " + item.epOf : ""));
+    if (item.durationMin != null) bits.push(xMins(item.durationMin));
+    if (item.releaseDate) bits.push(xYear(xIsoDate(item.releaseDate)));
+    bits.push(xEsc(item.creator || item.provider));
+    meta.innerHTML = bits.join(' <span>·</span> ');
+  }
+  // primary action per capability: native = Play/Resume in our player,
+  // external = the "original upload" link becomes the primary hand-off
+  const playBtn = document.getElementById("xdPlayBtn");
+  if (playBtn) playBtn.classList.toggle("hidden", !xNative(item));
+  const playLabel = document.getElementById("xdPlayLabel");
+  if (playLabel) playLabel.textContent = xResumeLabel();
+  const party = document.getElementById("xdPartyBtn");
+  if (party) party.classList.toggle("hidden", !xNative(item));
+  const syn = document.getElementById("xdSynopsis");
+  if (syn) {
+    syn.textContent = item.description || "No synopsis yet.";
+    syn.classList.add("clamped");
+  }
+  const moreBtn = document.getElementById("xdMoreBtn");
+  if (moreBtn) moreBtn.textContent = "Show more";
+  const src = document.getElementById("xdSource");
+  if (src) {
+    if (item.sourceUrl) {
+      src.href = item.sourceUrl;
+      src.style.display = "";
+      src.target = "_blank";
+      src.rel = "noopener noreferrer";
+      const external = !xNative(item);
+      src.classList.toggle("x-btn-primary", external);
+      src.classList.toggle("x-btn-ghost", !external);
+      const lbl = src.querySelector("span");
+      if (lbl) lbl.textContent = external
+        ? "Watch on " + (item.provider === "youtube" ? "YouTube" : item.provider === "ia" ? "Archive.org" : "Hollywood.AI")
+        : "Original upload";
+    } else src.style.display = "none";
+  }
+  const lic = document.getElementById("xdLicense");
+  if (lic) lic.textContent = item.license ? "License: " + item.license : "";
+  const kits = document.getElementById("xdKits");
+  if (kits) {
+    kits.innerHTML = "";
+    (ctx.awards || []).slice(0, 3).forEach((a) => {
+      const s = document.createElement("span");
+      s.className = "x-badge x-badge-amber";
+      s.textContent = String(a).slice(0, 60);
+      kits.appendChild(s);
+    });
+    (ctx.tools || []).slice(0, 5).forEach((t) => {
+      const s = document.createElement("span");
+      s.className = "x-badge";
+      s.textContent = String(t).slice(0, 40);
+      kits.appendChild(s);
+    });
+  }
+  xPaintEpisodes(ctx);
+  xPaintRelated(ctx);
+  xPaintListBtn();
+  xPaintDetailTabs();
+  xMarkFocusables();
+}
+function xPaintDetailTabs(){
+  const bar = document.getElementById("xdTabBar");
+  if (!bar) return;
+  const ctx = XD.ctx;
+  const tabs = [["overview", "Overview"]];
+  if (ctx && ctx.episodes && ctx.episodes.length) tabs.push(["episodes", "Episodes (" + ctx.episodes.length + ")"]);
+  if (ctx && ctx.related && ctx.related.length) tabs.push(["related", "More like this"]);
+  bar.innerHTML = "";
+  tabs.forEach(([id, label]) => {
+    const b = document.createElement("button");
+    b.className = "x-tab";
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", XD.tab === id ? "true" : "false");
+    b.setAttribute("data-focusable", "1");
+    b.textContent = label;
+    b.onclick = () => { XD.tab = id; xDetailTabApply(); xPaintDetailTabs(); };
+    bar.appendChild(b);
+  });
+  xDetailTabApply();
+}
+function xDetailTabApply(){
+  const t = XD.tab;
+  const ov = document.getElementById("xdPOverview");
+  const ep = document.getElementById("xdEpWrap");
+  const rel = document.getElementById("xdRelWrap");
+  const hasEps = !!(XD.ctx && XD.ctx.episodes && XD.ctx.episodes.length);
+  const hasRel = !!(XD.ctx && XD.ctx.related && XD.ctx.related.length);
+  if (ov) ov.classList.toggle("hidden", t !== "overview");
+  if (ep) ep.classList.toggle("hidden", !(t === "episodes" && hasEps));
+  if (rel) rel.classList.toggle("hidden", !(t === "related" && hasRel));
+}
+function xResumeLabel(){
+  const ctx = XD.ctx;
+  if (!ctx || !ctx.item) return "Play";
+  if (!xNative(ctx.item)) return "Watch on " + (ctx.item.provider === "youtube" ? "YouTube" : "the original site");
+  const entry = xContinueAll().find((x) => x.id === ctx.item.xid);
+  if (entry && entry.dur > 60 && entry.pos > 10 && entry.pos < entry.dur) return "Resume " + xFmtTime(entry.pos);
+  return ctx.item.seriesName ? "Play Episode " + (ctx.item.epNumber || 1) : "Play";
+}
+function xPaintEpisodes(ctx){
+  const wrap = document.getElementById("xdEpWrap");
+  if (!wrap) return;
+  const eps = ctx.episodes || [];
+  if (!eps.length) { wrap.classList.add("hidden"); return; }
+  wrap.innerHTML = `
+    <div class="flex items-center gap-2 mb-2">
+      <h3 class="row-title text-base font-bold flex-1">Episodes</h3>
+      <p class="text-xs text-gray-500">${eps.length} episode${eps.length > 1 ? "s" : ""}</p>
+    </div>
+    <div class="flex flex-col gap-1" id="xdEpisodes"></div>`;
+  const list = wrap.querySelector("#xdEpisodes");
+  eps.forEach((ep, i) => {
+    const row = document.createElement("div");
+    row.className = "x-ep-row focusable" + (ctx.item.xid === ep.xid ? " on" : "");
+    row.tabIndex = 0;
+    row.setAttribute("data-focusable", "1");
+    row.setAttribute("role", "button");
+    row.setAttribute("aria-label", "Play episode " + (ep.epNumber || i + 1) + ": " + ep.title);
+    row.innerHTML = `
+      <div class="x-ep-thumb${ep.vertical ? " vertical" : ""}">
+        <img loading="lazy" decoding="async" src="${xEsc(ep.poster || "")}" alt="" onerror="this.style.display='none'">
+      </div>
+      <div class="min-w-0 flex-1">
+        <p class="text-sm font-bold truncate">${ep.epNumber ? "E" + ep.epNumber + " - " : ""}${xEsc(ep.title)}</p>
+        <p class="text-xs text-gray-400 truncate">${ep.durationMin != null ? xMins(ep.durationMin) + " · " : ""}${xEsc(ep.description || "")}</p>
+      </div>
+      <span class="x-badge shrink-0">${ep.epNumber ? "E" + ep.epNumber : String(i + 1)}</span>`;
+    row.onclick = () => xEpPlay(i);
+    row.onkeydown = (ev) => { if (okPressed(ev)) { ev.preventDefault(); xEpPlay(i); } };
+    list.appendChild(row);
+  });
+}
+function xPaintRelated(ctx){
+  const wrap = document.getElementById("xdRelWrap");
+  if (!wrap) return;
+  const rel = (ctx.related || []).filter((x) => x.xid !== ctx.item.xid);
+  if (!rel.length) { wrap.classList.add("hidden"); return; }
+  wrap.innerHTML = `
+    <h3 class="row-title text-base font-bold mb-2">More like this</h3>
+    <div class="flex gap-3 overflow-x-auto row-scroll pb-2" id="xdRelated"></div>`;
+  const list = wrap.querySelector("#xdRelated");
+  rel.slice(0, 10).forEach((x) => list.appendChild(cardEl(xAsCard(x), x.kind)));
+}
+function xEpPlay(i){
+  const ctx = XD.ctx;
+  if (!ctx) return;
+  const eps = (ctx.episodes && ctx.episodes.length) ? ctx.episodes : [ctx.item];
+  const ep = eps[Math.min(Math.max(0, i), eps.length - 1)];
+  if (!ep) return;
+  if (!xNative(ep)) { xOpenDetail(ep.xid); return; }
+  xPlayerOpen({ item: ctx.item, episodes: eps, idx: eps.indexOf(ep), startAt: 0 });
+}
+function xdPlay(){
+  const ctx = XD.ctx;
+  if (!ctx) return;
+  if (!xNative(ctx.item)) return; // external items leave via their link button
+  const eps = (ctx.episodes && ctx.episodes.length) ? ctx.episodes : [ctx.item];
+  const cur = Math.max(0, eps.findIndex((e) => e.xid === ctx.item.xid));
+  const entry = xContinueAll().find((x) => x.id === (eps[cur] || ctx.item).xid);
+  xPlayerOpen({ item: ctx.item, episodes: eps, idx: cur, startAt: entry && entry.dur > 60 && entry.pos > 10 ? entry.pos : 0 });
+}
+function xdSynToggle(){
+  const p = document.getElementById("xdSynopsis");
+  const b = document.getElementById("xdMoreBtn");
+  if (!p || !b) return;
+  p.classList.toggle("clamped");
+  b.textContent = p.classList.contains("clamped") ? "Show more" : "Show less";
+}
+function xPaintListBtn(){
+  const btn = document.getElementById("xdListBtn");
+  if (!btn || !XD.ctx) return;
+  const saved = inList(XD.ctx.item.ctype === "short_drama" ? "drama" : "ai", XD.ctx.item.xid);
+  btn.innerHTML = saved
+    ? '<svg class="ico ico-sm"><use href="#i-check"/></svg><span>In My List</span>'
+    : '<svg class="ico ico-sm"><use href="#i-plus"/></svg><span>My List</span>';
+}
+function xListToggle(){
+  const ctx = XD.ctx;
+  if (!ctx) return;
+  const it = ctx.item;
+  const kind = it.ctype === "short_drama" ? "drama" : "ai";
+  const arr = xStore("streambox_mylist", []);
+  if (inList(kind, it.xid)) {
+    saveList(arr.filter((x) => !(x.type === kind && x.id === it.xid)));
+    toast("Removed from My List");
+  } else {
+    saveList([{ type: kind, id: it.xid, title: it.seriesName ? it.seriesName + " - E" + (it.epNumber || 1) : it.title,
+      poster: it.poster || "", rating: 0, votes: 0, overview: it.description || "",
+      year: xYear(xIsoDate(it.releaseDate || "")), at: Date.now(), provider: it.provider }, ...arr]);
+    toast("\u{2713} Saved to My List", toastSaveActions());
+  }
+  xPaintListBtn();
+  try { if (!document.getElementById("listView").classList.contains("hidden")) renderList(); } catch(e){}
+}
+function xDetailClose(silent){
+  const panel = document.getElementById("xDetail");
+  if (!panel || panel.classList.contains("hidden")) return;
+  panel.classList.add("hidden");
+  XD.ctx = null;
+  try { if (!topPopup()) document.body.classList.remove("modal-open"); } catch(e){ document.body.classList.remove("modal-open"); }
+  if (!silent && XD.opener && XD.opener.focus) { try { XD.opener.focus({ preventScroll: true }); } catch(e){} }
+  XD.opener = null;
+}
+
+/* ---------- 10. NATIVE ad-free player (MP4 / WebM / HLS) ----------------
+   One <video> surface, no remote player pages, no sandboxed embeds, no ads.
+   HLS rides native support (Safari/iOS) or a lazy hls.js module fetch; MP4
+   and WebM are progressive with Range support (verified for Archive items).
+   Extras only appear when they can honestly work: quality (multiple real
+   sources), subtitles (real VTT tracks), PiP (browser support). */
+const XPW = {
+  item: null, episodes: [], idx: 0, mode: "landscape", startAt: 0,
+  dur: 0, ended: false, dead: false, autoNext: true, muted: false, volume: 100,
+  speed: 1, poll: 0, saveT: 0, upNextT: 0, opener: null, hls: null, buffering: false,
+};
+function xPlayerOpen(p){
+  XPW.opener = document.activeElement;
+  XPW.item = p.item;
+  XPW.episodes = p.episodes && p.episodes.length ? p.episodes : [p.item];
+  XPW.idx = Math.min(Math.max(0, p.idx || 0), XPW.episodes.length - 1);
+  XPW.startAt = Math.max(0, Math.floor(p.startAt || 0));
+  XPW.dead = false;
+  XPW.ended = false;
+  XPW.speed = Number(localStorage.getItem("streambox_x_speed") || 1) || 1;
+  XPW.autoNext = localStorage.getItem("streambox_x_autonext") !== "0";
+  XPW.volume = Number(localStorage.getItem("streambox_x_vol") != null ? localStorage.getItem("streambox_x_vol") : 100);
+  XPW.muted = localStorage.getItem("streambox_xmute") === "1";
+  window._xpActive = true;
+  const panel = document.getElementById("xPlayer");
+  panel.classList.remove("hidden");
+  document.body.classList.add("modal-open");
+  xPlayerLoad();
+}
+function xPlayerLoad(){
+  const ep = xCurrentEp();
+  XPW.mode = (ep.vertical || ep.ctype === "short_drama") ? "vertical" : "landscape";
+  const stage = document.getElementById("xpStage");
+  stage.classList.toggle("vertical", XPW.mode === "vertical");
+  stage.classList.toggle("landscape", XPW.mode !== "vertical");
+  document.getElementById("xpTitle").textContent = ep.seriesName ? ep.seriesName : ep.title;
+  document.getElementById("xpSub").textContent = ep.seriesName
+    ? "Episode " + (ep.epNumber || XPW.idx + 1) + (ep.epOf ? " of " + ep.epOf : "") + " - " + ep.title
+    : (ep.creator || "");
+  document.getElementById("xpProvider").textContent = ep.provider === "ia" ? "ARCHIVE" : ep.provider === "youtube" ? "YOUTUBE" : "HOLLYWOOD.AI";
+  const multi = XPW.episodes.length > 1;
+  ["xpPrevEp", "xpPrevBtn"].forEach((id) => document.getElementById(id).classList.toggle("hidden", !multi));
+  ["xpNextEp", "xpNextBtn"].forEach((id) => document.getElementById(id).classList.toggle("hidden", !multi));
+  document.getElementById("xpEpBtn").classList.toggle("hidden", !multi);
+  const hint = document.getElementById("xpSwipeHint");
+  hint.classList.toggle("hidden", !(multi && XPW.mode === "vertical"));
+  if (multi && XPW.mode === "vertical") setTimeout(() => { hint.classList.add("hidden"); }, 4200);
+  document.getElementById("xpUpNext").classList.add("hidden");
+  clearTimeout(XPW.upNextT);
+  document.getElementById("xpDead").classList.add("hidden");
+  xPaintAutoBtn();
+  xPaintVolUI();
+  xPaintSpeedBtn();
+  xDestroySurfaces();
+  const pb = ep.playback;
+  if (!pb || !pb.url) {
+    // never show broken content as playable: honest card + external hand-off
+    xPlayerDead("No playable files are attached to this title yet.", ep.sourceUrl);
+    return;
+  }
+  xLoadNative(pb, ep);
+  xPaintQualityBtn(ep);
+  xPaintSubsBtn(ep);
+  xPaintPartyBtn();
+  try {
+    if (document.pictureInPictureEnabled) document.getElementById("xpPipBtn").classList.remove("hidden");
+  } catch(e){}
+  xPaintDrawer();
+  xMarkFocusables();
+  // Watch Party: the room learns what THIS device is playing (host only)
+  try { PARTY.onLocalOpenWatch(xItemKind(ep), ep.xid, 1, ep.epNumber || XPW.idx + 1); } catch(e){}
+}
+function xItemKind(ep){ return (ep.ctype === "short_drama" || ep.vertical) ? "drama" : "ai"; }
+function xDestroySurfaces(){
+  clearInterval(XPW.poll);
+  clearInterval(XPW.saveT);
+  const v = document.getElementById("xpVideo");
+  try {
+    if (XPW.hls) { XPW.hls.destroy(); XPW.hls = null; }
+    v.oncanplay = null; v.onwaiting = null; v.onerror = null; v.onended = null; v.onpause = null; v.onplay = null; v.ontimeupdate = null;
+    v.pause();
+    v.removeAttribute("src");
+    v.innerHTML = "";
+    v.load();
+  } catch(e){}
+}
+function xLoadNative(pb, ep){
+  const v = document.getElementById("xpVideo");
+  v.classList.remove("hidden");
+  const attach = () => {
+    if (XPW.startAt) {
+      v.addEventListener("loadedmetadata", () => { try { v.currentTime = XPW.startAt; } catch(e){} }, { once: true });
+    }
+    v.volume = Math.min(1, XPW.volume / 100);
+    v.muted = XPW.muted ? 1 : 0;
+    v.playbackRate = XPW.speed;
+    const p = v.play();
+    if (p && p.catch) p.catch(() => { xPaintPlayBtn(false); });
+  };
+  const wire = () => {
+    XPW.engine = "native";
+    v.ontimeupdate = () => { xPaintProgress(v.currentTime, v.duration); xPStateSync(); };
+    v.onpause = () => { xPaintPlayBtn(false); xSaveNow(); try { PARTY.onProviderPlayState && PARTY.onProviderPlayState(); } catch(e){} };
+    v.onplay = () => { xPaintPlayBtn(true); try { PARTY.onProviderPlayState && PARTY.onProviderPlayState(); } catch(e){} };
+    v.onended = () => xOnEnded();
+    v.onwaiting = () => { XPW.buffering = true; xPaintBuffering(true); try { if (window.PARTY && PARTY.reportState) PARTY.reportState("buffering"); } catch(e){} };
+    v.oncanplay = () => {
+      if (XPW.buffering) { XPW.buffering = false; xPaintBuffering(false); try { if (window.PARTY && PARTY.reportState) PARTY.reportState("recovered"); } catch(e){} }
+    };
+    v.onerror = () => {
+      // one retry, then the honest dead card - never a black frame
+      if (!XPW._retried) { XPW._retried = true; setTimeout(() => { try { v.load(); const p = v.play(); if (p && p.catch) p.catch(() => {}); } catch(e){} }, 1200); return; }
+      xPlayerDead("This stream stopped responding.", ep.sourceUrl);
+    };
+    xStartPolling();
+    xPaintPlayBtn(true);
+  };
+  const isHls = pb.type === "hls" || /\.m3u8(\?|$)/.test(pb.url);
+  if (isHls) {
+    const nativeHls = v.canPlayType("application/vnd.apple.mpegurl") || v.canPlayType("application/x-mpegURL");
+    if (nativeHls) {
+      v.src = pb.url;
+      wire();
+      attach();
+      return;
+    }
+    // lazy hls.js - fetched only when a real .m3u8 shows up (no dead weight)
+    import("https://esm.sh/hls.js@1.5.13").then((mod) => {
+      const Hls = mod && (mod.default || mod.Hls);
+      if (Hls && Hls.isSupported()) {
+        XPW.hls = new Hls({ enableWorker: true, capLevelToPlayerSize: true });
+        XPW.hls.loadSource(pb.url);
+        XPW.hls.attachMedia(v);
+        XPW.hls.on(Hls.Events.ERROR, (_e, data) => {
+          if (data && data.fatal) xPlayerDead("Stream error - this source stopped responding.", ep.sourceUrl);
+        });
+      } else {
+        v.src = pb.url;
+      }
+      wire();
+      attach();
+    }).catch(() => {
+      v.src = pb.url;
+      wire();
+      attach();
+    });
+    return;
+  }
+  v.src = pb.url;
+  wire();
+  attach();
+}
+function xPaintBuffering(on){
+  const spin = document.getElementById("playerSpin");
+  try {
+    if (spin && !document.getElementById("xPlayer").classList.contains("hidden")) {
+      spin.style.display = on ? "grid" : "none";
+    }
+  } catch(e){}
+}
+function xStartPolling(){
+  clearInterval(XPW.poll);
+  XPW.poll = setInterval(() => {
+    const v = document.getElementById("xpVideo");
+    if (v && !v.paused) xPStateSync();
+  }, 1000);
+  clearInterval(XPW.saveT);
+  XPW.saveT = setInterval(() => xSaveNow(), 8000);
+}
+function xPStateSync(){
+  // the shared player state: every existing party/observability path reads
+  // pState and adapter() - keeping it fresh makes sync work unchanged
+  try {
+    const v = document.getElementById("xpVideo");
+    if (typeof pState === "object" && pState && v) {
+      pState.cur = v.currentTime || 0;
+      pState.dur = v.duration || 0;
+      pState.paused = !!v.paused;
+    }
+  } catch(e){}
+}
+function xPaintProgress(cur, dur){
+  XPW.dur = dur || XPW.dur || 0;
+  const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
+  const fill = document.getElementById("xpSeekFill");
+  if (fill) fill.style.width = pct + "%";
+  const buf = document.getElementById("xpSeekBuf");
+  const v = document.getElementById("xpVideo");
+  if (buf && v && v.buffered && v.buffered.length && v.duration) {
+    try { buf.style.width = Math.min(100, (v.buffered.end(v.buffered.length - 1) / v.duration) * 100) + "%"; } catch(e){}
+  }
+  const now = document.getElementById("xpTimeNow");
+  if (now) now.textContent = xFmtTime(cur) + " / " + xFmtTime(dur);
+}
+function xPaintPlayBtn(playing){
+  const b = document.getElementById("xpPlayBtn");
+  if (!b) return;
+  b.innerHTML = playing
+    ? '<svg class="ico"><use href="#i-pause"/></svg>'
+    : '<svg class="ico"><use href="#i-play"/></svg>';
+  b.setAttribute("aria-label", playing ? "Pause" : "Play");
+}
+function xPaintAutoBtn(){
+  const b = document.getElementById("xpAutoBtn");
+  if (!b) return;
+  b.classList.toggle("on", XPW.autoNext);
+  b.setAttribute("aria-pressed", XPW.autoNext ? "true" : "false");
+}
+function xPaintVolUI(){
+  const s = document.getElementById("xpVol");
+  if (s) s.value = XPW.muted ? 0 : XPW.volume;
+  const m = document.getElementById("xpMuteBtn");
+  if (m) m.classList.toggle("on", XPW.muted);
+}
+function xPaintSpeedBtn(){
+  const b = document.getElementById("xpSpeedBtn");
+  if (b) b.textContent = (Math.round(XPW.speed * 100) / 100) + "x";
+}
+function xPaintQualityBtn(ep){
+  const b = document.getElementById("xpQualBtn");
+  if (!b) return;
+  const srcs = (ep && ep.sources) || [];
+  const opts = srcs.filter((s) => s.type !== "hls");
+  b.classList.toggle("hidden", opts.length < 2);
+}
+function xPaintSubsBtn(ep){
+  const b = document.getElementById("xpSubsBtn");
+  if (!b) return;
+  const subs = (ep && ep.subtitles) || [];
+  b.classList.toggle("hidden", !subs.length);
+}
+function xPaintPartyBtn(){
+  const b = document.getElementById("xpPartyBtn");
+  if (b) b.classList.remove("hidden");
+}
+function xCurrentEp(){ return XPW.episodes[XPW.idx] || XPW.item; }
+function xpPlayPause(){
+  if (XPW.dead) return;
+  const v = document.getElementById("xpVideo");
+  if (v.paused) {
+    XPW._retried = false;
+    const p = v.play();
+    if (p && p.catch) p.catch(() => {});
+    try { PBC.noteIntent && PBC.noteIntent(true); } catch(e){}
+  } else {
+    v.pause();
+    try { PBC.noteIntent && PBC.noteIntent(false); } catch(e){}
+  }
+}
+function xpSeekClick(ev){
+  if (XPW.dead) return;
+  const bar = document.getElementById("xpSeek");
+  const v = document.getElementById("xpVideo");
+  if (!bar || !v || !(v.duration > 0)) return;
+  const r = bar.getBoundingClientRect();
+  const pct = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
+  v.currentTime = pct * v.duration;
+  xSaveNow();
+}
+function xpVolume(val){
+  XPW.volume = Number(val) || 0;
+  XPW.muted = XPW.volume === 0;
+  try { localStorage.setItem("streambox_x_vol", String(XPW.volume)); } catch(e){}
+  try { localStorage.setItem("streambox_xmute", XPW.muted ? "1" : "0"); } catch(e){}
+  const v = document.getElementById("xpVideo");
+  v.volume = Math.min(1, XPW.volume / 100);
+  v.muted = XPW.muted ? 1 : 0;
+}
+function xpMuteToggle(){
+  XPW.muted = !XPW.muted;
+  try { localStorage.setItem("streambox_xmute", XPW.muted ? "1" : "0"); } catch(e){}
+  const v = document.getElementById("xpVideo");
+  v.muted = XPW.muted ? 1 : 0;
+  const s = document.getElementById("xpVol");
+  if (s) s.value = XPW.muted ? 0 : XPW.volume;
+  xPaintVolUI();
+}
+function xpAutoToggle(){
+  XPW.autoNext = !XPW.autoNext;
+  try { localStorage.setItem("streambox_x_autonext", XPW.autoNext ? "1" : "0"); } catch(e){}
+  xPaintAutoBtn();
+  toast(XPW.autoNext ? "Auto-next on" : "Auto-next off");
+}
+function xpSpeedCycle(){
+  const steps = [0.75, 1, 1.25, 1.5, 2];
+  const i = steps.indexOf(XPW.speed);
+  XPW.speed = steps[(i + 1) % steps.length] || 1;
+  try { localStorage.setItem("streambox_x_speed", String(XPW.speed)); } catch(e){}
+  const v = document.getElementById("xpVideo");
+  v.playbackRate = XPW.speed;
+  xPaintSpeedBtn();
+}
+function xpQualityOpen(){
+  const ep = xCurrentEp();
+  const srcs = ((ep && ep.sources) || []).filter((s) => s.type !== "hls");
+  if (srcs.length < 2) return;
+  const v = document.getElementById("xpVideo");
+  const cur = v.currentTime;
+  const labels = srcs.map((s, i) => ({ label: (s.height ? s.height + "p " : "") + s.type, fn: () => {
+    v.src = s.url;
+    v.addEventListener("loadedmetadata", () => { try { v.currentTime = cur; } catch(e){} }, { once: true });
+    const p = v.play(); if (p && p.catch) p.catch(() => {});
+    toast("Quality: " + (s.height ? s.height + "p" : s.type));
+  } }));
+  toast("Pick a quality", labels.slice(0, 3));
+}
+function xpSubsOpen(){
+  const ep = xCurrentEp();
+  const subs = (ep && ep.subtitles) || [];
+  const v = document.getElementById("xpVideo");
+  if (!subs.length || !v) return;
+  const apply = (s) => {
+    // one text track at a time: rebuild <track> children and pick the language
+    try {
+      v.querySelectorAll("track").forEach((t) => t.remove());
+      if (!s) { toast("Subtitles off"); return; }
+      const t = document.createElement("track");
+      t.kind = "subtitles";
+      t.srclang = s.lang || "und";
+      t.label = (s.lang || "und").toUpperCase();
+      t.src = s.url;
+      t.default = true;
+      v.appendChild(t);
+      t.addEventListener("load", () => { try { v.textTracks[0].mode = "showing"; } catch(e){} });
+      toast("Subtitles: " + (s.lang || "und").toUpperCase());
+    } catch(e){}
+  };
+  const opts = subs.slice(0, 3).map((s) => ({ label: "Subs: " + (s.lang || "und").toUpperCase(), fn: () => apply(s) }));
+  opts.push({ label: "Subs off", fn: () => apply(null) });
+  toast("Subtitle track", opts);
+}
+function xpPipToggle(){
+  const v = document.getElementById("xpVideo");
+  try {
+    if (document.pictureInPictureElement) document.exitPictureInPicture();
+    else if (v && v.requestPictureInPicture) v.requestPictureInPicture();
+  } catch(e){}
+}
+function xpStep(dir){
+  const n = XPW.idx + dir;
+  if (n < 0) { toast("This is the first episode"); return; }
+  if (n > XPW.episodes.length - 1) { toast("You're all caught up"); return; }
+  XPW.idx = n;
+  XPW.startAt = 0;
+  XPW.ended = false;
+  XPW._retried = false;
+  xSaveNow();
+  xPlayerLoad();
+}
+function xpDrawerToggle(){
+  const d = document.getElementById("xpDrawer");
+  if (!d) return;
+  d.classList.toggle("hidden");
+  if (!d.classList.contains("hidden")) xPaintDrawer();
+}
+function xPaintDrawer(){
+  const list = document.getElementById("xpDrawerList");
+  if (!list) return;
+  list.innerHTML = "";
+  XPW.episodes.forEach((ep, i) => {
+    const row = document.createElement("div");
+    row.className = "x-ep-row focusable" + (i === XPW.idx ? " on" : "");
+    row.tabIndex = 0;
+    row.setAttribute("data-focusable", "1");
+    row.setAttribute("role", "button");
+    row.setAttribute("aria-label", "Play episode " + (ep.epNumber || i + 1));
+    row.innerHTML = `
+      <div class="x-ep-thumb${ep.vertical ? " vertical" : ""}">
+        <img loading="lazy" decoding="async" src="${xEsc(ep.poster || "")}" alt="" onerror="this.style.display='none'">
+      </div>
+      <div class="min-w-0 flex-1">
+        <p class="text-sm font-bold truncate">${ep.epNumber ? "E" + ep.epNumber + " - " : ""}${xEsc(ep.title)}</p>
+        <p class="text-xs text-gray-400 truncate">${ep.durationMin != null ? xMins(ep.durationMin) : ""}</p>
+      </div>`;
+    row.onclick = () => {
+      document.getElementById("xpDrawer").classList.add("hidden");
+      XPW.idx = i;
+      XPW.startAt = 0;
+      xPlayerLoad();
+    };
+    list.appendChild(row);
+  });
+}
+function xpFsToggle(){
+  const el = document.getElementById("xPlayer");
+  if (!el) return;
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (el.requestFullscreen) el.requestFullscreen();
+  } catch(e){}
+}
+function xOnEnded(){
+  if (XPW.ended) return;
+  XPW.ended = true;
+  xPaintPlayBtn(false);
+  xPStateSync();
+  try {
+    const k = "streambox_continue";
+    const arr = xStore(k, []);
+    const it = arr.find((x) => x.id === xCurrentEp().xid);
+    if (it) { it.pos = 0; xStoreSet(k, arr); }
+  } catch(e){}
+  const next = XPW.episodes[XPW.idx + 1];
+  if (!next) { if (XPW.autoNext) toast("Series complete - no more episodes"); return; }
+  if (!XPW.autoNext) return;
+  const card = document.getElementById("xpUpNext");
+  card.classList.remove("hidden");
+  let left = 6;
+  card.innerHTML = `
+    <p class="text-[11px] text-gray-400 font-bold" style="letter-spacing:.11em">UP NEXT</p>
+    <p class="text-sm font-bold truncate mt-0.5">${next.epNumber ? "E" + next.epNumber + " - " : ""}${xEsc(next.title)}</p>
+    <div class="flex items-center gap-2 mt-2">
+      <button class="x-btn x-btn-primary" style="padding:.42rem 1rem;min-height:38px" onclick="xpUpNextNow()">Play now</button>
+      <button class="x-btn x-btn-ghost" style="padding:.42rem 1rem;min-height:38px" onclick="xpUpNextCancel()">Cancel</button>
+      <span class="text-xs text-gray-400 ml-auto" id="xpCountdown">in ${left}s</span>
+    </div>`;
+  clearInterval(XPW.upNextT);
+  XPW.upNextT = setInterval(() => {
+    left -= 1;
+    const c = document.getElementById("xpCountdown");
+    if (c) c.textContent = "in " + left + "s";
+    if (left <= 0) xpUpNextNow();
+  }, 1000);
+}
+function xpUpNextNow(){
+  clearInterval(XPW.upNextT);
+  document.getElementById("xpUpNext").classList.add("hidden");
+  xpStep(1);
+}
+function xpUpNextCancel(){
+  clearInterval(XPW.upNextT);
+  document.getElementById("xpUpNext").classList.add("hidden");
+}
+function xPlayerDead(msg, sourceUrl){
+  XPW.dead = true;
+  xDestroySurfaces();
+  const d = document.getElementById("xpDead");
+  d.classList.remove("hidden");
+  d.innerHTML = `
+    <p class="text-base font-bold">Playback unavailable</p>
+    <p class="text-sm text-gray-400 max-w-md">${xEsc(msg)}</p>
+    <div class="flex flex-wrap gap-2 justify-center mt-1">
+      ${sourceUrl ? `<a class="x-btn x-btn-primary" href="${xEsc(sourceUrl)}" target="_blank" rel="noopener noreferrer">Open the original page</a>` : ""}
+      ${XPW.episodes[XPW.idx + 1] ? '<button class="x-btn x-btn-ghost" onclick="xpStep(1)">Try next episode</button>' : ""}
+      <button class="x-btn x-btn-ghost" onclick="xPlayerClose()">Close</button>
+    </div>`;
+}
+function xSaveNow(){
+  const ep = xCurrentEp();
+  if (!ep) return;
+  const v = document.getElementById("xpVideo");
+  const cur = (v && v.currentTime) || 0;
+  const dur = (v && v.duration) || 0;
+  if (!(dur > 30) || !(cur > 5)) return;
+  xSaveContinue(ep, ep.epNumber || XPW.idx + 1, cur, dur);
+}
+function xPlayerClose(){
+  const panel = document.getElementById("xPlayer");
+  if (!panel || panel.classList.contains("hidden")) return;
+  xSaveNow();
+  clearInterval(XPW.upNextT);
+  xDestroySurfaces();
+  window._xpActive = false;
+  panel.classList.add("hidden");
+  document.getElementById("xpUpNext").classList.add("hidden");
+  document.getElementById("xpDrawer").classList.add("hidden");
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch(e){}
+  try { if (!topPopup()) document.body.classList.remove("modal-open"); } catch(e){ document.body.classList.remove("modal-open"); }
+  try { renderContinue(); } catch(e){}
+  try { if (!document.getElementById("xHub").classList.contains("hidden")) xPaintLocalRows(XH2.kind || "ai"); } catch(e){}
+  if (XPW.opener && XPW.opener.focus) { try { XPW.opener.focus({ preventScroll: true }); } catch(e){} }
+  XPW.opener = null;
+}
+function xPlayFromContinue(id, s, e, t){
+  // openWatch() route for provider titles (Continue Watching / overflow menu)
+  XP.detail(id).then((ctx) => {
+    if (!ctx.item) { toast("That title is unavailable right now."); return; }
+    if (!xNative(ctx.item)) {
+      // external items never play in-app: open the detail sheet (with its
+      // honest "watch on the original site" hand-off) instead of a dead player
+      xOpenDetail(id);
+      return;
+    }
+    const eps = (ctx.episodes && ctx.episodes.length) ? ctx.episodes : [ctx.item];
+    const idx = Math.max(0, eps.findIndex((x) => x.xid === id));
+    xPlayerOpen({ item: ctx.item, episodes: eps, idx: idx < 0 ? 0 : idx, startAt: Math.max(0, Math.floor(t || 0)) });
+  }).catch(() => toast("Couldn't start playback - check connection and try again."));
+}
+
+/* ---------- 11. vertical swipe + keyboard -------------------------------- */
+(function xWirePlayerInput(){
+  let tY = 0, tX = 0, moved = false;
+  document.addEventListener("touchstart", (e) => {
+    if (document.getElementById("xPlayer").classList.contains("hidden")) return;
+    const t = e.touches[0];
+    tY = t.clientY; tX = t.clientX; moved = false;
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (document.getElementById("xPlayer").classList.contains("hidden")) return;
+    const t = e.touches[0];
+    if (Math.abs(t.clientY - tY) > 12) moved = true;
+  }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    const panel = document.getElementById("xPlayer");
+    if (!panel || panel.classList.contains("hidden")) return;
+    const t = (e.changedTouches || [])[0];
+    if (!t) return;
+    const dy = t.clientY - tY, dx = t.clientX - tX;
+    if (moved && Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx)) {
+      xpStep(dy < 0 ? 1 : -1); // swipe up = next episode, swipe down = previous
+    }
+  }, { passive: true });
+  document.addEventListener("keydown", (e) => {
+    const panel = document.getElementById("xPlayer");
+    if (!panel || panel.classList.contains("hidden")) return;
+    const detail = document.getElementById("xDetail");
+    if (detail && !detail.classList.contains("hidden")) return;
+    const k = e.key;
+    if (k === "Escape") {
+      if (!document.getElementById("xpDrawer").classList.contains("hidden")) { xpDrawerToggle(); e.preventDefault(); return; }
+      if (document.fullscreenElement) return;
+      xPlayerClose(); e.preventDefault(); return;
+    }
+    if (k === " " || k.toLowerCase() === "k") { xpPlayPause(); e.preventDefault(); return; }
+    if (k.toLowerCase() === "f") { xpFsToggle(); e.preventDefault(); return; }
+    if (k === "ArrowRight") { xpNudge(10); e.preventDefault(); return; }
+    if (k === "ArrowLeft") { xpNudge(-10); e.preventDefault(); return; }
+    if (k === "ArrowUp") {
+      if (XPW.mode === "vertical") xpStep(1); else xpVolume(Math.min(100, XPW.volume + 5));
+      e.preventDefault(); return;
+    }
+    if (k === "ArrowDown") {
+      if (XPW.mode === "vertical") xpStep(-1); else xpVolume(Math.max(0, XPW.volume - 5));
+      e.preventDefault(); return;
+    }
+  });
+})();
+function xpNudge(sec){
+  if (XPW.dead) return;
+  try {
+    const v = document.getElementById("xpVideo");
+    v.currentTime = Math.max(0, (v.currentTime || 0) + sec);
+    toast(sec > 0 ? "\u{21BA} 10s" : "\u{21BB} 10s");
+  } catch(e){}
+}
+
+/* ---------- 12. Watch Party glue ------------------------------------------
+   window.XP_ADAPTER plugs this player into PARTY's adapter registry (the
+   same bridge pattern CineSrc/AniPM/VidBolt use): full play/pause/seek/rate
+   sync over native video. Rooms carry provider ids through the existing
+   content message; guests resolve their own source via the shared id. */
+window.XP_ADAPTER = function(){
+  const v = document.getElementById("xpVideo");
+  return {
+    id: "xsrc", cap: "full",
+    pos: () => (v && v.currentTime) || 0,
+    dur: () => (v && v.duration) || 0,
+    paused: () => !(v && !v.paused),
+    play(){ try { PBC.noteIntent(true); } catch(e){} if (v) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } },
+    pause(){ try { PBC.noteIntent(false); } catch(e){} if (v) v.pause(); },
+    seek(t){ if (v) { try { v.currentTime = Math.max(0, t); } catch(e){} xSaveNow(); } },
+    rate(r){ if (v) { try { v.playbackRate = r; } catch(e){} } },
+  };
+};
+function xPartyJoin(){ try { partyOpen("join"); } catch(e){} }
+function xPartyCreate(){ try { partyOpen("create"); } catch(e){} }
+
+/* ---------- 13. search integration (merged + filters) --------------------- */
+const XS = { tmdb: [], prov: [], q: "", filters: { kind: "all", provider: "all", genre: "all", lang: "all", year: "all", playable: "all" }, provReady: false };
+function xSearchProviders(q){
+  XS.prov = [];
+  XS.provReady = false;
+  const jobs = [
+    xIaSearch({ q: q, limit: 12 }).catch(() => ({ items: [] })),
+    xHwSearch({ q, limit: 12, sort: "relevance" }).catch(() => ({ items: [] })),
+    xYtSearch({ q, limit: 10, order: "relevance" }).catch(() => ({ items: [] })),
+  ];
+  return Promise.all(jobs).then((rs) => {
+    XS.prov = xDedupe([].concat(rs[0].items || [], rs[1].items || [], rs[2].items || []));
+    XS.provReady = true;
+  });
+}
+function xPaintSearchFilters(){
+  const rail = document.getElementById("xSearchFilters");
+  if (!rail) return;
+  rail.innerHTML = "";
+  const chip = (label, group, val) => {
+    const b = document.createElement("button");
+    b.className = "x-chip" + (XS.filters[group] === val ? " on" : "");
+    b.textContent = label;
+    b.onclick = () => {
+      XS.filters[group] = val;
+      xPaintSearchFilters();
+      xPaintSearch();
+    };
+    rail.appendChild(b);
+  };
+  chip("All", "kind", "all");
+  chip("Movies", "kind", "movie");
+  chip("TV Series", "kind", "tv");
+  chip("AI Cinema", "kind", "ai");
+  chip("Short Dramas", "kind", "drama");
+  const sep = () => {
+    const s = document.createElement("span");
+    s.style.cssText = "width:1px;background:rgba(255,255,255,.12);margin:2px 4px;flex-shrink:0";
+    rail.appendChild(s);
+  };
+  sep();
+  chip("Plays here", "playable", "native");
+  chip("Any source", "playable", "all");
+  sep();
+  chip("Any provider", "provider", "all");
+  chip("Internet Archive", "provider", "ia");
+  chip("Hollywood.AI", "provider", "hollywood");
+  chip("YouTube", "provider", "youtube");
+  const items = XS.prov;
+  const genres = Array.from(new Set([].concat.apply([], items.map((x) => x.genres || [])))).slice(0, 10);
+  if (genres.length > 1) {
+    sep();
+    chip("Any genre", "genre", "all");
+    genres.forEach((g) => chip(g, "genre", g));
+  }
+  const langs = Array.from(new Set(items.map((x) => x.language).filter(Boolean))).slice(0, 6);
+  if (langs.length > 1) {
+    sep();
+    chip("Any language", "lang", "all");
+    langs.forEach((l) => chip(String(l).toUpperCase(), "lang", l));
+  }
+  const years = Array.from(new Set(items.map((x) => xYear(xIsoDate(x.releaseDate || ""))).filter(Boolean)))
+    .sort((a, b) => String(b).localeCompare(String(a))).slice(0, 6);
+  if (years.length > 1) {
+    sep();
+    chip("Any year", "year", "all");
+    years.forEach((y) => chip(y, "year", y));
+  }
+}
+function xPaintSearch(){
+  const grid = document.getElementById("searchResults");
+  if (!grid) return;
+  const f = XS.filters;
+  const tmdb = (XS.tmdb || []).filter((x) => {
+    const type = x.media_type === "tv" ? "tv" : "movie";
+    if (f.kind === "ai" || f.kind === "drama") return false;
+    if (f.kind === "movie" && type !== "movie") return false;
+    if (f.kind === "tv" && type !== "tv") return false;
+    return true;
+  });
+  const prov = (XS.prov || []).filter((x) => {
+    if (f.kind !== "all" && f.kind !== "ai" && f.kind !== "drama") return false;
+    if ((f.kind === "ai" || f.kind === "drama") && x.kind !== f.kind && !(f.kind === "drama" && x.ctype === "short_drama")) return false;
+    if (f.playable === "native" && !xNative(x)) return false;
+    if (f.provider !== "all" && x.provider !== f.provider) return false;
+    if (f.genre !== "all" && !(x.genres || []).includes(f.genre)) return false;
+    if (f.lang !== "all" && x.language !== f.lang) return false;
+    if (f.year !== "all" && xYear(xIsoDate(x.releaseDate || "")) !== f.year) return false;
+    return true;
+  });
+  prov.sort((a, b) => (xNative(b) ? 1 : 0) - (xNative(a) ? 1 : 0));
+  grid.innerHTML = "";
+  if (!tmdb.length && !prov.length) {
+    grid.innerHTML = `<div class="col-span-full text-center py-10">
+      <p class="text-3xl">\u{1F50D}</p>
+      <p class="text-sm text-gray-300 font-bold mt-2">No matches for “${xEsc(XS.q)}”</p>
+      <p class="text-xs text-gray-500 mt-1">Try another category chip, or a shorter title.</p></div>`;
+    return;
+  }
+  tmdb.slice(0, 30).forEach((x) => {
+    const type = x.media_type === "tv" ? "tv" : "movie";
+    const card = cardEl(x, type);
+    const open = activatable(() => { saveRecent(XS.q); closeSearch(); openDetail(type, x.id); });
+    card.onclick = open;
+    card.onkeydown = (ev) => { if (okPressed(ev)) { ev.preventDefault(); open(); } };
+    grid.appendChild(card);
+  });
+  prov.slice(0, 24).forEach((x) => {
+    const card = cardEl(xAsCard(x), x.kind);
+    const open = activatable(() => { saveRecent(XS.q); closeSearch(); xOpenDetail(x.xid); });
+    card.onclick = open;
+    card.onkeydown = (ev) => { if (okPressed(ev)) { ev.preventDefault(); open(); } };
+    grid.appendChild(card);
+  });
+  const total = tmdb.length + prov.length;
+  const hint = document.getElementById("searchHint");
+  if (hint) hint.textContent = total + " result" + (total > 1 ? "s" : "") + " \u{2014} \u{2193} to browse, OK to open";
+  xMarkFocusables();
+}
+
+/* ---------- 14. focus + boot ---------------------------------------------- */
+function xMarkFocusables(){
+  try {
+    ["#xHub", "#xDetail", "#xPlayer"].forEach((sel) => {
+      document.querySelectorAll(sel + " button, " + sel + " a, " + sel + " input").forEach((el) => {
+        if (!el.hasAttribute("data-focusable")) el.setAttribute("data-focusable", "1");
+      });
+    });
+  } catch(e){}
+}
+try {
+  document.addEventListener("DOMContentLoaded", () => xMarkFocusables());
+  if (document.readyState !== "loading") xMarkFocusables();
+} catch(e) {}
+
 </script>
 </body>
 </html>

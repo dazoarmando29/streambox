@@ -66,8 +66,13 @@ const DRIVER = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
             const homeTxt = (document.getElementById('homeView') || {}).innerText || '';
             t("mobile: no editorial slogans eating screen space", !/The Discovery Edit|Beyond the Ordinary|Discover Your Next Favorite/.test(homeTxt));
             // ---- §7: category strip (underline nav, not pills) ----
+            // 0.274 design evolution: the x-hub (AI Cinema / Short Dramas)
+            // joins the strip (6 categories). Labels must stay WHOLE - the
+            // iPhone bug was shrinking flex children colliding ("TV Shows
+            // Anime") with the last one cut; the strip scrolls instead.
             const cats = document.querySelectorAll('#mCats .au-cat');
-            t("mobile: category strip with 4 categories", cats.length === 4, 'cats=' + cats.length);
+            t("mobile: category strip carries every category", cats.length === 6, 'cats=' + cats.length);
+            t("mobile: strip labels never shrink or clip (row scrolls)", [...cats].every(c => c.scrollWidth <= c.clientWidth + 1), 'clipped=' + [...cats].filter(c => c.scrollWidth > c.clientWidth + 1).length);
             t("mobile: strip is underline-styled (no oversized pills)", !!document.querySelector('#mCats .au-cats') && getComputedStyle(document.getElementById('mCats')).display !== 'none');
             // ---- §8: 5-destination bottom nav, safe-area aware ----
             const navBtns = document.querySelectorAll('#mobileNav .au-nav-btn');
