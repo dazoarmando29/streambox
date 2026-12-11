@@ -2941,9 +2941,14 @@ fun PlayerScreen(
             pm.subsAutoDone = false
         }
         try {
-            // A DUB keeps the embed's own captioning - the provider-track
-            // fallback below owns the pick for this episode.
-            if (pm.anipmLang == "dub") return@LaunchedEffect
+            // 0.274b (real-hardware report): AniPM's OWN track files own
+            // anime captions - they match this stream's dialogue exactly.
+            // Chain files are timed to OTHER releases (they lead, then lag,
+            // and the sync chases forever - the reported "fast then slow"),
+            // so the chain NEVER runs for ani.pm: the provider-track door
+            // below auto-loads their file into OUR overlay (the auto
+            // subtitles), sub or dub alike - their in-frame text stands down.
+            if (pm.mirror == "anipm") return@LaunchedEffect
             val pick = withContext(Dispatchers.IO) {
                 runCatching { Store.subPick(ctx, title.type, title.id, pm.epSeason, pm.epNumber) }.getOrNull()
             }
@@ -3041,6 +3046,9 @@ fun PlayerScreen(
             } ?: urls.entries.firstOrNull()
             if (eng != null && eng.value.startsWith("http")) {
                 pm.subsAutoDone = true
+                // our overlay takes over: their in-frame text stands down
+                // immediately (0.274b - only our player shows subtitles)
+                cmd("window.__sb && window.__sb.subs(false)")
                 loadProviderIntoOurs(eng.key, eng.value, manual = false)
             }
             // no fetchable file: the embed's own in-frame caption (if any)

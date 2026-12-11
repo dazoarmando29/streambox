@@ -1311,16 +1311,17 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
            /contains\("korean", true\)/.test(psK) &&
            /l\.contains\("english"\) \|\| l == "eng"/.test(psK) &&
            /subsChainTried = true/.test(psK) &&
-           /anipmLang == "dub"/.test(psK) &&
+           /if \(mirror == "anipm"\) return@LaunchedEffect/.test(psK) &&
            /subsChainTried, subs, vbSubs, anipmSubLabels/.test(psK) &&
            /loadProviderIntoOurs\(eng\.key, eng\.value, manual = false\)/.test(psK) &&
+           /__sb && window\.__sb\.subs\(false\)/.test(psK) &&
            /setSub\(pick\.name, pick\.lang, Subs\.parse\(text\), manual = false\)/.test(psK) &&
            /subsAutoDone = true/.test(psK) &&
            /window\.__sb && window\.__sb\.vbaudio\(/.test(psK) &&
            /window\.__sb && window\.__sb\.vbsub\(-1\)/.test(psK)) {
-    ok("K-drama + anime subtitles are chain-first like every server (auto-matched, duration-validated) with the provider's English track as the single-door fallback (chain miss or dub), a tap silences all auto-picks, and the Tagalog audio default is intact");
+    ok("K-drama subtitles are chain-first (auto-matched, duration-validated) and anime rides AniPM's OWN track files into our overlay (chain never runs on ani.pm - other releases' files can't match the dialogue), VidBolt's English track is the single-door fallback (chain miss), our file clears the provider layer, a tap silences all auto-picks, and the Tagalog audio default is intact");
   } else {
-    bad("subtitles must auto-match the chain on EVERY subbed server (K-drama + anime included) with the provider track only as the fallback after the chain had its turn (subsChainTried gate; a dub keeps embed captions; user picks silence auto-selection via subsAutoDone; the fallback loads through our clean parser) - and K-dramas keep the Tagalog audio default (rules read contentLang, never raw title.lang)");
+    bad("subtitle policy (0.274b): anime must auto-load AniPM's OWN track files into our overlay with the chain NEVER running on ani.pm (subsChainTried gate + loadProviderIntoOurs + their in-frame stands down via subs(false)); K-dramas stay chain-first with VidBolt's English track as the gated fallback; user picks silence auto-selection (subsAutoDone); Tagalog audio default intact (rules read contentLang, never raw title.lang)");
   }
 }
 
