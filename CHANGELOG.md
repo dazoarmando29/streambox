@@ -1,5 +1,11 @@
 # Changelog
 
+## Catalogue cleanup - web 266
+
+### Removed
+- Retired the AI Cinema and Short Dramas website sections, including their
+  navigation, provider search, saved-content surfaces, and standalone player.
+
 ## AI Cinema + Short Dramas - web 264
 
 ### Added

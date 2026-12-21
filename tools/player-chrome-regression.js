@@ -60,6 +60,35 @@ const DRIVER = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
             t("chrome: tap layer engaged over the picture (our bar drives)", box.classList.contains("tap-catch") && getComputedStyle(tl).display !== "none");
             t("chrome: bar never under the tap layer (z-order)", parseInt(getComputedStyle(bar).zIndex || "0", 10) >= parseInt(getComputedStyle(tl).zIndex || "0", 10));
             t("chrome: caption overlay never swallows taps", getComputedStyle(ov).pointerEvents === "none");
+            // ============ MOBILE MUTED-START RECOVERY ============
+            const audioPrompt = document.getElementById("audioPrompt");
+            const oldAudioState = { mirror, muted: pState.muted, paused: pState.paused, armed: window._audioPromptArmed, intent: window._userMuteIntent };
+            const oldSendCmd = sendCmd, oldAniSend = anipmSend;
+            const cineAudioCmds = [], aniAudioCmds = [];
+            document.body.classList.add("touch-capable");
+            window._audioPromptArmed = true; window._userMuteIntent = false;
+            mirror = "cinesrc"; pState.paused = true; pState.muted = false;
+            sendCmd = (command, args) => cineAudioCmds.push({ command, args });
+            window.dispatchEvent(new MessageEvent("message", { origin: "https://cinesrc.st", data: { type: "cinesrc:volumechange", muted: true, volume: 1 } }));
+            t("audio: muted CineSrc startup exposes a tap-for-sound action", !audioPrompt.classList.contains("hidden"));
+            const audioRect = audioPrompt.getBoundingClientRect();
+            t("audio: sound action is a thumb-sized target above the provider frame", getComputedStyle(audioPrompt).display !== "none" && audioRect.width >= 48 && audioRect.height >= 48 && parseInt(getComputedStyle(audioPrompt).zIndex || "0", 10) > parseInt(getComputedStyle(tl).zIndex || "0", 10));
+            t("audio: startup mute is not overridden without a gesture", !cineAudioCmds.some(x => x.command === "setMuted" && x.args && x.args[0] === false));
+            audioPrompt.click();
+            t("audio: CineSrc tap sends the documented unmute command", cineAudioCmds.some(x => x.command === "setMuted" && x.args && x.args[0] === false));
+            t("audio: CineSrc prompt dismisses after the user requests sound", audioPrompt.classList.contains("hidden"));
+            mirror = "anipm"; pState.paused = true; pState.muted = false;
+            anipmSend = (command, args) => aniAudioCmds.push({ command, args });
+            window.dispatchEvent(new MessageEvent("message", { origin: "https://ani.pm", data: { ns: "anipm.player", event: "volumechange", data: { muted: true, volume: 1 } } }));
+            t("audio: muted AniPM startup exposes the same sound action", !audioPrompt.classList.contains("hidden"));
+            audioPrompt.click();
+            t("audio: AniPM tap sends its documented unmute command", aniAudioCmds.some(x => x.command === "setMuted" && x.args && x.args.muted === false));
+            window._userMuteIntent = true; pState.muted = true; playerAudioPromptSync();
+            t("audio: an intentional mute never shows the recovery prompt", audioPrompt.classList.contains("hidden"));
+            sendCmd = oldSendCmd; anipmSend = oldAniSend;
+            mirror = oldAudioState.mirror; pState.muted = oldAudioState.muted; pState.paused = oldAudioState.paused;
+            window._audioPromptArmed = oldAudioState.armed; window._userMuteIntent = oldAudioState.intent;
+            document.body.classList.remove("touch-capable"); ctlPaint();
             // ============ ONE TAP SHOW / ONE TAP MINIMIZE ============
             hideHud(); freeze();
             t("tap: bar starts hidden", bar.classList.contains("bar-hidden"));

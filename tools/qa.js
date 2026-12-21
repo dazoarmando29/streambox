@@ -2459,5 +2459,18 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   else bad("watch-order contract broken: dataOk=" + dataOk + " engine=" + engine + " safe=" + safe + " (data files must parse with schemaVersion/verifiedOn/source refs; engine must keep the ended-only completion sink, _endKey/pastSyncGrace/suppressAutoAdvance guards, and never play unreleased entries)");
 }
 
+/* ---------- 184. retired catalogue sections stay out of the website ---------- */
+{
+  const retiredCopy = /AI Cinema|Short Dramas|Short Drama|Hollywood\.AI|archive\.org|YOUTUBE_API_KEY|\/api\/extra/i.test(html);
+  const retiredHooks = /\b(?:xOpenHub|xOpenDetail|xPlayFromContinue|xSearchProviders|XP_ADAPTER|xsrc)\b/.test(html)
+    || /id=["'](?:xHub|xDetail|xPlayer|xSearchFilters)["']/.test(html);
+  if (!retiredCopy && !retiredHooks) ok("retired catalogue copy, provider calls, navigation, and player surfaces are absent");
+  else bad("retired catalogue copy or provider/player integration remains in index.html");
+  const legacyRowsHidden = /arr = arr\.filter\(x => x && \(x\.type === "movie" \|\| x\.type === "tv"\)\)/.test(html)
+    && /getList\(\)\.filter\(x => x && \(x\.type === "movie" \|\| x\.type === "tv"\)\)/.test(html);
+  if (legacyRowsHidden) ok("legacy saved entries from retired sections stay hidden without deleting local data");
+  else bad("legacy non-catalogue entries must not render in Continue Watching or My List");
+}
+
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
 process.exit(fails ? 1 : 0);

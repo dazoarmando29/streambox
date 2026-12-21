@@ -66,12 +66,11 @@ const DRIVER = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
             const homeTxt = (document.getElementById('homeView') || {}).innerText || '';
             t("mobile: no editorial slogans eating screen space", !/The Discovery Edit|Beyond the Ordinary|Discover Your Next Favorite/.test(homeTxt));
             // ---- §7: category strip (underline nav, not pills) ----
-            // 0.274 design evolution: the x-hub (AI Cinema / Short Dramas)
-            // joins the strip (6 categories). Labels must stay WHOLE - the
-            // iPhone bug was shrinking flex children colliding ("TV Shows
-            // Anime") with the last one cut; the strip scrolls instead.
+            // Catalog categories stay WHOLE - the iPhone bug was shrinking
+            // flex children colliding ("TV Shows Anime") with the last one
+            // cut; the strip scrolls instead.
             const cats = document.querySelectorAll('#mCats .au-cat');
-            t("mobile: category strip carries every category", cats.length === 6, 'cats=' + cats.length);
+            t("mobile: category strip carries every category", cats.length === 4, 'cats=' + cats.length);
             t("mobile: strip labels never shrink or clip (row scrolls)", [...cats].every(c => c.scrollWidth <= c.clientWidth + 1), 'clipped=' + [...cats].filter(c => c.scrollWidth > c.clientWidth + 1).length);
             t("mobile: strip is underline-styled (no oversized pills)", !!document.querySelector('#mCats .au-cats') && getComputedStyle(document.getElementById('mCats')).display !== 'none');
             // ---- §8: 5-destination bottom nav, safe-area aware ----
@@ -87,11 +86,16 @@ const DRIVER = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
             // ---- §9: landscape Continue Watching + overflow + undo ----
             localStorage.setItem('streambox_continue', JSON.stringify([
               { type: 'tv', id: 550, s: 1, e: 3, title: 'Fixture Show', poster: '', backdrop: '', overview: '', anime: false, ko: false, pos: 1200, dur: 2700, at: Date.now() },
-              { type: 'movie', id: 603, title: 'Fixture Movie', poster: '', backdrop: '', overview: '', pos: 300, dur: 5400, at: Date.now() }
+              { type: 'movie', id: 603, title: 'Fixture Movie', poster: '', backdrop: '', overview: '', pos: 300, dur: 5400, at: Date.now() },
+              { type: 'ai', id: 'hollywood:legacy', title: 'Retired AI entry', pos: 120, dur: 600 },
+              { type: 'drama', id: 'youtube:legacy', title: 'Retired drama entry', pos: 120, dur: 600 }
             ]));
             renderContinue();
             await sleep(50);
             const cw = document.querySelector('#continueGrid .au-cw');
+            const savedContinue = JSON.parse(localStorage.getItem('streambox_continue') || '[]');
+            t("continue: retired provider entries stay hidden", document.querySelectorAll('#continueGrid .au-cw').length === 2);
+            t("continue: hidden legacy entries remain stored", savedContinue.length === 4 && savedContinue.some(x => x.type === 'ai') && savedContinue.some(x => x.type === 'drama'));
             t("continue: compact landscape cards render", !!cw);
             if (cw) {
               const img = cw.querySelector('.au-cw-img');
@@ -110,6 +114,15 @@ const DRIVER = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
             undoRemoveContinue();
             await sleep(30);
             t("continue: undo restores the row", /Fixture Show/.test(document.getElementById('continueGrid').innerText));
+            localStorage.setItem('streambox_mylist', JSON.stringify([
+              { type: 'movie', id: 604, title: 'Fixture List Movie', poster: '', rating: 7, votes: 10, year: '2024' },
+              { type: 'ai', id: 'hollywood:legacy', title: 'Retired AI entry', poster: '' },
+              { type: 'drama', id: 'youtube:legacy', title: 'Retired drama entry', poster: '' }
+            ]));
+            renderList();
+            const savedList = JSON.parse(localStorage.getItem('streambox_mylist') || '[]');
+            t("My List: retired provider entries stay hidden", document.querySelectorAll('#listGrid .card').length === 1);
+            t("My List: hidden legacy entries remain stored", savedList.length === 3 && savedList.some(x => x.type === 'ai') && savedList.some(x => x.type === 'drama'));
             // ---- §13: filter sheet ----
             t("filters: compact Filters action opens a bottom sheet", typeof toggleFilters === 'function' && !!document.getElementById('filterFab'));
             toggleFilters();
