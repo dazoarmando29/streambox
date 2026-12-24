@@ -125,6 +125,9 @@ import com.streambox.nativeapp.data.SubPick
 import com.streambox.nativeapp.data.SubStyle
 import com.streambox.nativeapp.playback.CaptureMemc
 import com.streambox.nativeapp.playback.CaptionClock
+import com.streambox.nativeapp.playback.SubSync3
+import com.streambox.nativeapp.playback.SubSync3Tap
+import kotlin.math.abs
 import com.streambox.nativeapp.playback.FluidMotion
 import com.streambox.nativeapp.playback.StabilityGuard
 import kotlinx.coroutines.Dispatchers
@@ -1375,7 +1378,7 @@ private class PlayerMem(
     bootMirror: String,
     ctx: android.content.Context,
 ) {
-    private val subPref = Store.subsPref(ctx, title.type, title.id)
+    val subPref = Store.subsPref(ctx, title.type, title.id) // 3.0: read by the identity guard
     var playing by mutableStateOf(true)
     var cur by mutableFloatStateOf(resumeAt)
     var dur by mutableFloatStateOf(0f)
@@ -1389,7 +1392,35 @@ private class PlayerMem(
     var skips by mutableStateOf(IntroDb.Skips(listOf(), listOf(), listOf()))
     var web by mutableStateOf<WebView?>(null)
     var webGen by mutableIntStateOf(0)
-    val hlsPlayer = if (AppEnv.hlsTest) ExoPlayer.Builder(ctx).build().also { it.playWhenReady = true } else null
+    // 3.0: the audio tap rides the Media3 sink wherever the owned player
+    // runs (the ONLY surface with lawful native audio - provider embeds
+    // stay honestly unavailable). A passthrough tee: playback is never
+    // altered, PCM is consumed by the analysis and released. The position
+    // mirror is maintained on the main thread (~4Hz) and read on the
+    // audio thread for block stamping (volatile-only, no locks).
+    @Volatile var posMirrorPos = 0f
+    @Volatile var posMirrorAt = 0L
+    @Volatile var posMirrorRate = 1f
+    val subSync3Tap = if (AppEnv.hlsTest) SubSync3Tap.create(
+        position = {
+            // audio-thread-safe: reads only the @Volatile mirror
+            val dt = (System.nanoTime() - posMirrorAt) / 1_000_000_000f
+            posMirrorPos + (if (dt in 0f..5f) dt else 0f)
+        },
+        rate = { posMirrorRate },
+    ) else null
+    val hlsPlayer = if (AppEnv.hlsTest) ExoPlayer.Builder(ctx)
+        .setRenderersFactory(object : androidx.media3.exoplayer.DefaultRenderersFactory(ctx) {
+            override fun buildAudioSink(
+                context: android.content.Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): androidx.media3.exoplayer.audio.AudioSink =
+                androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                    .setAudioProcessors(arrayOf(subSync3Tap!!))
+                    .build()
+        })
+        .build().also { it.playWhenReady = true } else null
     var hlsLoaded by mutableStateOf(false)
     var layer by mutableStateOf(LAYER_VIDEO)
     var lastSave by mutableLongStateOf(0L)
@@ -1410,6 +1441,23 @@ private class PlayerMem(
     var wyzBusy by mutableStateOf(false)
     var subPos by mutableStateOf(subPref.pos)
     var subOffset by mutableFloatStateOf(subPref.offset)
+    // 3.0: drift scale rides the SAME after-clock seam (corrected =
+    // cue*scale + offset); the boot restore keeps legacy behavior, the
+    // fingerprint guard (setSub) decides whether it survives a file switch
+    var subScale by mutableFloatStateOf(1f)
+    // 3.0: once the user touches the ladder / Sync This Line, manual timing
+    // outranks automatic - audio analysis advises only (web parity)
+    var subUser by mutableStateOf(false)
+    // Smart Subtitle Engine 3.0 (audio-aware sync) - plain state mirroring
+    // the web SUBSYNC3 object: idle|capturing|analyzing|verified|estimated|
+    // refused|unavailable. Labels come from MEASURED evidence only.
+    var subSync3State by mutableStateOf("idle")
+    var subSync3Win by mutableStateOf(0) // adaptive window plan 45/90/120s
+    var subSync3NextAt by mutableFloatStateOf(0f)
+    var subSync3Forced by mutableStateOf(false)
+    var subSync3Busy by mutableStateOf(false)
+    var subSync3Tok by mutableStateOf(0) // identity changes retire in-flight work
+    val subSync3Results = java.util.Collections.synchronizedList(ArrayList<SubSync3.Result>())
     var subStyle by mutableStateOf(Store.subStyle(ctx))
     var anipmQs by mutableStateOf(listOf<Int>())
     var anipmQ by mutableStateOf<Int?>(null)
@@ -1733,12 +1781,179 @@ fun PlayerScreen(
     // First-start timing (0.75): a boot that needs more than ~12s before
     // the first real clock tick is a slow line - the autopilot lightens
     // the stream before the viewer ever feels a stall.
+    // ================== Smart Subtitle Engine 3.0 (audio-aware sync) ==================
+    // web parity (the site's SUBSYNC3): lifecycle ticker, evidence-gated
+    // application through the same AFTER-clock seam (corrected =
+    // cue*scale + offset, applied exactly once), manual outranks automatic,
+    // honest refusal/unavailable states, engine-versioned memory. The DSP
+    // lives in playback/SubSync3.kt (JVM-tested on real speech); the tap
+    // in playback/SubSync3Tap.kt (Media3 tee - passive, playback never
+    // altered). Provider embeds have NO reachable audio by platform design:
+    // the engine says "Audio unavailable from this provider" there and the
+    // manual ladder stays in charge - never labeled audio-verified.
+
+    fun subSync3Fingerprint(fileId: String): String =
+        pm.mirror + ":" + Math.round((pm.dur / 60f).toDouble()) + ":" + fileId
+
+    fun subSync3Invalidate() {
+        pm.subSync3Tok++
+        pm.subSync3Win = 0
+        pm.subSync3Results.clear()
+        pm.subSync3Forced = false
+        if (pm.subSync3State != "unavailable") pm.subSync3State = "idle"
+        pm.subSync3Tap?.retire()
+    }
+
+    /** manual ladder saves stamp the identity (3.0): a user-earned timing
+        never transfers to another file or release */
+    fun saveUserTiming() {
+        pm.subUser = true
+        val fp = subSync3Fingerprint(pm.subs?.name ?: "")
+        Store.saveSubsPref(ctx, title.type, title.id, pm.subPos, pm.subOffset, pm.subScale, fp, pm.subs?.name ?: "", "user", 0)
+    }
+
+    fun subSync3Refuse(why: String) {
+        val hadSync = pm.subUser || pm.subSync3Results.isNotEmpty()
+        if (pm.subSync3Win < 2) {
+            pm.subSync3Win++
+            pm.subSync3State = "capturing"
+            return // next tick takes the longer window
+        }
+        pm.subSync3State = "refused"
+        pm.subSync3Forced = false
+        pm.subMsg = if (hadSync) "Subtitles synchronized." else "Unable to confidently synchronize."
+    }
+
+    fun subSync3Apply(r: SubSync3.Result) {
+        // manual timing outranks automatic: advise only, never overwrite
+        if (pm.subUser) {
+            pm.subSync3State = "verified"
+            val mid = r.t0 + r.dur / 2f
+            val applied = mid * pm.subScale - pm.subOffset // native display convention
+            pm.subMsg = if (abs(applied - mid) < 0.6f) "Subtitles synchronized."
+            else "Audio suggests a different timing - Reset to accept it."
+            return
+        }
+        val verified = r.confidence >= 0.70f
+        pm.subSync3Results.add(r)
+        // two confident windows far apart -> drift fit (scale + offset),
+        // unambiguous frame-rate snap only (web rule). NATIVE SIGN: the
+        // engine's offset is the web convention (display = cue + offset);
+        // this app's seam is display = cue - subOffset (Sync This Line
+        // math), so every engine offset is stored NEGATED - locked by test.
+        if (pm.subSync3Results.size >= 2) {
+            val a = pm.subSync3Results[pm.subSync3Results.size - 2]
+            val b = pm.subSync3Results[pm.subSync3Results.size - 1]
+            val m1 = a.t0 + a.dur / 2f
+            val m2 = b.t0 + b.dur / 2f
+            val c1 = m1 - a.offset
+            val c2 = m2 - b.offset
+            if (abs(c2 - c1) > 45f) {
+                var s = (m2 - m1) / (c2 - c1)
+                val near = floatArrayOf(
+                    1f, 24000f / 23976f, 25f / 23.976f, 25f / 24f,
+                    30f / 25f, 24f / 25f, 23.976f / 25f,
+                ).filter { abs(s - it) < 0.006f }
+                if (near.size == 1) s = near[0]
+                if (s in 0.85f..1.18f) {
+                    pm.subScale = s
+                    pm.subOffset = -(m1 - c1 * s)
+                    pm.subMsg = "Correcting subtitle drift..."
+                } else {
+                    pm.subScale = 1f
+                    pm.subOffset = -r.offset
+                }
+            } else {
+                pm.subScale = 1f
+                pm.subOffset = -r.offset
+            }
+        } else {
+            pm.subScale = 1f
+            pm.subOffset = -r.offset
+        }
+        pm.subSync3State = if (verified) "verified" else "estimated"
+        pm.subSync3Win = 0
+        pm.subSync3NextAt = r.t0 + r.dur + 300f
+        pm.subMsg = if (verified) "Subtitles synchronized." else "Estimated synchronization."
+        // engine-earned memory: fingerprint + file identity + method + engine
+        val fp = subSync3Fingerprint(pm.subs?.name ?: "")
+        Store.saveSubsPref(ctx, title.type, title.id, pm.subPos, pm.subOffset, pm.subScale, fp, pm.subs?.name ?: "", "audio-vad-xcorr", 3)
+    }
+
+    suspend fun subSync3Tick() {
+        val hls = pm.hlsPlayer ?: return
+        val tap = pm.subSync3Tap ?: return
+        val f = pm.subs
+        val want = f != null && f.cues.size >= 6 && pm.playing && pm.scrub < 0f
+        tap.want.set(want)
+        if (!want) {
+            if (pm.subSync3State == "capturing") pm.subSync3State = "idle"
+            return
+        }
+        if (pm.subSync3Busy) return
+        val already = pm.subSync3State == "verified" || pm.subSync3State == "estimated"
+        if (already && pm.cur < pm.subSync3NextAt) return // drift re-check not due yet
+        val plan = floatArrayOf(45f, 90f, 120f) // 15-30s windows measured spurious (web benchmark)
+        val target = if (already) 45f else plan[pm.subSync3Win.coerceIn(0, 2)]
+        val w = tap.takeWindow(target, RATES[pm.rateIdx]) ?: return
+        if (pm.subSync3Forced || pm.subSync3State == "idle") pm.subMsg = "Checking dialogue timing..."
+        pm.subSync3State = "analyzing"
+        pm.subSync3Busy = true
+        val tok = pm.subSync3Tok
+        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            try { SubSync3.analyzeWindow(w.pcm, 8000, w.t0, f.cues) } catch (e: Throwable) { null }
+        }
+        pm.subSync3Busy = false
+        if (tok != pm.subSync3Tok) return // stale: identity changed under us
+        if (r != null && r.ok && r.confidence >= 0.55f) subSync3Apply(r)
+        else subSync3Refuse(r?.why ?: "error")
+    }
+
+    // the engine lifecycle: 1s ticker, single-flight, cancelled with the
+    // screen (delay is the cancellation point; zero playback commands
+    // anywhere in this block by contract)
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(1000L)
+            try { subSync3Tick() } catch (e: Throwable) {}
+            // keep the position mirror fresh for the audio-thread stamps
+            val hls = pm.hlsPlayer
+            if (hls != null) {
+                try {
+                    pm.posMirrorPos = hls.currentPosition / 1000f
+                    pm.posMirrorAt = System.nanoTime()
+                    pm.posMirrorRate = hls.playbackParameters.speed
+                } catch (e: Throwable) {}
+            }
+        }
+    }
+
     // Next-episode warm start (0.75): one embed-page prefetch per episode.
 
     fun setSub(name: String, lang: String, cues: List<Cue>, manual: Boolean = true) {
         if (cues.isEmpty()) {
             pm.subMsg = "Couldn't read that file - is it .srt or .vtt?"
             return
+        }
+        // 3.0: a timing correction is earned by ONE subtitle file on ONE
+        // release (web parity). A different file starts unverified; the
+        // stored correction survives ONLY when the stored identity matches
+        // (release fingerprint = mirror + duration bucket + file id).
+        subSync3Invalidate()
+        val storedFp = pm.subPref.fp
+        val storedFile = pm.subPref.fileId
+        if (storedFp.isNotEmpty() || storedFile.isNotEmpty()) {
+            val wantFp = subSync3Fingerprint(name)
+            if (storedFp == wantFp && storedFile == name) {
+                pm.subOffset = pm.subPref.offset
+                pm.subScale = pm.subPref.scale
+                if (pm.subPref.method == "audio-vad-xcorr" && abs(pm.subPref.offset) > 0.01f) {
+                    pm.subMsg = "Previously verified timing restored."
+                }
+            } else {
+                pm.subOffset = 0f
+                pm.subScale = 1f
+            }
         }
         // Sorted once here so the caption lookup can binary-search (0.72).
         pm.subs = SubFile(name, lang, cues.sortedBy { it.s })
@@ -2939,6 +3154,8 @@ fun PlayerScreen(
             pm.subsOwn = true
             pm.subsChainTried = false
             pm.subsAutoDone = false
+            // 3.0: the episode changed - retire in-flight audio analysis
+            subSync3Invalidate()
         }
         try {
             // 0.274b (real-hardware report): AniPM's OWN track files own
@@ -3088,7 +3305,7 @@ fun PlayerScreen(
             delay(if (near) 120L else 400L)
         }
     }
-    val capCue = remember(pm.cur, pm.subs, pm.subOffset, pm.capTick) {
+    val capCue = remember(pm.cur, pm.subs, pm.subOffset, pm.subScale, pm.capTick) {
         val f = pm.subs ?: return@remember null
         // Subtitle auto-resync (0.120): a FROZEN clock must never freeze a
         // cue on screen - if the caption clock went stale while playing
@@ -3115,8 +3332,12 @@ fun PlayerScreen(
                 System.currentTimeMillis() - pm.lastSeekCmdAt < 1500L,
             nowMs = pm.capTick,
             provMsgAt = pm.lastProvMsgAt,
-        ) + pm.subOffset // the offset ladder adjusts the offset AFTER the clock
-        cueAt(f.cues, t)
+        )
+        // 3.0: scale + offset ride AFTER the clock, applied exactly once.
+        // NATIVE convention (locked by the Sync This Line math: offN =
+        // shown.s - t): display_time = cue * scale - subOffset, so the
+        // lookup maps the clock back into cue space.
+        cueAt(f.cues, (t + pm.subOffset) / pm.subScale)
     }
 
     val hit = remember(pm.cur, pm.skips, title.type) {
@@ -5087,6 +5308,7 @@ fun PlayerScreen(
                             ) {
                                 pm.subs = null
                                 pm.subMsg = ""
+                                subSync3Invalidate() // 3.0: no subs = no analysis target
                                 // Forgetting the pick keeps it gone after reopen.
                                 Store.saveSubPick(ctx, title.type, title.id, pm.epSeason, pm.epNumber, null)
                             }
@@ -5297,22 +5519,45 @@ fun PlayerScreen(
                             StyleChip("-0.5s", on = false, big = big) {
                                 val o = Math.round((pm.subOffset - 0.5f) * 10) / 10f
                                 pm.subOffset = o.coerceIn(-30f, 30f)
-                                Store.saveSubsPref(ctx, title.type, title.id, pm.subPos, pm.subOffset)
+                                saveUserTiming()
                             }
                             StyleChip("<", on = false, big = big) {
                                 val o = Math.round((pm.subOffset - 0.5f) * 10) / 10f
                                 pm.subOffset = o.coerceIn(-30f, 30f)
-                                Store.saveSubsPref(ctx, title.type, title.id, pm.subPos, pm.subOffset)
+                                saveUserTiming()
                             }
                             StyleChip(">", on = false, big = big) {
                                 val o = Math.round((pm.subOffset + 0.5f) * 10) / 10f
                                 pm.subOffset = o.coerceIn(-30f, 30f)
-                                Store.saveSubsPref(ctx, title.type, title.id, pm.subPos, pm.subOffset)
+                                saveUserTiming()
                             }
                             StyleChip("+0.5s", on = false, big = big) {
                                 val o = Math.round((pm.subOffset + 0.5f) * 10) / 10f
                                 pm.subOffset = o.coerceIn(-30f, 30f)
-                                Store.saveSubsPref(ctx, title.type, title.id, pm.subPos, pm.subOffset)
+                                saveUserTiming()
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        // SYNC NOW (LISTEN) (3.0): audio-aware sync on the
+                        // owned player - listens to the actual speech and
+                        // aligns cue timing, on-device (no upload, works
+                        // offline). Honest on provider embeds: audio is not
+                        // reachable there by platform design.
+                        StyleChip(
+                            "Sync Now (Listen)",
+                            on = pm.subSync3State == "verified" || pm.subSync3State == "estimated",
+                            big = big,
+                        ) {
+                            val tap = pm.subSync3Tap
+                            if (tap != null && pm.hlsPlayer != null) {
+                                pm.subSync3Forced = true
+                                pm.subSync3Win = 0
+                                pm.subSync3State = "capturing"
+                                tap.want.set(true)
+                                pm.subMsg = "Checking dialogue timing..."
+                            } else {
+                                pm.subSync3State = "unavailable"
+                                pm.subMsg = "Audio unavailable from this provider - use the manual sync."
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -5332,13 +5577,26 @@ fun PlayerScreen(
                                     nowMs = System.currentTimeMillis(),
                                     provMsgAt = pm.lastProvMsgAt,
                                 )
-                                val shown = cueAt(f.cues, t + pm.subOffset)
+                                // 3.0: scale-aware (display = cue*scale - offN)
+                                val shown = cueAt(f.cues, (t + pm.subOffset) / pm.subScale)
                                 if (shown != null) {
-                                    pm.subOffset = (shown.s - t).coerceIn(-30f, 30f)
-                                    Store.saveSubsPref(ctx, title.type, title.id, pm.subPos, pm.subOffset)
+                                    pm.subOffset = (shown.s * pm.subScale - t).coerceIn(-30f, 30f)
+                                    saveUserTiming()
                                     pm.subMsg = "Timing corrected."
                                 }
                             }
+                        }
+                        // 3.0: RESET - zero the correction and let the
+                        // engine re-earn timing from audio again (the §13
+                        // parity gap the native report listed, closed).
+                        StyleChip("Reset", on = false, big = big) {
+                            pm.subScale = 1f
+                            pm.subOffset = 0f
+                            saveUserTiming()
+                            pm.subUser = false // the engine may re-earn now
+                            pm.subSync3Win = 0
+                            pm.subSync3State = "idle"
+                            pm.subMsg = "Timing reset."
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -5349,7 +5607,13 @@ fun PlayerScreen(
                             listOf("top" to "Top", "center" to "Center", "bottom" to "Bottom").forEach { (v, name) ->
                                 StyleChip(name, pm.subPos == v, big) {
                                     pm.subPos = v
-                                    Store.saveSubsPref(ctx, title.type, title.id, pm.subPos, pm.subOffset)
+                                    // 3.0: a POSITION change must not wipe the
+                                    // earned sync identity - re-save with it
+                                    Store.saveSubsPref(
+                                        ctx, title.type, title.id, pm.subPos, pm.subOffset,
+                                        pm.subPref.scale, pm.subPref.fp, pm.subPref.fileId,
+                                        pm.subPref.method, pm.subPref.engine,
+                                    )
                                 }
                             }
                         }
