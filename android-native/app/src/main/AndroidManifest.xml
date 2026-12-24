@@ -9,6 +9,12 @@
          ever starts AFTER the platform's own consent dialog -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- AudioPlaybackCapture (API 29+): lets the subtitle engine HEAR what a
+         provider WebView is playing. It is the only lawful way to reach embed
+         audio on Android, it runs entirely on-device, and it is only started
+         after explicit MediaProjection consent. Nothing is recorded or stored:
+         PCM is consumed by the analyzer and released. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Phone AND Android TV: neither touchscreen nor leanback is required -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
