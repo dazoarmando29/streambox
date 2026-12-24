@@ -1535,7 +1535,7 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
     ? qaRead(path.join(ROOT, "android-native/app/src/main/java/com/streambox/nativeapp/ui/App.kt")) : "";
   if (!psP || !subP || !hsP2 || !appP2) bad("Player/Subs/Home/App missing - stutter and nav rules cannot be verified");
   else if (/private fun BarTimeline\(/.test(psP) &&
-           /cueAt\(f\.cues, t\)/.test(psP) &&
+           /cueAt\(f\.cues, \(t \+ subOffset\) \/ subScale\)/.test(psP) &&
            /cues\.sortedBy \{ it\.s \}/.test(psP) &&
            /fun cueAt\(cues: List<Cue>, t: Float\)/.test(subP) &&
            /suspend fun warmFeedCaches\(/.test(hsP2) &&
@@ -2089,7 +2089,7 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
     const subs = /lastRepPos = at/.test(psS93) &&
       /capTick = System\.currentTimeMillis\(\)/.test(psS93) &&
       /capTick - curAt > 3000L/.test(psS93) &&
-      /cueAt\(f\.cues, t\)/.test(psS93);
+      /cueAt\(f\.cues, \(t \+ subOffset\) \/ subScale\)/.test(psS93);
     // audio focus + route changes reach the L2 nudge (API-guarded, session-scoped)
     const focus = /ACTION_AUDIO_BECOMING_NOISY/.test(sg) &&
       /requestAudioFocus/.test(sg) &&
@@ -2208,8 +2208,9 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
       /paused = !playing/.test(psCk) &&
       /seeking = scrub >= 0f \|\| pendingSeek >= 0f/.test(psCk);
     const wired = /capClock\.now\(/.test(psCk) &&
-      /\) \+ subOffset/.test(psCk) && // the offset ladder stays AFTER the clock
-      /cueAt\(f\.cues, t\)/.test(psCk);
+      // the offset ladder stays AFTER the clock (3.0: scale + offset map the
+      // clock into cue space exactly once - never baked into the estimator)
+      /cueAt\(f\.cues, \(t \+ subOffset\) \/ subScale\)/.test(psCk);
     if (rateAware && measured && freeze && noYank && snap && truth && wired)
       ok("subtitle clock estimator v5: measured speed wins over claims, evidence-based stall freeze, message-gated correction, snap on seeks, bounded backward heal");
     else bad("the caption clock must be the v4 staleness-aware estimator (measured rate wins with plausible-sample guards + fast adoption, evidence-based stall freeze that never false-freezes sparse-but-healthy providers, message-gated capped-lag correction, jump snap with speed re-measure, paused/seeking truth, monotonic while playing) wired with the provider pulse + the offset added AFTER the clock (0.220)");
@@ -2240,11 +2241,14 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
     catch (e) { return ""; }
   };
   const ps = rd("android-native/app/src/main/java/com/streambox/nativeapp/ui/PlayerScreen.kt");
-  const sync = /Sync This Line/.test(ps) && /shown\.s - t/.test(ps) &&
-    /saveSubsPref\(ctx, title\.type, title\.id, pm\.subPos, pm\.subOffset\)/.test(ps);
+  // 3.0: Sync This Line is scale-aware and its save marks the timing as
+  // user-earned (manual outranks automatic) AND persists per title
+  const sync = /Sync This Line/.test(ps) && /shown\.s \* pm\.subScale - t/.test(ps) &&
+    /saveUserTiming\(\)/.test(ps) && /pm\.subUser = true/.test(ps) &&
+    /Store\.saveSubsPref\(ctx, title\.type, title\.id, pm\.subPos, pm\.subOffset, pm\.subScale/.test(ps);
   if (sync)
-    ok("one-tap 'Sync This Line' aligns a constant lead/lag to the spoken line and remembers it per title");
-  else bad("the timing panel must offer Sync This Line (cue-start vs clock) persisted per title");
+    ok("one-tap 'Sync This Line' aligns a constant lead/lag to the spoken line and remembers it per title (user-earned, scale-aware)");
+  else bad("the timing panel must offer Sync This Line (cue-start vs clock) persisted per title with the manual-ownership flag and the identity-stamped save");
 }
 
 /* ---------- 98. Watch Party protocol parity (session, readiness, gate) ---------- */
