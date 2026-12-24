@@ -181,6 +181,31 @@ New QA lock 185 now pins the **4.0 contract** as well as the 3.0 one: SubAlign4 
 
 **Honest test limitations (§18):** the fixtures are synthetic real-speech (Windows SAPI) plus derived CAM noise — controlled and reproducible, but **not** full-length natural film material. Tears of Steel / Sintel (Blender Foundation, CC-BY) fixtures with independent ground-truth annotations are the correct next step and are **NOT** claimed here. Full-length film fixtures, whispered dialogue, overlapping speakers and accent variety remain **NOT TESTED**.
 
+## 13b. Synchronization latency (§13) and time to first valid correction (§20)
+
+| Path | Time to first correction | Notes |
+|---|---|---|
+| **Reference alignment (new)** | **< 100 ms** | no audio capture needed at all — the cue-train solve over a 2-hour file is one FFT of 262144 points |
+| Manual "Sync This Line" | **instant** | one tap, persists per release fingerprint |
+| Audio path (3.0 DSP) | **45–120 s of playback** | unchanged — that is how long real evidence takes |
+| Audio path + ASR dialogue verify | **+ a few seconds per 30 s window** | after the model is loaded (one-time download) |
+
+Engine 4.0 removes the "it looks broken during the first minutes" problem for the
+**majority** case (opaque providers): reference alignment and manual anchors give an
+immediate, measured correction instead of making the user wait for audio that will
+never arrive. Where audio *is* reachable, the 45–120 s windows are kept **on purpose** —
+15–30 s windows were measured spurious on real speech and are refused rather than
+guessed. Speed is not bought with reliability (§13's explicit constraint).
+
+The adaptive ladder (45 → 90 → 120 s), single-flight analysis, token-guarded invalidation,
+drift re-checks every 300 s and the bounded ~105 s capture ring are unchanged from 3.0.
+
+### Coverage vs refusals (§20: "a refused synchronization must not be counted as a success")
+
+On the new 95-assertion suite the forced-error scenarios are asserted as refusals and the
+correct-timing scenarios as corrections — reported as **separate assertion groups**, never
+summed into a single "pass" number that would blur a refusal into a success.
+
 ## 14. Diagnostics (§14) — **VERIFIED PASS**
 
 The Subtitle Diagnostics panel now reports real values only: provider, player type (owned vs iframe), media timestamp, clock source, **audio access / capture / sample count / signal level / silence seen**, subtitle file + language, detected audio language, sync mode + manual-override state, active method, **evidence category**, offset/scale, detected drift, active segment, anchor count, residual error, ASR support + model status + device, last recognized dialogue, last matched subtitle text, last successful sync, **last rejection reason**, cached-correction state, and the deployed engine/build version. A banner states plainly whether audio is reachable on this platform.
