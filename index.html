@@ -1872,7 +1872,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 267; // bump every release alongside version.txt
+  const BUILD_NUM = 268; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -2885,7 +2885,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
         <div class="flex flex-wrap items-center gap-2 mt-2">
           <button onclick="subSyncUndo()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Undo</button>
           <button onclick="subRememberMatch()" title="Store this timing for this exact release" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Remember Correction</button>
-          <button onclick="document.getElementById('subRefInput').click()" title="Align this subtitle to a correctly timed file (same language)" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Align to Reference File</button>
+          <button onclick="document.getElementById('subRefInput').click()" title="Align this subtitle to a correctly timed file. Works across languages - the alignment uses the rhythm of dialogue, not the words." class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Align to Reference File</button>
           <button onclick="subFindBetter()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Find Better Match</button>
           <button onclick="subResync()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Resync</button>
           <button onclick="subSyncReset()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Reset</button>
@@ -2893,9 +2893,29 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
           <button onclick="subDialogueProbe()" title="Optional dialogue check: only on owned media and only with your configured speech service" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Dialogue Sync</button>
         </div>
         <input type="file" id="subRefInput" accept=".srt,.vtt,.txt,.ass,.ssa" class="hidden" onchange="subRefAlign(this)">
-        <details class="mt-3">
-          <summary class="text-[11px] text-gray-500 cursor-pointer select-none">Diagnostics (real values only)</summary>
+        <p class="text-xs text-gray-400 font-bold mt-5 mb-2">SYNC MODE</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="sub4Mode" onchange="sub4SetMode(this.value)" class="px-3 h-9 rounded-full bg-white/10 border border-white/20 text-xs font-bold">
+            <option value="auto">Automatic</option>
+            <option value="manual">Manual</option>
+            <option value="auto-manual">Automatic with Manual Adjustment</option>
+          </select>
+          <button onclick="sub4ForceResync()" title="Launch a NEW synchronization attempt using the active source and subtitle file" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Force Re-Sync</button>
+          <button onclick="sub4ClearCache()" title="Forget the correction saved for this title" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Clear Cached Correction</button>
+          <button onclick="sub4ResetManual()" title="Remove your manual adjustment so automatic sync can improve the timing again" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Reset Manual Adjustment</button>
+        </div>
+        <p class="text-xs text-gray-400 font-bold mt-5 mb-2">ADVANCED DIALOGUE SYNC</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="sub4AdvancedSync()" title="Optional: download a local speech-recognition model once, then match spoken words against subtitle text. Processed entirely on this device - no upload." class="px-3 h-9 rounded-full bg-teal-500 hover:bg-teal-300 text-xs font-bold text-[#0B111E]">Advanced Dialogue Sync</button>
+          <button onclick="sub4GenerateCaptions()" title="Generate AI-Generated Captions from recognized speech (clearly labelled)" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Generate AI Captions</button>
+          <button onclick="sub4AsrRelease()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Release Model</button>
+          <button onclick="sub4AsrClear()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Delete Downloaded Model</button>
+        </div>
+        <div id="sub4AsrStatus" class="mt-2 text-[11px] text-gray-400">Speech model not loaded (optional - ordinary playback never downloads it).</div>
+        <details class="mt-3" open>
+          <summary class="text-[11px] text-gray-500 cursor-pointer select-none">Subtitle Diagnostics (real values only)</summary>
           <div id="subDiag" class="mt-2 text-[11px] text-gray-400 space-y-0.5"></div>
+          <button onclick="sub4CopyDiagnostics()" class="mt-2 px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Copy Diagnostics</button>
         </details>
       </div>
       <p class="text-xs text-gray-400 font-bold mt-5 mb-2">APPEARANCE</p>
@@ -11738,35 +11758,19 @@ function subStatus(msg){
 function subSyncPaint(){
   try {
     const chip = document.getElementById("subSyncChip");
-    const diag = document.getElementById("subDiag");
     if (!chip || typeof SUB === "undefined") return;
     const s = SUB.sync;
     const known = s.verifiedBy && s.verifiedBy !== "none";
-    chip.textContent = s.label || "Timing Unverified";
+    // §15: the chip names the EVIDENCE CATEGORY. Speech-TIMING evidence is
+    // never displayed as "Dialogue Verified", and VAD-only correlation is
+    // never displayed as verification of any kind.
+    chip.textContent = (typeof sub4ChipLabel === "function") ? sub4ChipLabel(s) : (s.label || "Timing Unverified");
     chip.className = "px-2.5 py-1 rounded-full text-[11px] font-bold border "
       + (known ? "bg-teal-500/15 border-teal-400/40 text-teal-200" : "bg-white/10 border-white/15 text-gray-200");
-    if (diag) {
-      const segs = (s.segments || []).length;
-      const anchorN = (s.anchors || []).length;
-      let residual = null;
-      if (anchorN >= 2) {
-        // measured: worst anchor disagreement with the current fit (seconds)
-        const errs = s.anchors.map((a) => Math.abs(subMapCore(a.cue) - a.wall));
-        residual = Math.max.apply(null, errs);
-      }
-      const kv = (k, v) => "<div><b style='color:#9BA8BA'>" + k + ":</b> " + v + "</div>";
-      diag.innerHTML =
-        kv("Applied offset", (s.offset >= 0 ? "+" : "") + s.offset.toFixed(3) + "s")
-        + kv("Applied scale", s.scale.toFixed(6) + (s.scale === 1 ? " (none)" : ""))
-        + kv("Segments", segs ? segs + " piecewise" : "none")
-        + kv("Anchors", anchorN + (anchorN ? " (last " + (s.anchors[anchorN - 1].cue | 0) + "s)" : ""))
-        + kv("Verification", s.verifiedBy || "none")
-        + kv("Residual error", residual == null ? "Unknown (need 2+ anchors)" : residual.toFixed(3) + "s")
-        + kv("Audio engine", (typeof SUBSYNC3 !== "undefined" && SUBSYNC3.state !== "idle")
-          ? ("v" + SUBSYNC3.engineVersion + " / " + SUBSYNC3.state + (SUBSYNC3.lastResult ? " / conf " + (SUBSYNC3.lastResult.confidence || 0).toFixed(2) + " / " + (SUBSYNC3.lastResult.variant || "?") + " variant" : ""))
-          : "not active")
-        + kv("Clock source", "monotonic media estimator v5");
-    }
+    // §14: the diagnostics panel renders the full real state
+    if (typeof sub4PaintDiagnostics === "function") sub4PaintDiagnostics();
+    const sel = document.getElementById("sub4Mode");
+    if (sel && typeof SUB4 !== "undefined" && sel.value !== SUB4.mode) sel.value = SUB4.mode;
   } catch(e){}
 }
 /* Caption style (house rule: 12-26sp / white-yellow-cyan / bg None-Semi-Solid
@@ -12091,8 +12095,19 @@ function paintCaps(force){
       if (cues[mid].s <= t) { idx = mid; lo = mid + 1; } else hi = mid - 1;
     }
     const act = [];
+    // §9: cues the reference proves are NOT in the movie are suppressed at
+    // LOOKUP time. The cue list itself is never modified.
+    const supRanges = (typeof SUB !== "undefined" && SUB.sync && SUB.sync.suppressed) ? SUB.sync.suppressed : null;
+    let supIdx = null;
+    if (supRanges && supRanges.length) {
+      supIdx = new Set();
+      for (const rg of supRanges) {
+        for (let q = rg[0]; q <= rg[rg.length - 1]; q++) supIdx.add(q);
+      }
+    }
     for (let i = idx, steps = 0; i >= 0 && act.length < 8 && steps < 32; i--, steps++) {
       const c = cues[i];
+      if (supIdx && supIdx.has(i)) continue;
       if (t >= c.s && t <= c.e) act.push(c);
     }
     // render every active cue (overlapping dialogue / multiple speakers are
@@ -17948,10 +17963,15 @@ function subSyncUndo(){
     subSyncSave();
   } catch(e){}
 }
-/* Reference alignment (2.0): align THIS subtitle to a correctly timed file
-   of the same language. Same-language text matching only (subFuzzyMatch);
-   the reference's cue times become the anchors. The original file is never
-   modified - the correction rides at lookup time like every other fix. */
+/* Reference alignment. Engine 4.0 aligns by the RHYTHM of cues (SubAlign4
+   cue-train correlation), which is:
+     - cross-language by construction (no text comparison needed), so an
+       English reference can correctly time Filipino/Japanese cues
+     - global (5s..600s+ offsets) and drift-aware
+     - able to detect different cuts and mark unmatched scenes
+   The 2.0 same-language text matching is kept as a fallback. The original
+   file is never modified - the correction rides at lookup time like every
+   other fix, and is applied exactly once. */
 function subRefAlign(input){
   const f = input.files && input.files[0];
   if (!f) return;
@@ -17961,7 +17981,16 @@ function subRefAlign(input){
     try {
       const ref = parseSubs(decodeSubBytes(rd.result));
       if (ref.length < 2) { subStatus("Couldn't read that reference file."); return; }
-      // match REFERENCE cues to OUR cues by text (same-language evidence)
+
+      /* ---- Engine 4.0 primary: cue-train alignment (works across languages) ---- */
+      const r = (typeof sub4AlignToReference === "function") ? sub4AlignToReference(ref, {}) : null;
+      if (r && r.ok) return;
+      // Not accepted yet: fall through to the same-language text path below.
+      // If that also fails we report the STRONGEST reason we have (the 4.0
+      // refusal), never a vague one.
+      const whyNote = (r && r.why && r.why !== "subalign4-missing") ? r.why.replace(/-/g, " ") : null;
+
+      /* ---- 2.0 fallback: same-language text matching ---- */
       const pairs = [];
       for (let i = 0; i < ref.length && pairs.length < 40; i++) {
         let best = 0, bestJ = -1;
@@ -17972,7 +18001,9 @@ function subRefAlign(input){
         if (best >= 0.82 && bestJ >= 0) pairs.push({ cue: subFile.cues[bestJ].s, wall: ref[i].s, score: best });
       }
       if (pairs.length < 2) {
-        subStatus("Not enough matching lines to align - is the reference the same language?");
+        subStatus(whyNote
+          ? "That reference could not be matched to this subtitle (" + whyNote + "). Is it the same title and cut?"
+          : "Not enough matching lines to align - is the reference the same language?");
         return;
       }
       subUndoPush();
@@ -17989,13 +18020,19 @@ function subRefAlign(input){
       SUB.sync.offset = A.wall - A.cue * scale;
       SUB.sync.anchors = pairs.slice(-4).map((p) => ({ cue: p.cue, wall: p.wall }));
       SUB.sync.verifiedBy = "reference";
-      // honest label: reference-aligned is NOT audio-verified
+      SUB.sync.method = "reference-text";
+      // honest label: reference-aligned is NOT dialogue-verified
       const errs = pairs.map((p) => Math.abs(p.cue * scale + SUB.sync.offset - p.wall));
       const worst = Math.max.apply(null, errs);
-      SUB.sync.label = "Reference Aligned (max residual " + worst.toFixed(2) + "s)";
+      try {
+        const _A = (typeof SubAlign4 !== "undefined") ? SubAlign4 : null;
+        if (_A) SUB.sync.evidenceKind = _A.EVIDENCE.REFERENCE;
+      } catch(e){}
+      SUB.sync.label = "Reference Verified (text-matched, max residual " + worst.toFixed(2) + "s)";
       try { paintCaps(true); } catch(e){}
       subStatus("Aligned to your reference - " + pairs.length + " matched lines.");
       subSyncSave();
+      subSyncPaint();
     } catch(e){ subStatus("Couldn't align to that file."); }
   };
   rd.readAsArrayBuffer(f);
@@ -18160,8 +18197,8 @@ function subSyncRestore(){
   SUB.sync.anchors = m.anchors || [];
   SUB.sync.fp = m.fp;
   SUB.sync.label = m.verifiedBy === "user" ? "Previously Confirmed"
-    : m.verifiedBy === "audio-verified" ? "Audio Verified (remembered)"
-    : m.verifiedBy === "audio-estimated" ? "Speech Timing Estimated (remembered)"
+    : m.verifiedBy === "audio-verified" ? "Speech Timing Verified (remembered)"
+    : m.verifiedBy === "audio-estimated" ? "Speech Timing (estimated, remembered)"
     : "Timing corrected (remembered)";
   return true;
 }
@@ -18316,7 +18353,9 @@ async function subResync(){
 const SUBSYNC3 = {
   engineVersion: 3,
   minConfidence: 0.55,     // below: refuse (keep previous state)
-  verifyConfidence: 0.70,  // >=: "Audio Verified"; between: "Speech Timing Estimated"
+  verifyConfidence: 0.70,  // >=: "Speech Timing Verified"; below: "Speech Timing (estimated)"
+                           // NOTE (4.0): this is SPEECH-TIMING evidence only. It is never
+                           // labelled dialogue verification - that needs matched words.
   windowPlan: [45, 90, 120],// adaptive windows; 15/22/30s windows measured too
                          // ambiguous on real-speech benchmarks (see
                          // SMART-SUBTITLE-ENGINE-3.0-BENCHMARK.md) - the plan
@@ -18554,7 +18593,7 @@ function subSync3Apply(r){
           SUB.sync.scale = scale;
           SUB.sync.offset = A.wall - A.cue * scale;
           SUB.sync.anchors = SUB.sync.anchors.filter((a) => !a.audio).concat(audioAnchors.slice(-4));
-          SUB.sync.label = verified ? "Audio Verified (drift corrected)" : "Speech Timing Estimated (drift)";
+          SUB.sync.label = verified ? "Speech Timing Verified (drift corrected)" : "Speech Timing (estimated, drift)";
           subSync3Log("Correcting subtitle drift...");
         }
       } else if (prev && Math.abs(r.offset - prev.offset) > 0.5) {
@@ -18562,22 +18601,32 @@ function subSync3Apply(r){
         SUB.sync.scale = 1;
         SUB.sync.offset = r.offset;
         SUB.sync.anchors = SUB.sync.anchors.filter((a) => !a.audio).concat([{ cue: mid - r.offset, wall: mid, audio: true }]);
-        SUB.sync.label = verified ? "Audio Verified (offset " + (r.offset >= 0 ? "+" : "") + r.offset.toFixed(3) + "s)" : "Speech Timing Estimated (offset)";
+        SUB.sync.label = verified ? "Speech Timing Verified (offset " + (r.offset >= 0 ? "+" : "") + r.offset.toFixed(3) + "s)" : "Speech Timing (estimated, offset)";
       } else {
         // single effectively-constant measurement: refresh the constant
         SUB.sync.scale = 1;
         SUB.sync.offset = r.offset;
         SUB.sync.anchors = SUB.sync.anchors.filter((a) => !a.audio).concat([{ cue: mid - r.offset, wall: mid, audio: true }]);
-        SUB.sync.label = verified ? "Audio Verified (offset " + (r.offset >= 0 ? "+" : "") + r.offset.toFixed(3) + "s)" : "Speech Timing Estimated (offset)";
+        SUB.sync.label = verified ? "Speech Timing Verified (offset " + (r.offset >= 0 ? "+" : "") + r.offset.toFixed(3) + "s)" : "Speech Timing (estimated, offset)";
       }
     } else {
       SUB.sync.scale = 1;
       SUB.sync.offset = r.offset;
       SUB.sync.anchors = SUB.sync.anchors.filter((a) => !a.audio).concat([{ cue: mid - r.offset, wall: mid, audio: true }]);
-      SUB.sync.label = verified ? "Audio Verified (offset " + (r.offset >= 0 ? "+" : "") + r.offset.toFixed(3) + "s)" : "Speech Timing Estimated (offset)";
+      SUB.sync.label = verified ? "Speech Timing Verified (offset " + (r.offset >= 0 ? "+" : "") + r.offset.toFixed(3) + "s)" : "Speech Timing (estimated, offset)";
     }
     SUB.sync.verifiedBy = verified ? "audio-verified" : "audio-estimated";
     SUB.sync.evidence = r.confidence;
+    // §15: VAD + cross-correlation is SPEECH-TIMING evidence. It is never
+    // labelled dialogue verification - that needs the spoken words.
+    try {
+      const _A = (typeof SubAlign4 !== "undefined") ? SubAlign4 : null;
+      if (_A) SUB.sync.evidenceKind = verified ? _A.EVIDENCE.TIMING : _A.EVIDENCE.TIMING_EST;
+    } catch(e){}
+    try { if (typeof SUB4 !== "undefined") SUB4.lastSuccessAt = Date.now(); } catch(e){}
+    // Level 2: if a speech model is loaded, verify the WORDS against the cues
+    // and upgrade the evidence from timing to dialogue. Never downgrades.
+    try { if (typeof sub4VerifyDialogue === "function") sub4VerifyDialogue(r); } catch(e){}
     SUBSYNC3.state = verified ? "verified" : "estimated";
     SUBSYNC3.windowsDone = 0; // drift monitor uses short windows from here
     SUBSYNC3.nextCheckAt = r.t0 + r.dur + SUBSYNC3.recheckEvery;
@@ -18649,6 +18698,446 @@ function subSyncAudioStatus(){ return SUBSYNC3.state; } // diag hook
   } catch(e){}
 })();
 /* ================== end Smart Subtitle Engine ================== */
+</script>
+<script src="subalign4.js"></script>
+<script src="subsync-asr.js"></script>
+<script>
+/* ================== Engine 4.0: dialogue evidence + global alignment =============
+   WHY THIS EXISTS (see ENGINE-4.0-ROOT-CAUSE.md): Engine 3.0's audio path is
+   only reachable on the owned <video> shell, and in production every provider
+   is a cross-origin iframe — so 3.0 never runs during real playback. Engine
+   4.0 therefore adds the layers that work WITHOUT audio, and upgrades the
+   layers that only work WITH it:
+
+     A. Reference / cue-train alignment (SubAlign4) — aligns the displayed
+        subtitle to a correctly-timed reference by WHEN dialogue happens.
+        Cross-language by construction. Global search handles 5s..600s+
+        offsets; drift and piecewise mapping handle different cuts.
+     B. Dialogue evidence (SubASR + SubAlign4) — real speech recognition
+        matched against subtitle TEXT, so "verified" means the WORDS agree,
+        not merely that speech activity lines up.
+     C. Honest evidence taxonomy (§15) and a real Subtitle Diagnostics panel
+        (§14) with Copy Diagnostics, so a bad session becomes data.
+
+   House rules unchanged: cues immutable, transform applied exactly once,
+   manual outranks automatic unless the user picks a mode that says otherwise,
+   and a refusal is never reported as a success. */
+const SUB4 = {
+  engineVersion: 4,
+  mode: "auto",          // "auto" | "manual" | "auto-manual"
+  lastReject: null,
+  lastSuccessAt: null,
+  lastAsrText: null,
+  lastMatchedText: null,
+  audioLevel: 0,
+  samples: 0,
+  captureSec: 0,
+  asrEnabled: false,
+  asrModelKey: "tiny-en",
+  diagLog: []
+};
+function sub4A(){ try { return (typeof SubAlign4 !== "undefined" && SubAlign4) ? SubAlign4 : null; } catch(e){ return null; } }
+function sub4Asr(){ try { return (typeof SUBASR !== "undefined" && SUBASR) ? SUBASR : null; } catch(e){ return null; } }
+
+/* ---- §15 evidence taxonomy: the ONLY labels we ever emit ---------------- */
+function sub4Evidence(kind, note){
+  const A = sub4A();
+  if (!A) return;
+  SUB.sync.evidenceKind = kind;
+  const base = A.evidenceLabel(kind);
+  SUB.sync.label = note ? (base + " (" + note + ")") : base;
+}
+/* The chip text: an evidence category plus its measured note. Falls back to
+   the legacy label for anything the taxonomy does not cover. */
+function sub4ChipLabel(s){
+  const A = sub4A();
+  if (!A || !s || !s.evidenceKind) return (s && s.label) || "Timing Unverified";
+  const base = A.evidenceLabel(s.evidenceKind);
+  const li = (s.label || "").indexOf("(");
+  return li > 0 ? base + " " + s.label.slice(li) : base;
+}
+
+/* ---- §14 diagnostics: real values only, never invented ----------------- */
+function sub4Diagnostics(){
+  const A = sub4A();
+  const s = (typeof SUB !== "undefined") ? SUB.sync : {};
+  const t = (typeof SUBSYNC3 !== "undefined") ? SUBSYNC3 : null;
+  const f = (typeof subFile !== "undefined") ? subFile : null;
+  const owned = (() => {
+    try {
+      const v = document.getElementById("hlsVideo");
+      return !!(v && v.currentSrc && !v.error);
+    } catch(e){ return false; }
+  })();
+  const asr = sub4Asr() ? sub4Asr().status() : null;
+  const cap = sub4Asr() ? sub4Asr().capability() : null;
+
+  // active segment of the piecewise map
+  let segInfo = "none";
+  try {
+    const segs = s.segments || [];
+    if (segs.length) {
+      const now = capNow();
+      let seg = segs[0];
+      for (const g of segs) if (now >= g.from) seg = g;
+      segInfo = seg.from.toFixed(0) + "s.." + (seg.to || "?") + "s (x" + seg.scale.toFixed(5) + ")";
+    }
+  } catch(e){}
+
+  let drift = 0;
+  try {
+    const segs = s.segments || [];
+    if (segs.length >= 2) drift = segs[segs.length - 1].offset - segs[0].offset;
+    else if (s.scale && s.scale !== 1) drift = (s.scale - 1) * (capNow() || 0);
+  } catch(e){}
+
+  const cached = (() => {
+    try {
+      const k = "sb_sync_" + subStorageKey();
+      const raw = localStorage.getItem(k);
+      return raw ? "present" : "none";
+    } catch(e){ return "unknown"; }
+  })();
+
+  return {
+    // --- environment
+    "Engine version": "4.0 (web) / build " + (typeof BUILD_NUM !== "undefined" ? BUILD_NUM : "?"),
+    "Deployed engine": A ? "SubAlign4 loaded" : "SubAlign4 MISSING",
+    "Timestamp": new Date().toISOString(),
+    // --- playback
+    "Active provider": (typeof mirror !== "undefined" ? mirror : "?") + (typeof watchState !== "undefined" && watchState ? " (" + watchState.type + " " + watchState.id + ")" : ""),
+    "Player type": owned ? "owned <video> (audio reachable)" : "cross-origin iframe (audio NOT reachable)",
+    "Media timestamp": (function(){ try { return capNow().toFixed(3) + "s"; } catch(e){ return "unavailable"; } })(),
+    "Clock source": "monotonic media estimator v5 (provider postMessage pulses)",
+    // --- audio
+    "Audio access": owned ? "reachable (MediaElementSource)" : "UNREACHABLE - provider iframe is cross-origin",
+    "Audio capture": t ? (t.tap ? "tapping" : "not started") : "not started",
+    "Audio samples": t ? (t.blocks ? t.blocks.length + " blocks / " + (t.blocksSec || 0).toFixed(1) + "s" : "0") : "0",
+    "Audio signal level": t && t.lastLevel != null ? t.lastLevel.toFixed(5) : (SUB4.audioLevel ? SUB4.audioLevel.toFixed(5) : "unknown"),
+    "Silence seen": t ? (t.zeroSeenSec || 0).toFixed(1) + "s" : "0s",
+    "Audio engine state": t ? t.state : "not active",
+    // --- subtitles
+    "Subtitle file": f ? ((f.name || "unnamed") + " / " + ((f.cues && f.cues.length) || 0) + " cues") : "none",
+    "Subtitle language": (f && f.lang) || "unknown",
+    "Detected audio language": (lastDetectedLang() || "not detected"),
+    // --- sync
+    "Sync mode": SUB4.mode + (s.verifiedBy === "user" ? " (manual override active)" : ""),
+    "Active sync method": (s.method || (s.evidenceKind ? s.evidenceKind : "none")),
+    "Evidence": A ? A.evidenceLabel(s.evidenceKind || "") : (s.label || "unknown"),
+    "Verified by": s.verifiedBy || "none",
+    "Timing correction": "offset " + (s.offset >= 0 ? "+" : "") + (s.offset || 0).toFixed(3) + "s / scale " + (s.scale || 1).toFixed(6),
+    "Detected drift": drift ? drift.toFixed(3) + "s across the file" : "none",
+    "Alignment segment": segInfo,
+    "Verified anchors": ((s.anchors || []).length) + "",
+    "Residual error": (function(){
+      const an = s.anchors || [];
+      if (an.length < 2) return "unknown (need 2+ anchors)";
+      let worst = 0;
+      for (const a of an) worst = Math.max(worst, Math.abs(subMapCore(a.cue) - a.wall));
+      return worst.toFixed(3) + "s";
+    })(),
+    // --- ASR
+    "ASR supported": cap ? (cap.asrSupported ? "yes (" + (cap.webgpu ? "WebGPU" : "WASM") + ")" : "NO - " + cap.reason) : "unknown",
+    "ASR model status": asr ? (asr.state + (asr.modelId ? " / " + asr.modelId + " / " + (asr.device || "?") : "") + (asr.measuredBytes ? " / " + Math.round(asr.measuredBytes / 1e6) + "MB" : "")) : "not loaded",
+    "Last recognized dialogue": SUB4.lastAsrText ? ("\"" + SUB4.lastAsrText.slice(0, 90) + "\"") : "none",
+    "Last matched subtitle text": SUB4.lastMatchedText ? ("\"" + SUB4.lastMatchedText.slice(0, 90) + "\"") : "none",
+    // --- outcomes
+    "Last successful sync": SUB4.lastSuccessAt ? new Date(SUB4.lastSuccessAt).toISOString() : "never this session",
+    "Last rejection reason": SUB4.lastReject || "none",
+    "Cached correction": cached,
+    "Manual override": s.verifiedBy === "user" ? "YES (manual outranks automatic)" : "no"
+  };
+}
+function lastDetectedLang(){
+  try {
+    if (typeof SUBSYNC3 !== "undefined" && SUBSYNC3.lastResult && SUBSYNC3.lastResult.lang) return SUBSYNC3.lastResult.lang;
+  } catch(e){}
+  return null;
+}
+
+function sub4PaintDiagnostics(){
+  const host = document.getElementById("subDiag");
+  if (!host) return;
+  try {
+    const d = sub4Diagnostics();
+    const A = sub4A();
+    const kv = (k, v) => "<div><b style='color:#9BA8BA'>" + k + ":</b> " + String(v) + "</div>";
+    let html = "";
+    for (const k of Object.keys(d)) html += kv(k, d[k]);
+    // honest banner: what this platform can and cannot do
+    const owned = d["Player type"].indexOf("owned") === 0;
+    html += "<div style='margin-top:6px;padding:6px 8px;border-radius:8px;background:"
+      + (owned ? "rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35)" : "rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35)")
+      + "'>" + (owned
+        ? "Audio is reachable here. Automatic dialogue alignment can run."
+        : "This provider's audio cannot be reached by any web page (cross-origin iframe). Automatic audio/dialogue sync is UNSUPPORTED here - reference alignment, manual anchors and saved corrections still work.")
+      + "</div>";
+    host.innerHTML = html;
+    void A;
+  } catch(e){ host.innerHTML = "<div>diagnostics unavailable: " + String(e.message || e) + "</div>"; }
+}
+
+function sub4CopyDiagnostics(){
+  const d = sub4Diagnostics();
+  let text = "StreamBox Subtitle Diagnostics\n==============================\n";
+  for (const k of Object.keys(d)) text += k + ": " + d[k] + "\n";
+  const done = () => subStatus("Diagnostics copied - safe to paste (no credentials, no protected URLs).");
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+    } else fallbackCopy(text, done);
+  } catch(e){ fallbackCopy(text, done); }
+}
+function fallbackCopy(text, done){
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    done();
+  } catch(e){ subStatus("Copy failed - select the diagnostics text manually."); }
+}
+
+/* ---- §16 mode system: the user chooses who owns the timing ------------- */
+function sub4SetMode(m){
+  if (m !== "auto" && m !== "manual" && m !== "auto-manual") return;
+  SUB4.mode = m;
+  if (m === "auto") {
+    // release a stale manual override so automatic improvements can land again
+    if (SUB.sync.verifiedBy === "user") {
+      SUB.sync.verifiedBy = "none";
+      SUB.sync.label = "Timing Unverified";
+    }
+  }
+  try { paintCaps(true); } catch(e){}
+  subStatus(m === "auto" ? "Automatic sync owns the timing."
+    : m === "manual" ? "Manual sync owns the timing."
+    : "Automatic sync with manual adjustment.");
+  subSyncPaint();
+}
+function sub4ResetManual(){
+  subUndoPush();
+  SUB.sync.verifiedBy = "none";
+  SUB.sync.label = "Timing Unverified";
+  SUB.sync.offset = 0; SUB.sync.scale = 1; SUB.sync.segments = null;
+  try { paintCaps(true); } catch(e){}
+  subStatus("Manual adjustment cleared - automatic sync is free to run again.");
+  subSyncPaint();
+}
+function sub4ClearCache(){
+  try {
+    const k = "sb_sync_" + subStorageKey();
+    localStorage.removeItem(k);
+    SUB4.lastReject = "cache cleared by user";
+    subStatus("Cached correction cleared for this title.");
+    subSyncPaint();
+  } catch(e){ subStatus("Couldn't clear the cached correction."); }
+}
+function sub4ForceResync(){
+  // A REAL new attempt against the ACTIVE source and subtitle file - not a
+  // repaint of the last answer.
+  SUB4.lastReject = null;
+  subSync3Invalidate();
+  subStatus("Force re-sync: re-analyzing the active source and subtitle file...");
+  try {
+    if (typeof subSyncAudioNow === "function") subSyncAudioNow();
+    else subResync();
+  } catch(e){ subResync(); }
+  subSyncPaint();
+}
+
+/* ---- §8/§9 global + piecewise alignment to a reference track ----------- */
+/* Upgrade of the 2.0 same-language text matching: SubAlign4 aligns by the
+   RHYTHM of cues, so it works across languages and survives different cuts.
+   Text matching is retained as a cross-check when the languages match. */
+function sub4AlignToReference(refCues, opts){
+  const A = sub4A();
+  const o = opts || {};
+  if (!A) return { ok: false, why: "subalign4-missing" };
+  if (!subFile || !subFile.cues || subFile.cues.length < 6) return { ok: false, why: "too-few-cues" };
+  if (!refCues || refCues.length < 6) return { ok: false, why: "reference-too-few-cues" };
+
+  // Drift needs enough cues to fit a line. Short files still get a real,
+  // measured constant offset rather than a refusal.
+  let sol = A.solveLinear(subFile.cues, refCues, {});
+  if (!sol.ok) {
+    const off = A.findOffset(subFile.cues, refCues, { maxLagSec: 600 });
+    if (!off.ok) {
+      SUB4.lastReject = "reference alignment refused: " + (sol.why || off.why || "unknown");
+      return off;
+    }
+    sol = { ok: true, scale: 1, offset: off.offset, n: 1, residual: 0, anchors: [], via: off.via };
+  }
+  subUndoPush();
+  // house convention: corrected cue time = cue * scale + offset  (3.0 seam)
+  SUB.sync.scale = sol.scale;
+  SUB.sync.offset = sol.offset;
+  SUB.sync.segments = null;
+  SUB.sync.method = "reference-cue-train";
+  SUB.sync.anchors = (sol.anchors || []).map((a) => ({ cue: a.cue, wall: a.media, audio: false, kind: "reference" }));
+  SUB.sync.verifiedBy = "reference";
+  SUB4.lastSuccessAt = Date.now();
+
+  // piecewise when the reference proves the file has extra/missing scenes
+  const sup = A.suppressMap(subFile.cues, refCues, [{ from: -1e9, to: 1e9, scale: sol.scale, offset: sol.offset }], {});
+  if (sup && sup.ranges && sup.ranges.length) {
+    SUB.sync.suppressed = sup.ranges;
+    SUB4.suppressedCount = sup.count;
+  } else SUB.sync.suppressed = null;
+
+  const det = A.discontinuities(A.piecewise((sol.anchors || []).map((a) => ({ media: a.media, cue: a.cue, conf: a.conf, kind: "dialogue" }))));
+  const drift = sol.scale !== 1 ? ("drift x" + sol.scale.toFixed(5)) : "constant offset";
+
+  sub4Evidence(A.EVIDENCE.REFERENCE, drift + ", " + (sol.n || 0) + " anchors");
+  try { paintCaps(true); } catch(e){}
+  subStatus("Aligned to the reference by dialogue rhythm (" + drift + ", residual " + (sol.residual || 0).toFixed(2) + "s"
+    + (det && det.length ? ", " + det.length + " scene discontinuit" + (det.length === 1 ? "y" : "ies") : "") + ").");
+  subSyncSave();
+  subSyncPaint();
+  return { ok: true, scale: sol.scale, offset: sol.offset, n: sol.n, residual: sol.residual, suppressed: sup ? sup.count : 0, discontinuities: det };
+}
+
+/* ---- Level 2: real dialogue recognition (opt-in, local only) ---------- */
+function sub4AdvancedSync(){
+  const asr = sub4Asr();
+  const A = sub4A();
+  if (!asr) { subStatus("Speech recognition module not loaded."); return; }
+  const cap = asr.capability();
+  if (!cap.asrSupported) {
+    subStatus("Advanced Dialogue Sync is unsupported on this browser: " + cap.reason);
+    return;
+  }
+  if (!SUB4.asrEnabled) {
+    const spec = asr.MODELS[SUB4.asrModelKey];
+    const mb = Math.round((spec ? spec.bytes : 0) / 1e6);
+    const ok = window.confirm(
+      "Advanced Dialogue Sync downloads a local speech-recognition model.\n\n" +
+      "Model: " + (spec ? spec.label : SUB4.asrModelKey) + "\n" +
+      "Download size: about " + mb + " MB (one time, cached on this device)\n" +
+      "Processing: " + (cap.webgpu ? "WebGPU on your device" : "WASM on your device") + "\n" +
+      "Privacy: audio never leaves this device.\n\n" +
+      "Ordinary playback never downloads this. Continue?");
+    if (!ok) { subStatus("Advanced Dialogue Sync not enabled - nothing was downloaded."); return; }
+    SUB4.asrEnabled = true;
+  }
+  const btn = document.getElementById("sub4AsrStatus");
+  if (btn) btn.textContent = "Downloading speech model...";
+  asr.onProgress((p) => {
+    const e = document.getElementById("sub4AsrStatus");
+    if (!e) return;
+    if (p.phase === "runtime") e.textContent = "Loading speech engine...";
+    else if (p.phase === "model" && p.total) {
+      e.textContent = "Downloading model " + Math.round(100 * p.loaded / p.total) + "%";
+    } else if (p.phase === "model-done") e.textContent = "Model ready";
+  });
+  asr.ensureModelWithFallback(SUB4.asrModelKey).then(() => {
+    const e = document.getElementById("sub4AsrStatus");
+    if (e) e.textContent = "Speech model ready - collecting a window...";
+    subStatus("Speech model ready. Play some dialogue and press Sync Now (Listen).");
+    subSyncPaint();
+  }).catch((err) => {
+    const e = document.getElementById("sub4AsrStatus");
+    if (e) e.textContent = "Model unavailable: " + String(err.message || err).slice(0, 60);
+    SUB4.lastReject = "ASR model load failed: " + String(err.message || err).slice(0, 120);
+    subStatus("Couldn't load the speech model - it stays an optional enhancement. Timing tools still work.");
+    subSyncPaint();
+  });
+}
+function sub4AsrRelease(){
+  const asr = sub4Asr();
+  if (!asr) return;
+  asr.releaseModel().then(() => {
+    SUB4.asrEnabled = false;
+    const e = document.getElementById("sub4AsrStatus");
+    if (e) e.textContent = "Model released (cached download kept).";
+    subSyncPaint();
+  });
+}
+function sub4AsrClear(){
+  const asr = sub4Asr();
+  if (!asr) return;
+  asr.clearCache().then((r) => {
+    const e = document.getElementById("sub4AsrStatus");
+    if (e) e.textContent = "Cached model removed (" + (r.removed || 0) + " files).";
+    subSyncPaint();
+  });
+}
+
+/* ---- Level 2 -> Level 3: upgrade TIMING evidence to DIALOGUE evidence ----
+   Runs only when the user has opted in AND a model is loaded AND the audio
+   window is real. If the recognized words match the subtitle text, the
+   evidence category becomes Dialogue Verified. It NEVER downgrades an
+   existing stronger result, and never claims dialogue verification from
+   speech activity alone (§15). */
+function sub4VerifyDialogue(syncResult){
+  const asr = sub4Asr();
+  const A = sub4A();
+  if (!asr || !A) return null;
+  if (!SUB4.asrEnabled) return null;
+  try { if (asr.status().state !== "ready") return null; } catch(e){ return null; }
+  const t = (typeof SUBSYNC3 !== "undefined") ? SUBSYNC3 : null;
+  if (!t || !t.blocks || !t.blocks.length) return null;
+
+  // assemble the captured window at the analysis sample rate
+  const sr = t.sr || 8000;
+  let total = 0;
+  for (const b of t.blocks) total += b.f32.length;
+  if (total < sr * 4) return null;            // need at least 4s to say anything
+  const pcm = new Float32Array(total);
+  let off = 0;
+  for (const b of t.blocks) { pcm.set(b.f32, off); off += b.f32.length; }
+  const windowStart = t.blocks.length ? t.blocks[0].mediaAt : 0;
+
+  return asr.transcribe(asr.to16k(pcm, sr), 16000, { windowStart: windowStart, chunkLengthS: 30 })
+    .then((res) => {
+      SUB4.lastAsrText = res.text || null;
+      SUB4.lastAsrWords = res.words || [];
+      const match = asr.matchAgainstSubtitles(res, (typeof subFile !== "undefined" && subFile) ? subFile.cues : [], {});
+      if (match.ok && match.matched >= 2) {
+        SUB4.lastMatchedText = (match.anchors && match.anchors[0] && match.anchors[0].text) || null;
+        sub4Evidence(A.EVIDENCE.DIALOGUE, match.matched + " spoken lines matched");
+        SUB.sync.method = "asr-dialogue";
+        try { paintCaps(true); } catch(e){}
+        subStatus("Dialogue Verified - " + match.matched + " spoken lines matched the subtitle text.");
+        subSyncPaint();
+        return match;
+      }
+      // Not enough dialogue evidence. Keep the honest timing label - never
+      // silently promote, never invent a dialogue match.
+      SUB4.lastReject = "dialogue match insufficient (" + (match.why || "no-match") + ", matched=" + (match.matched || 0) + ")";
+      subSyncPaint();
+      return match;
+    })
+    .catch((e) => {
+      SUB4.lastReject = "ASR failed: " + String(e && e.message || e).slice(0, 120);
+      subSyncPaint();
+      return null;
+    });
+}
+
+/* Level 4: generate AI captions from recognized speech. Clearly labelled,
+   never invents dialogue during silence (words without timestamps are
+   dropped rather than guessed). */
+function sub4GenerateCaptions(){
+  const asr = sub4Asr();
+  const A = sub4A();
+  if (!asr || !A) { subStatus("Captions need the speech model (Advanced Dialogue Sync)."); return; }
+  if (!SUB4.lastAsrWords || !SUB4.lastAsrWords.length) {
+    subStatus("No recognized speech yet - press Sync Now (Listen) during dialogue first.");
+    return;
+  }
+  const cues = asr.wordsToCues(SUB4.lastAsrWords, {});
+  if (!cues.length) { subStatus("No timed words to turn into captions."); return; }
+  subUndoPush();
+  subFile.cues = cues.map((c) => ({ s: c.s, e: c.e, text: c.text }));
+  sub4Evidence(A.EVIDENCE.AICAP, cues.length + " cues from recognized speech");
+  try { paintCaps(true); } catch(e){}
+  subStatus("Generated " + cues.length + " AI captions from recognized speech. These are AI-Generated Captions.");
+  subSyncPaint();
+}
+
 
 
 /* QA diagnostics (?diag=1): turns ANY device into a test rig - so an iPhone
