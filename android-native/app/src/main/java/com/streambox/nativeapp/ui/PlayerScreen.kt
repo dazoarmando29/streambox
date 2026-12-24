@@ -127,6 +127,7 @@ import com.streambox.nativeapp.playback.CaptureMemc
 import com.streambox.nativeapp.playback.CaptionClock
 import com.streambox.nativeapp.playback.SubSync3
 import com.streambox.nativeapp.playback.SubSync3Tap
+import com.streambox.nativeapp.playback.SubAlign4
 import kotlin.math.abs
 import com.streambox.nativeapp.playback.FluidMotion
 import com.streambox.nativeapp.playback.StabilityGuard
@@ -1458,6 +1459,20 @@ private class PlayerMem(
     var subSync3Busy by mutableStateOf(false)
     var subSync3Tok by mutableStateOf(0) // identity changes retire in-flight work
     val subSync3Results = java.util.Collections.synchronizedList(ArrayList<SubSync3.Result>())
+    // Engine 4.0: AudioPlaybackCapture listener. THE reason the engine can
+    // actually run against provider content on Android - a WebView's audio is
+    // reachable here (it never is on the web). Only ever created after the
+    // platform's own MediaProjection consent dialog; never silently.
+    var playbackTap by mutableStateOf<com.streambox.nativeapp.playback.PlaybackAudioTap?>(null)
+    // Section 15 evidence taxonomy: the ONLY labels we emit. Speech-TIMING
+    // evidence is never labelled dialogue verification.
+    var subEvidence by mutableStateOf("")
+    var sub4Note by mutableStateOf("")
+    var sub4LastReject by mutableStateOf("")
+    var sub4LastAsr by mutableStateOf("")
+    var sub4LastMatch by mutableStateOf("")
+    var sub4LastSuccess by mutableStateOf("")
+    var subSyncMode by mutableStateOf("auto") // auto | manual | auto-manual
     var subStyle by mutableStateOf(Store.subStyle(ctx))
     var anipmQs by mutableStateOf(listOf<Int>())
     var anipmQ by mutableStateOf<Int?>(null)
@@ -1812,6 +1827,55 @@ fun PlayerScreen(
         Store.saveSubsPref(ctx, title.type, title.id, pm.subPos, pm.subOffset, pm.subScale, fp, pm.subs?.name ?: "", "user", 0)
     }
 
+    /** Section 14: one tap copies the real state so a bad session becomes
+     *  data. Deliberately excludes credentials, protected URLs and anything
+     *  private - only engine/measurements. */
+    fun copyDiagnostics() {
+        try {
+            val audioReachable = pm.playbackTap != null || (pm.subSync3Tap != null && pm.hlsPlayer != null)
+            val capturedSec = pm.playbackTap?.capturedSec() ?: pm.subSync3Tap?.capturedSec() ?: 0f
+            val b = StringBuilder()
+            b.append("StreamBox Subtitle Diagnostics (native)\n")
+            b.append("======================================\n")
+            b.append("Engine version: 4.0 (native)\n")
+            b.append("Timestamp: ").append(java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", java.util.Locale.US).format(java.util.Date())).append('\n')
+            b.append("Provider: ").append(pm.mirror).append('\n')
+            b.append("Player type: ").append(if (pm.hlsPlayer != null) "native Media3 (audio reachable)" else "WebView embed (cross-origin)").append('\n')
+            b.append("Media timestamp: ").append(String.format(java.util.Locale.US, "%.3fs", pm.cur)).append('\n')
+            b.append("Audio access: ").append(if (audioReachable) "reachable" else "UNREACHABLE - provider embed is cross-origin").append('\n')
+            b.append("Audio capture: ").append(
+                when {
+                    pm.subSync3Tap != null && pm.hlsPlayer != null -> "Media3 passthrough tap"
+                    pm.playbackTap != null -> "AudioPlaybackCapture (user consented)"
+                    else -> "not started"
+                }
+            ).append('\n')
+            b.append("Audio captured: ").append(String.format(java.util.Locale.US, "%.1fs", capturedSec)).append('\n')
+            b.append("Audio signal level: ").append(pm.playbackTap?.lastPeak?.let { String.format(java.util.Locale.US, "%.5f", it) } ?: "unknown").append('\n')
+            b.append("Silence seen: ").append(String.format(java.util.Locale.US, "%.1fs", pm.playbackTap?.silenceSec ?: 0f)).append('\n')
+            b.append("Subtitle file: ").append(pm.subs?.name ?: "none").append(" / ").append(pm.subs?.cues?.size ?: 0).append(" cues\n")
+            b.append("Sync mode: ").append(if (pm.subUser) "manual override active" else pm.subSyncMode).append('\n')
+            b.append("Engine state: ").append(pm.subSync3State).append('\n')
+            b.append("Evidence: ").append(SubAlign4.evidenceLabel(pm.subEvidence)).append('\n')
+            b.append("Timing correction: offset ").append(String.format(java.util.Locale.US, "%+.3fs", pm.subOffset))
+                .append(" / scale ").append(String.format(java.util.Locale.US, "%.6f", pm.subScale)).append('\n')
+            b.append("Verified anchors: ").append(pm.subSync3Results.size).append('\n')
+            b.append("Last successful sync: ").append(pm.sub4LastSuccess.ifEmpty { "never this session" }).append('\n')
+            b.append("Last rejection reason: ").append(pm.sub4LastReject.ifEmpty { "none" }).append('\n')
+            b.append("Manual override: ").append(if (pm.subUser) "YES" else "no").append('\n')
+            b.append("Detail: ").append(pm.sub4Note.ifEmpty { "none" }).append('\n')
+            val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            if (cm != null) {
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("StreamBox Diagnostics", b.toString()))
+                pm.subMsg = "Diagnostics copied - safe to paste (no credentials, no protected URLs)."
+            } else {
+                pm.subMsg = "Clipboard unavailable on this device."
+            }
+        } catch (e: Throwable) {
+            pm.subMsg = "Copy failed."
+        }
+    }
+
     fun subSync3Refuse(why: String) {
         val hadSync = pm.subUser || pm.subSync3Results.isNotEmpty()
         if (pm.subSync3Win < 2) {
@@ -1874,6 +1938,12 @@ fun PlayerScreen(
         pm.subSync3State = if (verified) "verified" else "estimated"
         pm.subSync3Win = 0
         pm.subSync3NextAt = r.t0 + r.dur + 300f
+        // Section 15 honesty: VAD + cross-correlation is SPEECH-TIMING
+        // evidence. It is never labelled dialogue verification - that needs
+        // the spoken words matched against the subtitle text.
+        pm.subEvidence = if (verified) SubAlign4.EVIDENCE.TIMING else SubAlign4.EVIDENCE.TIMING_EST
+        pm.sub4Note = String.format(java.util.Locale.US, "offset %+.3fs / conf %.2f / %s", r.offset, r.confidence, r.variant ?: "?")
+        pm.sub4LastSuccess = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
         pm.subMsg = if (verified) "Subtitles synchronized." else "Estimated synchronization."
         // engine-earned memory: fingerprint + file identity + method + engine
         val fp = subSync3Fingerprint(pm.subs?.name ?: "")
@@ -1881,11 +1951,30 @@ fun PlayerScreen(
     }
 
     suspend fun subSync3Tick() {
-        val hls = pm.hlsPlayer ?: return
-        val tap = pm.subSync3Tap ?: return
+        // Engine 4.0: the capture source is whichever surface can actually
+        // HEAR the audio - the Media3 passthrough tap on the direct slot, or
+        // the AudioPlaybackCapture listener on a provider WebView (API 29+,
+        // user consent). Before 4.0 this returned immediately for every
+        // provider because only the hidden HLS debug slot had a tap, which is
+        // the root cause of the production failure.
+        val hlsTap = pm.subSync3Tap
+        val pbTap = pm.playbackTap
+        val takeWindow: (Float, Float) -> SubSync3.Window?
+        val setWant: (Boolean) -> Unit
+        when {
+            hlsTap != null && pm.hlsPlayer != null -> {
+                takeWindow = { t, r -> hlsTap.takeWindow(t, r) }
+                setWant = { hlsTap.want.set(it) }
+            }
+            pbTap != null -> {
+                takeWindow = { t, r -> pbTap.takeWindow(t, r) }
+                setWant = { pbTap.want.set(it) }
+            }
+            else -> return
+        }
         val f = pm.subs
         val want = f != null && f.cues.size >= 6 && pm.playing && pm.scrub < 0f
-        tap.want.set(want)
+        setWant(want)
         if (!want) {
             if (pm.subSync3State == "capturing") pm.subSync3State = "idle"
             return
@@ -1895,7 +1984,7 @@ fun PlayerScreen(
         if (already && pm.cur < pm.subSync3NextAt) return // drift re-check not due yet
         val plan = floatArrayOf(45f, 90f, 120f) // 15-30s windows measured spurious (web benchmark)
         val target = if (already) 45f else plan[pm.subSync3Win.coerceIn(0, 2)]
-        val w = tap.takeWindow(target, RATES[pm.rateIdx]) ?: return
+        val w = takeWindow(target, RATES[pm.rateIdx]) ?: return
         if (pm.subSync3Forced || pm.subSync3State == "idle") pm.subMsg = "Checking dialogue timing..."
         pm.subSync3State = "analyzing"
         pm.subSync3Busy = true
@@ -1906,7 +1995,10 @@ fun PlayerScreen(
         pm.subSync3Busy = false
         if (tok != pm.subSync3Tok) return // stale: identity changed under us
         if (r != null && r.ok && r.confidence >= 0.55f) subSync3Apply(r)
-        else subSync3Refuse(r?.why ?: "error")
+        else {
+            pm.sub4LastReject = (r?.why ?: "error")
+            subSync3Refuse(r?.why ?: "error")
+        }
     }
 
     // the engine lifecycle: 1s ticker, single-flight, cancelled with the
@@ -1916,13 +2008,23 @@ fun PlayerScreen(
         while (true) {
             kotlinx.coroutines.delay(1000L)
             try { subSync3Tick() } catch (e: Throwable) {}
-            // keep the position mirror fresh for the audio-thread stamps
+            // keep the position mirror fresh for the audio-thread stamps.
+            // Engine 4.0: on the direct slot the ExoPlayer position is
+            // authoritative; on a provider WebView the postMessage progress
+            // (pm.cur) is the best available clock and still drives the
+            // dead-reckoning + seek re-anchor correctly.
             val hls = pm.hlsPlayer
             if (hls != null) {
                 try {
                     pm.posMirrorPos = hls.currentPosition / 1000f
                     pm.posMirrorAt = System.nanoTime()
                     pm.posMirrorRate = hls.playbackParameters.speed
+                } catch (e: Throwable) {}
+            } else {
+                try {
+                    pm.posMirrorPos = pm.cur
+                    pm.posMirrorAt = System.nanoTime()
+                    pm.posMirrorRate = RATES[pm.rateIdx]
                 } catch (e: Throwable) {}
             }
         }
@@ -1996,6 +2098,58 @@ fun PlayerScreen(
         } else {
             Store.setFluidCaptureMemc(ctx, false)
             CaptureMemc.noteConsentDenied()
+        }
+    }
+
+    // Engine 4.0: AUDIO PLAYBACK CAPTURE - the one lawful way to hear what a
+    // provider WebView is playing. The web can never do this (a cross-origin
+    // iframe delivers digital silence by specification), which is exactly why
+    // Engine 3.0 never ran during real playback. Like MEMC, it starts ONLY
+    // through the platform's own MediaProjection consent dialog: a declined
+    // dialog leaves it off and the engine reports the limitation honestly.
+    // Nothing is recorded, stored or uploaded - PCM is consumed by the
+    // analyzer and released, and playback audio is never altered.
+    val audioCaptureLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { res ->
+        val d = res.data
+        if (res.resultCode == android.app.Activity.RESULT_OK && d != null) {
+            runCatching {
+                val mgr = ctx.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE)
+                    as? android.media.projection.MediaProjectionManager
+                val proj = mgr?.getMediaProjection(res.resultCode, d)
+                if (proj == null) {
+                    pm.subMsg = "Audio capture unavailable (getMediaProjection returned null)."
+                } else {
+                    val tap = com.streambox.nativeapp.playback.PlaybackAudioTap.create(
+                        proj,
+                        position = {
+                            // audio-thread-safe: reads only the @Volatile mirror
+                            val dt = (System.nanoTime() - pm.posMirrorAt) / 1_000_000_000f
+                            pm.posMirrorPos + (if (dt in 0f..5f) dt else 0f)
+                        },
+                        rate = { pm.posMirrorRate },
+                    )
+                    when (val s = tap.start()) {
+                        is com.streambox.nativeapp.playback.PlaybackAudioTap.StartResult.Started -> {
+                            pm.playbackTap = tap
+                            pm.subMsg = "Listening to playback audio - subtitles can now self-align."
+                        }
+                        is com.streambox.nativeapp.playback.PlaybackAudioTap.StartResult.Unsupported -> {
+                            pm.playbackTap = null
+                            pm.sub4LastReject = "audio capture unsupported: " + s.reason
+                            pm.subMsg = "Audio capture unavailable: " + s.reason
+                        }
+                    }
+                }
+            }.onFailure {
+                pm.sub4LastReject = "audio capture failed: " + (it.message ?: it.javaClass.simpleName)
+                pm.subMsg = "Audio capture unavailable."
+            }
+        } else {
+            // consent declined - never a silent failure, never a workaround
+            pm.sub4LastReject = "audio capture consent declined by the user"
+            pm.subMsg = "Audio capture declined - the manual sync tools stay in charge."
         }
     }
 
@@ -5538,26 +5692,70 @@ fun PlayerScreen(
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        // SYNC NOW (LISTEN) (3.0): audio-aware sync on the
-                        // owned player - listens to the actual speech and
-                        // aligns cue timing, on-device (no upload, works
-                        // offline). Honest on provider embeds: audio is not
-                        // reachable there by platform design.
+                        // SYNC NOW (LISTEN) (3.0 -> 4.0): audio-aware sync -
+                        // listens to the actual speech and aligns cue timing,
+                        // on-device (no upload, works offline). Engine 4.0
+                        // uses whichever surface can hear the audio: the
+                        // Media3 tap on the direct slot, or the
+                        // AudioPlaybackCapture listener on a provider WebView.
                         StyleChip(
                             "Sync Now (Listen)",
                             on = pm.subSync3State == "verified" || pm.subSync3State == "estimated",
                             big = big,
                         ) {
-                            val tap = pm.subSync3Tap
-                            if (tap != null && pm.hlsPlayer != null) {
-                                pm.subSync3Forced = true
-                                pm.subSync3Win = 0
-                                pm.subSync3State = "capturing"
-                                tap.want.set(true)
-                                pm.subMsg = "Checking dialogue timing..."
-                            } else {
+                            val hlsTap = pm.subSync3Tap
+                            val pbTap = pm.playbackTap
+                            when {
+                                hlsTap != null && pm.hlsPlayer != null -> {
+                                    pm.subSync3Forced = true
+                                    pm.subSync3Win = 0
+                                    pm.subSync3State = "capturing"
+                                    hlsTap.want.set(true)
+                                    pm.subMsg = "Checking dialogue timing..."
+                                }
+                                pbTap != null -> {
+                                    pm.subSync3Forced = true
+                                    pm.subSync3Win = 0
+                                    pm.subSync3State = "capturing"
+                                    pbTap.want.set(true)
+                                    pm.subMsg = "Checking dialogue timing..."
+                                }
+                                else -> {
+                                    pm.subSync3State = "unavailable"
+                                    pm.subMsg = "Audio unavailable from this provider - enable Audio Sync (listen) or use the manual sync."
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        // AUDIO SYNC (LISTEN) - Engine 4.0. The one lawful way
+                        // to hear a provider WebView's audio on Android.
+                        // Starts ONLY through the platform MediaProjection
+                        // consent dialog; declined = off, said plainly. PCM is
+                        // analyzed and released: nothing recorded, nothing
+                        // uploaded, playback audio never altered.
+                        StyleChip(
+                            if (pm.playbackTap != null) "Audio Sync: Listening" else "Audio Sync (listen)",
+                            on = pm.playbackTap != null,
+                            big = big,
+                        ) {
+                            val existing = pm.playbackTap
+                            if (existing != null) {
+                                existing.stop()
+                                pm.playbackTap = null
+                                pm.subMsg = "Audio capture stopped."
+                            } else if (!com.streambox.nativeapp.playback.PlaybackAudioTap.supported) {
                                 pm.subSync3State = "unavailable"
-                                pm.subMsg = "Audio unavailable from this provider - use the manual sync."
+                                pm.subMsg = "Audio capture needs Android 10+ - the manual sync tools stay in charge."
+                            } else {
+                                runCatching {
+                                    val mgr = ctx.getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE)
+                                        as? android.media.projection.MediaProjectionManager
+                                    val intent = mgr?.createScreenCaptureIntent()
+                                    if (intent != null) audioCaptureLauncher.launch(intent)
+                                    else pm.subMsg = "Audio capture unavailable on this device."
+                                }.onFailure {
+                                    pm.subMsg = "Audio capture unavailable on this device."
+                                }
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -5598,6 +5796,64 @@ fun PlayerScreen(
                             pm.subSync3State = "idle"
                             pm.subMsg = "Timing reset."
                         }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        // ---- Engine 4.0: SUBTITLE DIAGNOSTICS (Section 14).
+                        // Real values only. Never a made-up percentage, never a
+                        // fake progress bar, and speech-TIMING evidence is
+                        // never shown as dialogue verification (Section 15).
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("SUBTITLE DIAGNOSTICS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Spacer(modifier = Modifier.weight(1f))
+                            StyleChip("Copy Diagnostics", on = false, big = big) {
+                                copyDiagnostics()
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        val audioReachable = pm.playbackTap != null ||
+                            (pm.subSync3Tap != null && pm.hlsPlayer != null)
+                        val capturedSec = pm.playbackTap?.capturedSec()
+                            ?: pm.subSync3Tap?.capturedSec() ?: 0f
+                        val diagRows = listOf(
+                            "Provider" to pm.mirror,
+                            "Player" to if (pm.hlsPlayer != null) "native Media3 (audio reachable)" else "WebView embed",
+                            "Media time" to String.format(java.util.Locale.US, "%.1fs", pm.cur),
+                            "Audio access" to if (audioReachable) "REACHABLE" else "UNREACHABLE (cross-origin embed)",
+                            "Audio capture" to when {
+                                pm.subSync3Tap != null && pm.hlsPlayer != null -> "Media3 passthrough tap"
+                                pm.playbackTap != null -> "AudioPlaybackCapture (consented)"
+                                else -> "not started"
+                            },
+                            "Captured" to String.format(java.util.Locale.US, "%.1fs", capturedSec),
+                            "Signal level" to (pm.playbackTap?.lastPeak
+                                ?.let { String.format(java.util.Locale.US, "%.5f", it) } ?: "unknown"),
+                            "Silence seen" to String.format(java.util.Locale.US, "%.1fs", pm.playbackTap?.silenceSec ?: 0f),
+                            "Subtitle file" to (pm.subs?.name ?: "none"),
+                            "Cues" to (pm.subs?.cues?.size ?: 0).toString(),
+                            "Sync mode" to if (pm.subUser) "manual override active" else pm.subSyncMode,
+                            "Engine state" to pm.subSync3State,
+                            "Evidence" to SubAlign4.evidenceLabel(pm.subEvidence),
+                            "Applied" to String.format(java.util.Locale.US, "offset %+.3fs / scale %.5f", pm.subOffset, pm.subScale),
+                            "Anchors" to pm.subSync3Results.size.toString(),
+                            "Last success" to pm.sub4LastSuccess.ifEmpty { "never this session" },
+                            "Last rejection" to pm.sub4LastReject.ifEmpty { "none" },
+                            "Engine" to ("4.0" + if (pm.sub4Note.isNotEmpty()) " / " + pm.sub4Note else ""),
+                        )
+                        diagRows.forEach { (k, v) ->
+                            Text("$k: $v", color = Color(0xFF9BA8BA), fontSize = 10.sp)
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        // honest banner: what this platform can and cannot do
+                        Text(
+                            if (audioReachable) {
+                                "Audio is reachable here. Automatic dialogue alignment can run."
+                            } else {
+                                "This provider's audio cannot be reached without Audio Sync (listen) " +
+                                    "and Android 10+. Automatic audio sync is UNSUPPORTED here - manual " +
+                                    "anchors and saved corrections still work."
+                            },
+                            color = if (audioReachable) Color(0xFF6EE7B7) else Color(0xFFFBBF24),
+                            fontSize = 10.sp,
+                        )
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("POSITION", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
