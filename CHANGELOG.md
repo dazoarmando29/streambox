@@ -1,5 +1,54 @@
 # Changelog
 
+## Smart Subtitle Engine 4.0 - dialogue recognition + production sync fix - web 268
+
+### Fixed (the reason this release exists)
+- **Engine 3.0 never ran during real playback.** Its audio gate only accepted
+  the dormant HLS shell's `<video id="hlsVideo">`, and `window._hlsSource` is
+  never assigned by anything - while every one of the 14 providers loads a
+  cross-origin iframe. So `subSync3Available()` was always false, the engine
+  logged "Audio unavailable from this provider", and nothing was ever
+  analyzed. The 38/38 + 21/21 benchmarks passed because they fed the DSP
+  directly and never exercised the production capture path. Diagnosed and
+  recorded in `ENGINE-4.0-ROOT-CAUSE.md` before any code changed.
+
+### Added
+- **Audio-free alignment that actually works on providers** (`subalign4.js`,
+  new): cue-train correlation against a correctly-timed reference - aligns by
+  WHEN dialogue happens, so it works across languages with no translation.
+  Global offset search (5s to 600s+ measured exact) via gap-fingerprint
+  voting, drift fitting (`solveLinear`: local locks + robust line fit),
+  piecewise mapping, discontinuity detection, and missing-scene cue
+  suppression at lookup time (cues stay immutable).
+- **Real speech recognition** (`subsync-asr.js`, new): optional, opt-in, local
+  Transformers.js + quantised Whisper. Model size shown before download,
+  progress, storage estimate, Release + Delete controls. WebGPU where
+  available, WASM otherwise. Nothing is downloaded for ordinary playback, and
+  audio never leaves the device. Level 4 can generate **AI-Generated Captions**
+  from recognized words (words without timestamps are dropped, never guessed).
+- **Subtitle Diagnostics panel + Copy Diagnostics**: real values only -
+  player type, audio access/capture/samples/level, evidence category, offset,
+  scale, drift, anchors, residual, ASR state, last recognized dialogue, last
+  match, last rejection reason, cache and manual-override state.
+- **Sync Mode** (Automatic / Manual / Automatic with Manual Adjustment) and
+  Force Re-Sync, Clear Cached Correction, Reset Manual Adjustment. Manual no
+  longer permanently blocks automatic improvements.
+- `tools/subalign4-regression.js`: 95-assertion suite covering the required
+  regression scenarios (offsets 5/30/120/300/600s, drift, wrong file, re-cut,
+  missing/added scenes, cross-language, yes-no refusal, chronological
+  contradiction, hostile inputs).
+
+### Changed
+- **Evidence taxonomy**: `Audio Verified` is gone - it claimed verification
+  from speech-activity correlation. Replaced by Dialogue Verified / Speech
+  Timing Verified / Speech Timing (estimated) / Reference Verified / Metadata
+  Estimated / Manual Calibration / AI-Generated Captions / Unsupported.
+  Speech-TIMING evidence is never labelled dialogue verification.
+- Reference alignment upgraded from same-language text matching to
+  cross-language cue-train alignment (2.0 text matching kept as fallback).
+- Service worker cache `streambox-v4` -> `streambox-v5`, precaching the two
+  new modules so stale clients cannot serve the old engine.
+
 ## Smart Subtitle & Dialogue Synchronization Engine 3.0 — web 267
 
 ### Added
