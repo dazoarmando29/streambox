@@ -24,8 +24,20 @@ data class Progress(
     val done: Boolean = false,
 )
 
-/** Per-title subtitle placement + sync memory (device-local). */
-data class SubsPref(val pos: String = "bottom", val offset: Float = 0f)
+/** Per-title subtitle placement + sync memory (device-local). 3.0: a
+    timing correction carries its EARNED identity - release fingerprint
+    (mirror + duration bucket + subtitle file), method ("user" or
+    "audio-vad-xcorr") and engine version - so it never transfers across
+    editions or files (the 3.0 native report's known gap, now closed). */
+data class SubsPref(
+    val pos: String = "bottom",
+    val offset: Float = 0f,
+    val scale: Float = 1f,
+    val fp: String = "",
+    val fileId: String = "",
+    val method: String = "",
+    val engine: Int = 0,
+)
 
 /** Per-episode subtitle pick. URL-backed picks only - a manually picked
     local file can't be re-read after a restart. */
@@ -400,18 +412,42 @@ object Store {
             SubsPref(
                 pos = o?.optString("pos")?.ifEmpty { "bottom" } ?: "bottom",
                 offset = (o?.optDouble("offset") ?: 0.0).toFloat(),
+                scale = (o?.optDouble("scale") ?: 1.0).toFloat(),
+                fp = o?.optString("fp") ?: "",
+                fileId = o?.optString("fileId") ?: "",
+                method = o?.optString("method") ?: "",
+                engine = o?.optInt("engine") ?: 0,
             )
         } catch (e: Exception) {
             SubsPref()
         }
     }
 
-    fun saveSubsPref(ctx: Context, type: String, id: Int, pos: String, offset: Float) {
+    /** 3.0: the timing memory now carries HOW the correction was earned and
+        WHICH identity earned it (release fingerprint + subtitle file id) -
+        a timing correction is earned by ONE file on ONE release and never
+        transfers. Callers that only move captions keep the old signature
+        (defaults stamp method "user" + the current identity). */
+    fun saveSubsPref(
+        ctx: Context, type: String, id: Int, pos: String, offset: Float,
+        scale: Float = 1f, fp: String = "", fileId: String = "",
+        method: String = "user", engine: Int = 0,
+    ) {
         try {
             val root = JSONObject(prefs(ctx).getString(K_SUBS_PREF, "{}") ?: "{}")
             val next = JSONObject()
             val key = subKey(type, id)
-            next.put(key, JSONObject().put("pos", pos).put("offset", offset.toDouble()))
+            next.put(
+                key,
+                JSONObject()
+                    .put("pos", pos)
+                    .put("offset", offset.toDouble())
+                    .put("scale", scale.toDouble())
+                    .put("fp", fp)
+                    .put("fileId", fileId)
+                    .put("method", method)
+                    .put("engine", engine),
+            )
             val keys = root.keys()
             var n = 1
             while (keys.hasNext() && n < 40) {
