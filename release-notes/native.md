@@ -1,3 +1,19 @@
+StreamBox Native 0.276 - Smart Subtitle Engine 4.0: the app can finally HEAR the movie.
+
+THE FIX THAT MATTERS
+- Engine 3.0 passed every test but never ran during real playback: its audio tap only existed behind a hidden debug flag. This release fixes that first.
+- NEW: Audio Sync (listen). Android can capture what the device is PLAYING - including audio from a provider player - when you allow it. This is the one place subtitles can genuinely self-align to real dialogue on provider content. It asks for your permission first, nothing is recorded or uploaded, and your playback audio is never changed.
+
+ALSO NEW
+- Subtitle Diagnostics + Copy Diagnostics: see exactly what is happening - whether audio is reachable, how much was captured, the signal level, the applied offset/scale, the evidence category and the last rejection reason. One tap copies it all.
+- Corrected timing across languages: English audio with Filipino subs, Japanese audio with English subs - aligns by the rhythm of dialogue, no translation needed. Handles offsets from 5 seconds to 10+ minutes, drift, and different cuts.
+- "Audio Verified" is gone - it claimed more than the evidence showed. Now: Dialogue Verified / Speech Timing Verified / Speech Timing (estimated) / Reference Verified / Metadata Estimated / Manual Calibration / AI-Generated Captions / Unsupported.
+
+HONEST LIMITS (stated plainly)
+- Android 10 or newer is required for Audio Sync.
+- Protected (DRM) streams cannot be captured by the platform - the app detects the silence and says so instead of pretending.
+- If you decline the permission, automatic audio sync is off and the manual sync tools stay in charge.
+- Dialogue (word-level) verification on this app is the next stage; this release verifies speech TIMING.
 StreamBox Native 0.275 — Smart Subtitle Engine 3.0: subtitles that listen to the video.
 
 The upgrade

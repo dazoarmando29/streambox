@@ -2322,5 +2322,63 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
   else bad("subtitles must run through ONE clean pipeline on every server: cleanText strips {\\\\...} override blocks + \\\\N escapes + HTML tags at parse time, Subs.parse reads .ass Dialogue lines with CENTIsecond timing and Format-column mapping, and SubsTest pins the reported cases - clean=" + clean + " ass=" + ass + " pinned=" + pinned);
 }
 
+/* ---------- Native Engine 4.0: dialogue evidence + real provider audio ---------- */
+{
+  const saPath = path.join(ROOT, "android-native/app/src/main/java/com/streambox/nativeapp/playback/SubAlign4.kt");
+  const tapPath = path.join(ROOT, "android-native/app/src/main/java/com/streambox/nativeapp/playback/PlaybackAudioTap.kt");
+  const ps4 = fs.existsSync(psPath) ? qaPlayer(psPath) : "";
+  const man = fs.existsSync(path.join(ROOT, "android-native/app/src/main/AndroidManifest.xml"))
+    ? qaRead(path.join(ROOT, "android-native/app/src/main/AndroidManifest.xml"), "utf8") : "";
+  const sa = fs.existsSync(saPath) ? qaRead(saPath, "utf8") : "";
+  const tap = fs.existsSync(tapPath) ? qaRead(tapPath, "utf8") : "";
+
+  // the audio-free core: same math as the web build (drift, piecewise,
+  // global search, dialogue text matching, evidence taxonomy)
+  const saCore = sa
+    && /fun solveLinear\(/.test(sa) && /fun findOffset\(/.test(sa)
+    && /fun globalOffsetCandidates\(/.test(sa) && /fun piecewise\(/.test(sa)
+    && /fun alignDialogue\(/.test(sa) && /fun rankCandidates\(/.test(sa)
+    && /fun evidenceLabel\(/.test(sa);
+  // Section 15: speech-TIMING evidence is NEVER labelled dialogue verification
+  const honestLabels = sa
+    && /DIALOGUE = "dialogue-verified"/.test(sa)
+    && /TIMING = "speech-timing-verified"/.test(sa)
+    && /TIMING_EST = "speech-timing-estimated"/.test(sa)
+    && /"Speech Timing Verified"/.test(sa)
+    && /"Dialogue Verified"/.test(sa);
+  // AudioPlaybackCapture: consent-gated, honest about DRM silence, never records
+  const captureReal = tap
+    && /AudioPlaybackCaptureConfiguration/.test(tap)
+    && /AudioRecord\.Builder/.test(tap)
+    && /Foreground service|FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION/i.test(tap)
+    && /silenceSec/.test(tap)                 // measured, not assumed
+    && !/\.writeTo|MediaRecorder|setOutputFile/.test(tap);   // nothing is ever recorded
+  // the manifest must declare the permission the capture needs
+  const perm = /RECORD_AUDIO/.test(man) && /FOREGROUND_SERVICE_MEDIA_PROJECTION/.test(man);
+  // PlayerScreen wiring: consent launcher (never silent), BOTH capture
+  // sources accepted, Section 14 diagnostics with Copy, Section 15 labels
+  const wired = ps4
+    && /audioCaptureLauncher/.test(ps4)
+    && /rememberLauncherForActivityResult/.test(ps4)
+    && /PlaybackAudioTap\.create\(/.test(ps4)
+    && /pbTap != null/.test(ps4) && /hlsTap != null/.test(ps4)
+    && /fun copyDiagnostics\(/.test(ps4) && /SUBTITLE DIAGNOSTICS/.test(ps4)
+    && /SubAlign4\.evidenceLabel\(/.test(ps4) && /subEvidence = if \(verified\)/.test(ps4)
+    && /Last rejection/.test(ps4) && /Audio access/.test(ps4);
+  // consent is never optional: a declined dialog must leave the feature off
+  const consentHonest = ps4
+    && /consent declined/.test(ps4)
+    && /the manual sync tools stay in charge/.test(ps4);
+  // zero playback commands in the engine block (contract from 3.0)
+  const blk = ps4.match(/Smart Subtitle Engine 3\.0 \(audio-aware sync\)[\s\S]{0,12000}kotlinx\.coroutines\.LaunchedEffect\(Unit\)/);
+  const noPlayback = !/\.play\(\)|\.pause\(\)|seekTo\(|setPlayWhenReady\(/.test(blk ? blk[0] : "");
+
+  if (saCore && honestLabels && captureReal && perm && wired && consentHonest && noPlayback)
+    ok("native subtitle engine 4.0: SubAlign4 audio-free core + honest evidence taxonomy, AudioPlaybackCapture consent-gated (measured silence, nothing recorded), BOTH capture sources wired, Section 14 diagnostics with Copy, zero playback commands");
+  else bad("native subtitle engine 4.0 contract broken: saCore=" + saCore + " honestLabels=" + honestLabels
+    + " captureReal=" + captureReal + " perm=" + perm + " wired=" + wired
+    + " consentHonest=" + consentHonest + " noPlayback=" + noPlayback);
+}
+
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
 process.exit(fails ? 1 : 0);
