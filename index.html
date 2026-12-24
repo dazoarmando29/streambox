@@ -480,9 +480,6 @@
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
   #toastMsg { font-weight: 700; font-size: 14px; color: #fff; flex: 1; min-width: 0; }
   #toast:focus-visible { outline: 3px solid #00F0B5; outline-offset: 2px; }
-  /* Skip lives as the floating pill on ALL targets now (TV included) —
-     in-bar Skip retired: one pill, above the bar, UP-reachable */
-  #ctlSkipIntro { display: none !important; }
   #ctlBar button {
     background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.1);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
@@ -511,12 +508,6 @@
   /* during playback the in-bar cursor button owns this; the floating one
      used to park ON the bar's right end */
   body.watch-on #cursorBtn { display: none !important; }
-  #ctlSkipIntro {
-    background: linear-gradient(135deg,#00F0B5,#0ea5e9) !important;
-    border: 1px solid rgba(255,255,255,.25) !important;
-    box-shadow: 0 4px 18px rgba(45,212,191,.45), inset 0 1px 0 rgba(255,255,255,.35) !important;
-  }
-  #ctlSkipIntro:hover { filter: brightness(1.12); }
   /* Up Next card: end-of-episode Netflix card, bottom-left (the Skip pill
      owns bottom-right). Countdown only on mirrors that can't advance alone. */
   #upNextCard { position: absolute; left: 16px; bottom: 148px; z-index: 8; width: min(330px, 88vw);
@@ -787,7 +778,7 @@
     background: rgba(9,15,30,.94) !important; box-shadow: none !important;
   }
   body.calm #volToast, body.calm #toast,
-  body.calm #ctlPlay, body.calm #ctlSkipIntro, body.calm #skipFloat,
+  body.calm #ctlPlay, body.calm #skipFloat,
   body.calm #seekThumb {
     box-shadow: none !important;
   }
@@ -1270,6 +1261,34 @@
   }
   @media (min-width: 768px) {
     .au-cw { width: 280px; }
+  }
+  /* ---- 0.276 responsive audit fixes (real-device report class) ---- */
+  /* the fixed bottom nav owns the last strip of the screen: reachable
+     content (footer links were) must never render under it. Reservation
+     on the body, exempted in cinema/fullscreen where the nav hides. */
+  @media (max-width: 767px) {
+    body { padding-bottom: calc(84px + var(--au-safe-b)); }
+    body.video-fs { padding-bottom: 0; }
+  }
+  /* iOS Safari zooms the whole page when a keyboard-focused input renders
+     below 16px. The honest fix is sizing the inputs on touch devices -
+     user zoom is NEVER disabled. One deliberate platform override. */
+  @media (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="image"]),
+    textarea, select { font-size: 16px !important; }
+    /* footer text links: 44px tap rings without any visual change */
+    footer a { padding: 9px 6px; margin: -9px -6px; }
+  }
+  /* hover-TRANSFORMS are hover-pointer affordances: on touch they fire on
+     tap and stick (the lifted/scaled card artifact). Neutralize the
+     geometry on coarse pointers; hover colors stay. */
+  @media (hover: none) {
+    .row-scroll .card:hover, .au-cw:hover, .au-studio:hover, #skipFloat:hover,
+    #playerDead .pd-btn:hover, #setPanel button:hover, #setPanel .set-close:hover,
+    .p20-btn:hover, .p20-react:hover {
+      transform: none !important; z-index: auto !important;
+    }
+    #seekWrap:hover #seekTrack { transform: none !important; }
   }
   /* reduced motion + Lite: no auto-scale, no smooth transforms */
   @media (prefers-reduced-motion: reduce) {
@@ -1767,6 +1786,10 @@ body.calm #partyDock:not(.hidden){ box-shadow:none; }
 #syncChip.warn{ color:var(--p-warn); border-color:rgba(251,191,36,.4); }
 #syncChip.err{ color:var(--p-err); border-color:rgba(248,113,113,.4); }
 #syncChip .p20-dot{ width:8px; height:8px; border-radius:50%; background:currentColor; }
+/* 0.277 player audit fix: the ID display rule above (inline-flex) outranked
+   the .hidden utility, so the chip rendered for SOLO viewers too. The
+   hidden state must always win over the base display. */
+#syncChip.hidden{ display:none; }
 /* state cards (loading/error honesty) */
 .p20-state{ text-align:center; padding:26px 18px; }
 .p20-state h3{ color:var(--p-text); font-size:16px; font-weight:800; margin:0 0 6px; }
@@ -2040,14 +2063,14 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
   <main id="gridView" class="hidden px-4 md:px-10 pt-28 md:pt-32 pb-20">
     <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
       <div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3 min-w-0">
           <span class="w-2 h-7 bg-gradient-to-b from-teal-300 to-cyan-400 rounded-full"></span>
           <h2 id="gridTitle" class="text-3xl font-bold tracking-tight text-white"></h2>
           <span id="gridCount" class="text-xs font-medium px-2.5 py-1 rounded-full bg-white/5 text-gray-400 border border-white/10"></span>
         </div>
         <p id="gridSub" class="text-sm text-gray-400 mt-1 pl-5"></p>
       </div>
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3">
         <button id="adultLockBtn" onclick="adultLockTap()" title="Adults-only gate for 18+ titles" class="flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-gray-300"><svg class="ico ico-sm text-amber-400"><use href="#i-lock"/></svg><span id="adultLockLabel">18+ Hidden</span></button>
         <button id="sortBtn" onclick="cycleSort()" title="Change catalog sort" class="flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-gray-200"><span class="text-teal-300">&#x21C5;</span><span>Sort: <strong id="sortLabel" class="text-white">Popularity</strong></span></button>
         <button id="filterFab" class="au-btn" onclick="toggleFilters()" aria-expanded="false" aria-controls="filterPanel">Filters <span id="filterCount" class="au-chip" style="margin-left:6px"></span></button>
@@ -2262,7 +2285,6 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
             <button id="ctlPlay" onclick="ctlToggle()" aria-label="Play or pause" title="Play/Pause (OK)" class="w-11 h-11 rounded-full bg-teal-500 hover:bg-teal-300 font-bold grid place-items-center"><svg viewBox="0 0 24 24" width="20" height="20" fill="#0B111E" aria-hidden="true"><path d="M8 5.5v13c0 .8.9 1.3 1.6.9l10-6.5c.6-.4.6-1.4 0-1.8l-10-6.5c-.7-.4-1.6.1-1.6.9z"/></svg></button>
             <button onclick="ctlSeekRel(-10)" aria-label="Back 10 seconds" title="Back 10s" class="h-11 px-3 rounded-full bg-white/10 hover:bg-white/20 text-sm font-bold">&#8722;10s</button>
             <button onclick="ctlSeekRel(30)" aria-label="Forward 30 seconds" title="Forward 30s" class="h-11 px-3 rounded-full bg-white/10 hover:bg-white/20 text-sm font-bold">+30s</button>
-            <button id="ctlSkipIntro" onclick="skipPillNow()" aria-label="Skip intro or credits" title="Skip intro / credits" class="hidden h-11 px-4 rounded-full bg-teal-500 hover:bg-teal-300 text-sm font-bold">&#9209; Skip</button>
             <button id="ctlMute" onclick="ctlMuteToggle()" aria-label="Mute or unmute" title="Mute" class="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 grid place-items-center"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="#fff" stroke="none"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18 7a7 7 0 0 1 0 10"/></svg></button>
             <button id="ctlRate" onclick="ctlRateCycle()" aria-label="Playback speed" title="Speed" class="h-11 px-3 rounded-full bg-white/10 hover:bg-white/20 text-sm font-bold">1&#215;</button>
             <button id="ctlQ" onclick="qualityStep(1)" aria-label="Video quality" title="Quality: tap to cycle Auto / 1080p / 720p / 480p" class="h-11 px-3 rounded-full bg-white/10 hover:bg-white/20 text-sm font-bold">Auto</button>
@@ -6254,6 +6276,13 @@ async function openWatch(type, id, s=1, e=1, t=0){
   window._lastLoadAt = Date.now(); // restart the sync clock: provider settle noise after a load is dropped
   window._reassertCount = 0; window._reassertAt = 0; // fresh room-reassert budget per open
   window._perfLoadAt = Date.now(); window._perfSeen = false; window._stallCount = 0; // fresh stall budget per open
+  // 0.276 audit fix (race): per-open auto-subtitle state resets, native
+  // parity. Stale TRUEs from the previous title/episode kept AniPM episode
+  // 2+ from ever auto-loading (_anipmAutoDone) and let the K-drama provider
+  // fallback speak before THIS episode's chain had its turn (_subsChainTried).
+  window._anipmAutoDone = false;
+  window._anipmAutoOff = false;
+  window._subsChainTried = false;
   loadStoredSubs(); // auto-attach this title's remembered subtitle file
   wyzAutoSubs(); // none remembered? fetch the best match silently (English default)
   // late anime catch (deep links / cold continue entries): metadata now proves
@@ -11065,8 +11094,13 @@ async function wyzAutoSubs(){
     const cands = subSmartPick(items, ctx);
     if (!cands.length) return;
     // at most SUB.dlCap downloads per automatic attempt (quota protection);
-    // invalid files fall through to the next candidate automatically
+    // invalid files fall through to the next candidate automatically.
+    // 0.276 audit fix: the PARSED plausibility now decides - a file whose
+    // timeline wildly overshoots the video (plaus 0.2 = a different cut, the
+    // reported "fast then slow" class) loses to a plausible one inside the
+    // same quota; a clean match (>=0.95) stops spending the quota early.
     let loaded = false;
+    let bestCi = -1, bestPlaus = -1, bestCues = null;
     for (let ci = 0; ci < cands.length && ci < SUB.dlCap; ci++) {
       if (!subDlBudgetOk()) break;
       const pick = cands[ci].item;
@@ -11079,13 +11113,19 @@ async function wyzAutoSubs(){
       const val = subValidate(cues, ctx);
       if (!val.ok) continue;
       if (subStorageKey() !== myKey) return; // episode changed mid-fetch
+      const pl = val.plaus == null ? 0.8 : val.plaus;
+      if (pl > bestPlaus) { bestPlaus = pl; bestCi = ci; bestCues = cues; }
+      if (pl >= 0.95) break; // clean match: stop spending the download quota
+    }
+    if (bestCi >= 0) {
+      const pick = cands[bestCi].item;
+      const cues = bestCues;
       setSubs({ name: (pick.fileName || "wyzie.srt"), lang: (pick.display || wyzLang.toUpperCase()), cues, url: pick.url, corsUrl: pick.url, src: "wyzie", code: wyzLang,
-        pos: DEF_SUBPOS, offset: 0, fileId: (pick.fileName || pick.url), matchLabel: cands[ci].label });
+        pos: DEF_SUBPOS, offset: 0, fileId: (pick.fileName || pick.url), matchLabel: cands[bestCi].label });
       wyzQuotaClear();
       const ws = document.getElementById("watchStatus");
-      if (ws && (mirror === "cinesrc" || mirror === "vidbolt")) ws.textContent = `Subtitles auto-loaded (${cues.length} lines, ${cands[ci].label}) \u{2713} \u{2014} nudge sync anytime in \u{2699} \u{2192} Subs`;
+      if (ws && (mirror === "cinesrc" || mirror === "vidbolt")) ws.textContent = `Subtitles auto-loaded (${cues.length} lines, ${cands[bestCi].label}) \u{2713} \u{2014} nudge sync anytime in \u{2699} \u{2192} Subs`;
       loaded = true;
-      break;
     }
     if (!loaded) bsAuto(); // nothing validated cleanly: existing backup chain
   } catch(e){}
@@ -11314,7 +11354,7 @@ function safeLabel(x, fb){
 /* A provider subtitle track that carries a file URL can ride OUR overlay -
     styled + floating with the bar like CineSrc. No URL = their in-frame
     captions show instead (cross-origin text cannot be restyled). */
-function loadProviderTrack(t, fallbackName){
+function loadProviderTrack(t, fallbackName, onFail){
   try {
     const u = t && (t.url || t.file || t.src || t.link || (t.file && t.file.url) || null);
     if (!u || !/^https?:\/\//i.test(String(u))) return false;
@@ -11324,10 +11364,10 @@ function loadProviderTrack(t, fallbackName){
         setSubs({ name: safeLabel(fallbackName, "provider track"), lang: "", cues,
           url: String(u), corsUrl: String(u), src: "provider", code: "", pos: DEF_SUBPOS, offset: 0 });
         toast("Provider captions loaded into StreamBox - they float with the bar \u{2713}");
-      }
-    }).catch(() => {});
+      } else if (typeof onFail === "function") onFail(); // 0.276: unreadable file
+    }).catch(() => { if (typeof onFail === "function") onFail(); });
     return true;
-  } catch(e){ return false; }
+  } catch(e){ if (typeof onFail === "function") onFail(); return false; }
 }
 function anipmAutoSubs(){
   // AUTO anime subtitles, native app parity (0.275): AniPM's OWN track files
@@ -11356,10 +11396,19 @@ function anipmAutoSubs(){
     window._anipmAutoDone = true;
     window._anipmSubs = false;
     try { anipmSend("setSubtitles", { enabled: false }); } catch(e){}
-    if (!loadProviderTrack(t, label0(t, pick))) {
-      // no fetchable file: their in-frame caption is the only one that
-      // exists - better than nothing, and still never the chain
-      window._anipmSubs = label0(t, pick);
+    const autoLabel = label0(t, pick);
+    if (!loadProviderTrack(t, autoLabel, function onAutoTrackFail(){
+      // 0.276 audit fix: the file fetch died or parsed to nothing - their
+      // in-frame caption is the only one that exists (better than silence,
+      // never the chain) unless something of ours loaded meanwhile.
+      if (subFile && subFile.cues && subFile.cues.length) return;
+      window._anipmSubs = autoLabel;
+      try { anipmSend("setSubtitles", { enabled: true }); } catch(e){}
+      try { paintSubsBtn(); paintAV(); } catch(e){}
+    })) {
+      // no fetchable file at all: their in-frame caption is the only one
+      // that exists - better than nothing, and still never the chain
+      window._anipmSubs = autoLabel;
       try { anipmSend("setSubtitles", { enabled: true, label: t && (t.label || t.name) ? (t.label || t.name) : "" }); } catch(e){}
     }
     try { paintSubsBtn(); paintAV(); } catch(e){}
@@ -11584,6 +11633,12 @@ function subsRefreshForEpisode(){
   // chain fills the gap). Without this the party kept showing the old
   // episode's captions (an "S01E01" file over E5 was the reported bug).
   try { subFile = null; } catch(e){}
+  // 0.276 audit fix (race): the episode changed - every auto door resets
+  // with it (native parity). Stale flags from the previous episode either
+  // blocked the AniPM auto-load entirely or pre-armed the provider fallback.
+  window._anipmAutoDone = false;
+  window._anipmAutoOff = false;
+  window._subsChainTried = false;
   try { loadStoredSubs(); } catch(e){}
   try { wyzAutoSubs(); } catch(e){}
 }
@@ -12477,13 +12532,6 @@ function paintSkipPill(){
   const oHit = (!cHit && !inHit && loaded) ? outroHit() : null;
   const hasNext = !!oHit && !!nextAiredEp();
   const isTV = document.body.classList.contains("tv-mode") || document.body.classList.contains("tv-app");
-  const sk = document.getElementById("ctlSkipIntro");
-  if (sk) {
-    sk.classList.add("hidden"); // retired: the floating pill owns Skip on every target
-    if (cHit) { const t = "\u{23ED} Skip Recap"; if (sk.textContent !== t) sk.textContent = t; }
-    else if (inHit) { const t = "\u{23ED} Skip Intro"; if (sk.textContent !== t) sk.textContent = t; }
-    else if (oHit) { const t = hasNext ? "\u{23ED} Next Episode" : "\u{23ED} Skip Credits"; if (sk.textContent !== t) sk.textContent = t; }
-  }
   const fl = document.getElementById("skipFloat");
   if (fl) {
     fl.classList.toggle("hidden", !(cHit || inHit || oHit)); // every target gets the floating pill
