@@ -2491,10 +2491,67 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
     && !/\d+(\.\d+)?% (accurate|synced|confidence guaranteed)/i.test(blockSrc);
   const manualWins = /verifiedBy === "user"/.test(blockSrc) && /advise/.test(blockSrc);
   const immutable = /cue-time of this speech moment/.test(wk) && !/cues\[i\]\.s =/.test(wk);
-  const swCached = /streambox-v4/.test(fs.readFileSync(path.join(ROOT, "sw.js"), "utf8"));
-  if (engine && workerReal && noPlayback && honest && manualWins && immutable && swCached)
-    ok("audio-aware sync 3.0: real worker DSP, honest provider refusal + confidence states, manual outranks automatic, cues immutable, zero playback commands, worker precached");
-  else bad("engine 3.0 must keep the real DSP worker (VAD/enhance/xcorr), honest unavailable/refusal strings, manual-override precedence, immutable cues, no playback commands, and the sw.js precache bump");
+  const swSrc = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+  const swCached = /streambox-v5/.test(swSrc)
+    && /subalign4\.js/.test(swSrc) && /subsync-asr\.js/.test(swSrc);
+
+  /* ---- Engine 4.0 contract (added 2026-12-25) -------------------------
+     The production failure was that 3.0's audio gate never opens for a
+     cross-origin provider iframe. 4.0 must therefore (a) keep the honest
+     boundary, (b) ship the audio-free reference/cue-train path, (c) never
+     label speech-TIMING evidence as dialogue verification, and (d) surface
+     real diagnostics. */
+  const saPath = path.join(ROOT, "subalign4.js");
+  const asrPath = path.join(ROOT, "subsync-asr.js");
+  const sa = fs.existsSync(saPath) ? fs.readFileSync(saPath, "utf8") : "";
+  const asr = fs.existsSync(asrPath) ? fs.readFileSync(asrPath, "utf8") : "";
+  const v4core = sa
+    && /A\.solveLinear = function/.test(sa) && /A\.findOffset = function/.test(sa)
+    && /A\.globalOffsetCandidates = function/.test(sa) && /A\.piecewise = function/.test(sa)
+    && /A\.alignDialogue = function/.test(sa) && /A\.rankCandidates = function/.test(sa)
+    && /A\.evidenceLabel = function/.test(sa);
+  // §15 honesty: speech-timing evidence is NEVER called dialogue verification
+  const honestLabels = sa
+    && /case A\.EVIDENCE\.DIALOGUE: return "Dialogue Verified"/.test(sa)
+    && /case A\.EVIDENCE\.TIMING: return "Speech Timing Verified"/.test(sa)
+    && /case A\.EVIDENCE\.UNSUPPORTED: return "Unsupported"/.test(sa);
+  const noFakeDialogue = !/"Audio Verified"/.test(html)   // the old overclaim is gone
+    && /Speech Timing Verified/.test(html)
+    && !/\d+(\.\d+)?% (accurate|synced|confidence guaranteed)/i.test(html);
+  // §14 diagnostics: real state + Copy Diagnostics, and the honest banner
+  const diag = /function sub4Diagnostics\(/.test(html)
+    && /function sub4CopyDiagnostics\(/.test(html)
+    && /id="subDiag"/.test(html) && /Copy Diagnostics/.test(html)
+    && /Player type/.test(html) && /Audio access/.test(html)
+    && /Last rejection reason/.test(html) && /Manual override/.test(html);
+  // §16 mode system + the required actions
+  const modes = /function sub4SetMode\(/.test(html)
+    && /Force Re-Sync/.test(html) && /Clear Cached Correction/.test(html)
+    && /Reset Manual Adjustment/.test(html) && /Generate AI Captions/.test(html)
+    && /Advanced Dialogue Sync/.test(html);
+  // §9: cue suppression rides at lookup; the cue list itself is never mutated
+  const suppression = /SUB\.sync\.suppressed/.test(html)
+    && !/cues\.splice\(/.test(html) && !/cues\.length = 0/.test(html);
+  // §4/§5: real ASR - local model, opt-in download, honest capability
+  const asrReal = asr
+    && /ASR\.ensureModel = (async )?function/.test(asr) && /ASR\.transcribe = (async )?function/.test(asr)
+    && /ASR\.capability = (async )?function/.test(asr) && /ASR\.clearCache = (async )?function/.test(asr)
+    && /ASR\.wordsToCues = (async )?function/.test(asr)
+    && /whisper/i.test(asr)
+    && /window\.confirm\(/.test(html)            // download is user-confirmed
+    && /never downloads this/.test(html);
+  // the 4.0 block must also never touch playback
+  const blk4 = html.match(/Engine 4\.0: dialogue evidence[\s\S]*?Level 4: generate AI captions[\s\S]*?subSyncPaint\(\);\n\}/);
+  const blk4Src = blk4 ? blk4[0] : html.slice(html.indexOf("const SUB4 = {"));
+  const noPlayback4 = !/sendCmd\(|anipmSend\(|boltSeekTo\(|zenSeekTo\(|coreSend\(|\.pause\(\)|\.play\(\)/.test(blk4Src);
+
+  if (engine && workerReal && noPlayback && honest && manualWins && immutable && swCached
+      && v4core && honestLabels && noFakeDialogue && diag && modes && suppression && asrReal && noPlayback4)
+    ok("subtitle engine 3.0+4.0: real DSP worker, honest provider refusal, manual precedence, immutable cues, zero playback commands, audio-free cue-train + drift + piecewise alignment, dialogue/timing evidence kept distinct, real diagnostics with Copy Diagnostics, mode system, opt-in local ASR");
+  else bad("subtitle engine contract broken: engine=" + engine + " workerReal=" + workerReal + " noPlayback=" + noPlayback
+    + " honest=" + honest + " manualWins=" + manualWins + " immutable=" + immutable + " swCached=" + swCached
+    + " v4core=" + v4core + " honestLabels=" + honestLabels + " noFakeDialogue=" + noFakeDialogue
+    + " diag=" + diag + " modes=" + modes + " suppression=" + suppression + " asrReal=" + asrReal + " noPlayback4=" + noPlayback4);
 }
 
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
