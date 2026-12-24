@@ -1872,7 +1872,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 266; // bump every release alongside version.txt
+  const BUILD_NUM = 267; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -2889,6 +2889,7 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
           <button onclick="subFindBetter()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Find Better Match</button>
           <button onclick="subResync()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Resync</button>
           <button onclick="subSyncReset()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Reset</button>
+          <button onclick="subSyncAudioNow()" title="Listen to this video's audio (owned player only) and align subtitle timing to the actual speech - no upload, works offline" class="px-3 h-9 rounded-full bg-teal-500 hover:bg-teal-300 text-xs font-bold text-[#0B111E]">Sync Now (Listen)</button>
           <button onclick="subDialogueProbe()" title="Optional dialogue check: only on owned media and only with your configured speech service" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Dialogue Sync</button>
         </div>
         <input type="file" id="subRefInput" accept=".srt,.vtt,.txt,.ass,.ssa" class="hidden" onchange="subRefAlign(this)">
@@ -11598,8 +11599,16 @@ function setSubs(o, remember = true){
   try {
     if (o) {
       o.sessionKey = subStorageKey();
+      const prevFileId = SUB.sync.fileId || "";
       SUB.sync.fileId = o.fileId || "";
       subSyncReevaluate();
+      // 3.0: a timing correction is earned by ONE subtitle file on ONE
+      // release. A different file (language/version switch) starts
+      // unverified - the previous file's timing never transfers.
+      if (prevFileId !== SUB.sync.fileId) {
+        SUB.sync.offset = 0; SUB.sync.scale = 1; SUB.sync.segments = []; SUB.sync.anchors = [];
+        SUB.sync.verifiedBy = "none"; SUB.sync.label = "Timing Unverified";
+      }
       if (SUB.autoSync && subSyncRestore()) {
         subStatus("Previously verified match restored.");
       } else if (o.matchLabel) {
@@ -11753,6 +11762,9 @@ function subSyncPaint(){
         + kv("Anchors", anchorN + (anchorN ? " (last " + (s.anchors[anchorN - 1].cue | 0) + "s)" : ""))
         + kv("Verification", s.verifiedBy || "none")
         + kv("Residual error", residual == null ? "Unknown (need 2+ anchors)" : residual.toFixed(3) + "s")
+        + kv("Audio engine", (typeof SUBSYNC3 !== "undefined" && SUBSYNC3.state !== "idle")
+          ? ("v" + SUBSYNC3.engineVersion + " / " + SUBSYNC3.state + (SUBSYNC3.lastResult ? " / conf " + (SUBSYNC3.lastResult.confidence || 0).toFixed(2) + " / " + (SUBSYNC3.lastResult.variant || "?") + " variant" : ""))
+          : "not active")
         + kv("Clock source", "monotonic media estimator v5");
     }
   } catch(e){}
@@ -18104,7 +18116,12 @@ function subSyncSave(){
       offset: SUB.sync.offset, scale: SUB.sync.scale,
       segments: SUB.sync.segments, verifiedBy: SUB.sync.verifiedBy,
       fileId: SUB.sync.fileId, at: Date.now(),
-      anchors: (SUB.sync.anchors || []).slice(-4)
+      anchors: (SUB.sync.anchors || []).slice(-4),
+      // 3.0: how the correction was earned + which engine produced it, so
+      // audio-verified results can be invalidated on engine changes
+      method: SUB.sync.verifiedBy === "audio-verified" || SUB.sync.verifiedBy === "audio-estimated" ? "audio-vad-xcorr" : undefined,
+      engine: (SUB.sync.verifiedBy || "").indexOf("audio") === 0 ? SUBSYNC3.engineVersion : undefined,
+      conf: SUB.sync.evidence || undefined
     }));
     // bounded store: keep the newest 8 entries, drop >90 days
     const keys = [];
@@ -18125,19 +18142,27 @@ function subSyncLoad(ctx){
     if (Date.now() - (m.at || 0) > 90 * 24 * 3600 * 1000) return null;
     // NEVER apply a timing adjustment from a different release
     if (m.fp !== subFingerprint()) return null;
+    // audio-verified corrections are only as good as the engine that made
+    // them: a different engine version re-earns them from scratch
+    if (m.method === "audio-vad-xcorr" && m.engine !== SUBSYNC3.engineVersion) return null;
     return m;
   } catch(e){ return null; }
 }
 function subSyncRestore(){
   const m = subSyncLoad();
   if (!m) return false;
+  // never restore a correction earned by a DIFFERENT subtitle file
+  if (m.fileId && SUB.sync.fileId && m.fileId !== SUB.sync.fileId) return false;
   SUB.sync.offset = m.offset || 0;
   SUB.sync.scale = m.scale || 1;
   SUB.sync.segments = m.segments || [];
   SUB.sync.verifiedBy = m.verifiedBy || "none";
   SUB.sync.anchors = m.anchors || [];
   SUB.sync.fp = m.fp;
-  SUB.sync.label = m.verifiedBy === "user" ? "Previously Confirmed" : "Timing corrected (remembered)";
+  SUB.sync.label = m.verifiedBy === "user" ? "Previously Confirmed"
+    : m.verifiedBy === "audio-verified" ? "Audio Verified (remembered)"
+    : m.verifiedBy === "audio-estimated" ? "Speech Timing Estimated (remembered)"
+    : "Timing corrected (remembered)";
   return true;
 }
 function subSyncReevaluate(){
@@ -18262,6 +18287,367 @@ async function subResync(){
     if (subFile) subStatus("Best available subtitle loaded.");
   } catch(e){}
 }
+/* ================== Smart Subtitle Engine 3.0: audio-aware sync ==================
+   REAL audio synchronization wherever the media's audio is lawfully reachable
+   (the owned <video> shell + any future direct-media path). Provider embed
+   iframes are cross-origin and untouchable by any page - there the engine
+   says "Audio unavailable from this provider" and the 2.0 metadata/manual
+   paths stay in charge (never labeled audio-verified).
+
+   Pipeline (all off the UI thread except a 4k-block tap):
+     <video> -> MediaElementSource -> ScriptProcessor tap -> 8kHz mono blocks,
+     each stamped with the AUTHORITATIVE v.currentTime (not the estimator) ->
+     window assembly with seek/discontinuity rejection -> subsync-worker.js:
+     VAD + noisy-audio enhancement + FFT cross-correlation vs ORIGINAL cue
+     times -> evidence-gated offset/drift applied through the SAME lookup-time
+     transform (SUB.sync) - cues immutable, applied exactly once.
+
+   Design rules:
+     - Manual sync always outranks automatic: user-verified timing is only
+       ADVISED against, never overwritten.
+     - Confidence comes from measured evidence only (correlation peak, peak
+       separation, cue/speech coverage, speech ratio) - thresholds calibrated
+       on real-speech fixtures (tools/subsync-audio-regression.js + SMART-SUBTITLE-ENGINE-3.0-BENCHMARK.md).
+     - Zero playback commands, zero party traffic, no microphone, no network
+       upload: PCM is consumed inside the worker and released.
+     - Language-independent: aligns WHEN speech happens with WHEN cues show,
+       so translated subtitles (JP audio/EN subs, EN audio/Filipino subs)
+       align without any text comparison. */
+const SUBSYNC3 = {
+  engineVersion: 3,
+  minConfidence: 0.55,     // below: refuse (keep previous state)
+  verifyConfidence: 0.70,  // >=: "Audio Verified"; between: "Speech Timing Estimated"
+  windowPlan: [45, 90, 120],// adaptive windows; 15/22/30s windows measured too
+                         // ambiguous on real-speech benchmarks (see
+                         // SMART-SUBTITLE-ENGINE-3.0-BENCHMARK.md) - the plan
+                         // starts at the smallest MEASURED-reliable size
+  recheckEvery: 300,       // media seconds between drift re-checks once verified
+  maxLag: 120,             // CAM-grade offset search (s)
+  sr: 8000,
+  state: "idle",           // idle|waiting|capturing|analyzing|verified|estimated|refused|unavailable
+  token: 0,
+  blocks: [],              // {f32(8k), mediaAt, wallAt}
+  blocksSec: 0,
+  windowsDone: 0,
+  nextCheckAt: 0,
+  results: [],
+  lastResult: null,
+  ctx: null, src: null, tap: null,
+  worker: null, workerUrl: null, jobId: 0,
+  zeroSeenSec: 0,
+  lastStatus: "",
+  forced: false            // Sync Now pressed: analyze as soon as a window is ready
+};
+function subSync3Log(msg){ if (SUBSYNC3.lastStatus !== msg) { SUBSYNC3.lastStatus = msg; try { subStatus(msg); } catch(e){} } }
+function subSync3Available(){
+  try {
+    const v = document.getElementById("hlsVideo");
+    return !!(v && v.currentSrc && !v.error);
+  } catch(e){ return false; }
+}
+function subSync3WantRun(){
+  try {
+    return !!(SUB.autoSync && subFile && subFile.cues && subFile.cues.length >= 6
+      && subsOn && ourSubsActive() && subSync3Available()
+      && !document.getElementById("watchView").classList.contains("hidden"));
+  } catch(e){ return false; }
+}
+/* media identity: ANY change (episode, mirror, source, subtitle file) retires
+   in-flight analysis - stale results are never applied to new media */
+function subSync3Identity(){
+  try {
+    return subStorageKey() + "|" + subFingerprint() + "|" + (subFile ? (subFile.fileId || subFile.name) : "");
+  } catch(e){ return String(Math.random());
+  }
+}
+function subSync3Invalidate(){
+  SUBSYNC3.token++;
+  SUBSYNC3.blocks = []; SUBSYNC3.blocksSec = 0;
+  SUBSYNC3.windowsDone = 0; SUBSYNC3.results = [];
+  SUBSYNC3.forced = false; SUBSYNC3.zeroSeenSec = 0;
+  if (SUBSYNC3.state !== "unavailable") SUBSYNC3.state = "idle";
+}
+/* ---------- audio tap (analysis copy only - user audio untouched) ---------- */
+function subSync3EnsureTap(){
+  try {
+    if (SUBSYNC3.tap || !subSync3Available()) return SUBSYNC3.tap != null;
+    const v = document.getElementById("hlsVideo");
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    if (!SUBSYNC3.ctx) SUBSYNC3.ctx = new AC();
+    const ctx = SUBSYNC3.ctx;
+    if (ctx.state === "suspended") { try { ctx.resume(); } catch(e){} }
+    SUBSYNC3.src = ctx.createMediaElementSource(v); // throws on double-create: guarded by tap flag
+    SUBSYNC3.tap = ctx.createScriptProcessor(4096, 1, 1);
+    const decim = Math.max(1, Math.round(ctx.sampleRate / SUBSYNC3.sr));
+    const carry = [];
+    SUBSYNC3.tap.onaudioprocess = (ev) => {
+      try {
+        if (!subSync3WantRun() && !SUBSYNC3.forced) return; // no capture unless needed
+        const inp = ev.inputBuffer.getChannelData(0);
+        const mediaAt = v.currentTime; // authoritative media time (owned element)
+        const wallAt = performance.now();
+        // muted/volume-0 delivers digital silence that is NOT taint: skip
+        // those blocks entirely (windows resume when audio returns)
+        if (v.muted || v.volume === 0) { carry.length = 0; return; }
+        let peak = 0;
+        for (let i = 0; i < inp.length; i += decim) {
+          let s = 0, n = 0;
+          for (let j = i; j < Math.min(i + decim, inp.length); j++) { s += inp[j]; n++; }
+          carry.push(s / (n || 1));
+          if (Math.abs(s / (n || 1)) > peak) peak = Math.abs(s / (n || 1));
+        }
+        // cross-origin taint check: the source plays but delivers digital
+        // silence -> audio is NOT lawfully reachable -> stand down honestly
+        const blkSec = carry.length / SUBSYNC3.sr;
+        if (peak < 1e-5) {
+          SUBSYNC3.zeroSeenSec += blkSec;
+          if (SUBSYNC3.zeroSeenSec > 3 && !v.muted && v.volume > 0) {
+            SUBSYNC3.state = "unavailable";
+            subSync3Log("Audio unavailable from this provider.");
+            subSync3StopTap();
+            return;
+          }
+        } else SUBSYNC3.zeroSeenSec = 0;
+        SUBSYNC3.blocks.push({ f32: Float32Array.from(carry), mediaAt, wallAt });
+        carry.length = 0;
+        SUBSYNC3.blocksSec += blkSec;
+        while (SUBSYNC3.blocksSec - SUBSYNC3.blocks[0].f32.length / SUBSYNC3.sr > 100 && SUBSYNC3.blocks.length > 1) {
+          SUBSYNC3.blocksSec -= SUBSYNC3.blocks[0].f32.length / SUBSYNC3.sr;
+          SUBSYNC3.blocks.shift();
+        }
+        if (SUBSYNC3.state === "waiting") SUBSYNC3.state = "capturing";
+      } catch(e){}
+    };
+    SUBSYNC3.src.connect(SUBSYNC3.tap);
+    SUBSYNC3.tap.connect(ctx.destination); // pass-through: audio unchanged
+    return true;
+  } catch(e){ return false; }
+}
+function subSync3StopTap(){
+  try { if (SUBSYNC3.tap) { SUBSYNC3.tap.disconnect(); SUBSYNC3.tap.onaudioprocess = null; SUBSYNC3.tap = null; } } catch(e){}
+  try { if (SUBSYNC3.src) { SUBSYNC3.src.disconnect(); SUBSYNC3.src = null; } } catch(e){}
+}
+/* ---------- worker ---------- */
+async function subSync3Worker(){
+  try {
+    if (SUBSYNC3.worker) return SUBSYNC3.worker;
+    if (!SUBSYNC3.workerUrl) {
+      const src = await (await fetch("subsync-worker.js", { cache: "no-cache" })).text();
+      SUBSYNC3.workerUrl = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+    }
+    SUBSYNC3.worker = new Worker(SUBSYNC3.workerUrl);
+    return SUBSYNC3.worker;
+  } catch(e){ return null; }
+}
+/* ---------- window assembly with discontinuity rejection ---------- */
+function subSync3TakeWindow(targetSec){
+  try {
+    if (!SUBSYNC3.blocks.length) return null;
+    const v = document.getElementById("hlsVideo");
+    const rate = (v && v.playbackRate) || 1;
+    // walk back from the newest block until targetSec collected
+    let took = 0, idx = SUBSYNC3.blocks.length - 1, first = idx;
+    while (idx >= 0 && took < targetSec) {
+      took += SUBSYNC3.blocks[idx].f32.length / SUBSYNC3.sr;
+      first = idx;
+      idx--;
+    }
+    if (took < targetSec * 0.92) return null; // not enough captured yet
+    // continuity: each adjacent pair must advance media time at rate*realtime
+    // (a seek or track switch mid-window poisons the alignment - discard)
+    for (let i = first + 1; i < SUBSYNC3.blocks.length; i++) {
+      const a = SUBSYNC3.blocks[i - 1], b = SUBSYNC3.blocks[i];
+      const realSec = (b.wallAt - a.wallAt) / 1000;
+      const expected = realSec * rate;
+      if (Math.abs((b.mediaAt - a.mediaAt) - expected) > 0.35 + 0.15 * expected) {
+        // discontinuity: drop everything before it, window restarts after
+        SUBSYNC3.blocks.splice(0, i);
+        SUBSYNC3.blocksSec = SUBSYNC3.blocks.reduce((s, b2) => s + b2.f32.length / SUBSYNC3.sr, 0);
+        return null;
+      }
+    }
+    const parts = [];
+    for (let i = first; i < SUBSYNC3.blocks.length; i++) parts.push(SUBSYNC3.blocks[i].f32);
+    let total = 0;
+    for (const p of parts) total += p.length;
+    const pcm = new Float32Array(total);
+    let off = 0;
+    for (const p of parts) { pcm.set(p, off); off += p.length; }
+    return { pcm, t0: SUBSYNC3.blocks[first].mediaAt, dur: total / SUBSYNC3.sr };
+  } catch(e){ return null; }
+}
+/* ---------- analysis + application ---------- */
+async function subSync3Analyze(targetSec){
+  try {
+    if (SUBSYNC3.state === "analyzing") return;
+    const w = subSync3TakeWindow(targetSec);
+    if (!w) return;
+    const wk = await subSync3Worker();
+    if (!wk) { SUBSYNC3.state = "unavailable"; subSync3Log("Audio analysis unavailable on this browser."); return; }
+    const myToken = SUBSYNC3.token;
+    const id = ++SUBSYNC3.jobId;
+    SUBSYNC3.state = "analyzing";
+    SUBSYNC3.analyzeAt = Date.now();
+    subSync3Log(SUBSYNC3.lastResult && SUBSYNC3.lastResult.noisy ? "Improving noisy-audio recognition..." : "Analyzing audio...");
+    const cues = subFile.cues.map((c) => ({ s: c.s, e: c.e }));
+    wk.onmessage = (ev) => {
+      try {
+        const r = ev.data || {};
+        if (r.id !== id || myToken !== SUBSYNC3.token) return; // stale: media changed under us
+        SUBSYNC3.analyzeAt = 0;
+        SUBSYNC3.lastResult = r;
+        if (r.ok) {
+          SUBSYNC3.results.push(r);
+          subSync3Apply(r);
+        } else {
+          subSync3Refuse(r.why || "low-confidence");
+        }
+      } catch(e){}
+    };
+    wk.onerror = () => { try { SUBSYNC3.analyzeAt = 0; subSync3Refuse("worker-error"); } catch(e){} };
+    const pcmBuf = w.pcm.buffer;
+    wk.postMessage({ type: "analyze", id, pcm: w.pcm, sr: SUBSYNC3.sr, t0: w.t0, cues, opts: { maxLagSec: SUBSYNC3.maxLag } }, [pcmBuf]);
+  } catch(e){ try { subSync3Refuse("error"); } catch(e2){} }
+}
+function subSync3Refuse(why){
+  // not enough evidence: keep whatever state was valid before, try a longer
+  // window while the plan allows, then report honestly
+  const hadSync = SUB.sync.verifiedBy && SUB.sync.verifiedBy !== "none";
+  if (SUBSYNC3.windowsDone < SUBSYNC3.windowPlan.length - 1 && subSync3WantRun()) {
+    SUBSYNC3.windowsDone++;
+    SUBSYNC3.state = "capturing";
+    return; // next ticker pass takes the longer window
+  }
+  SUBSYNC3.state = "refused";
+  SUBSYNC3.forced = false; // one honest attempt per press: no busy retry loop
+  subSync3Log(hadSync ? "Subtitles synchronized." : "Unable to confidently synchronize.");
+}
+function subSync3Apply(r){
+  try {
+    // manual sync outranks automatic: advise only, never overwrite
+    if (SUB.sync.verifiedBy === "user") {
+      const applied = subMapCore(r.t0 + r.dur / 2 - r.offset);
+      const agree = Math.abs(applied - (r.t0 + r.dur / 2)) < 0.6;
+      SUBSYNC3.state = "verified";
+      subSync3Log(agree ? "Subtitles synchronized." : "Audio suggests a different timing - Undo/Reset to accept it.");
+      return;
+    }
+    const verified = r.confidence >= SUBSYNC3.verifyConfidence;
+    subUndoPush();
+    // anchor at the window center: the cue spoken at media-time `mid` is
+    // `mid - offset` in the cue timeline (offset measured against ORIGINAL
+    // cues - never the corrected ones, so corrections never stack)
+    const mid = r.t0 + r.dur / 2;
+    const audioAnchors = SUB.sync.anchors.filter((a) => a.audio)
+      .concat([{ cue: mid - r.offset, wall: mid, audio: true }]);
+    if (audioAnchors.length >= 2) {
+      const A = audioAnchors[audioAnchors.length - 2], B = audioAnchors[audioAnchors.length - 1];
+      const dc = B.cue - A.cue, dw = B.wall - A.wall;
+      const prev = SUBSYNC3.results.length > 1 ? SUBSYNC3.results[SUBSYNC3.results.length - 2] : null;
+      if (Math.abs(dc) > 45) {
+        let scale = dw / dc;
+        const near = [1, 24000 / 23976, 25 / 23.976, 25 / 24, 30 / 25, 24 / 25, 23.976 / 25]
+          .filter((q) => Math.abs(scale - q) < 0.006);
+        if (near.length === 1) scale = near[0]; // unambiguous fps hint only (2.0 rule)
+        if (scale > 0.85 && scale < 1.18) {
+          SUB.sync.scale = scale;
+          SUB.sync.offset = A.wall - A.cue * scale;
+          SUB.sync.anchors = SUB.sync.anchors.filter((a) => !a.audio).concat(audioAnchors.slice(-4));
+          SUB.sync.label = verified ? "Audio Verified (drift corrected)" : "Speech Timing Estimated (drift)";
+          subSync3Log("Correcting subtitle drift...");
+        }
+      } else if (prev && Math.abs(r.offset - prev.offset) > 0.5) {
+        // anchors too close for drift math but offsets clearly differ: keep constant
+        SUB.sync.scale = 1;
+        SUB.sync.offset = r.offset;
+        SUB.sync.anchors = SUB.sync.anchors.filter((a) => !a.audio).concat([{ cue: mid - r.offset, wall: mid, audio: true }]);
+        SUB.sync.label = verified ? "Audio Verified (offset " + (r.offset >= 0 ? "+" : "") + r.offset.toFixed(3) + "s)" : "Speech Timing Estimated (offset)";
+      } else {
+        // single effectively-constant measurement: refresh the constant
+        SUB.sync.scale = 1;
+        SUB.sync.offset = r.offset;
+        SUB.sync.anchors = SUB.sync.anchors.filter((a) => !a.audio).concat([{ cue: mid - r.offset, wall: mid, audio: true }]);
+        SUB.sync.label = verified ? "Audio Verified (offset " + (r.offset >= 0 ? "+" : "") + r.offset.toFixed(3) + "s)" : "Speech Timing Estimated (offset)";
+      }
+    } else {
+      SUB.sync.scale = 1;
+      SUB.sync.offset = r.offset;
+      SUB.sync.anchors = SUB.sync.anchors.filter((a) => !a.audio).concat([{ cue: mid - r.offset, wall: mid, audio: true }]);
+      SUB.sync.label = verified ? "Audio Verified (offset " + (r.offset >= 0 ? "+" : "") + r.offset.toFixed(3) + "s)" : "Speech Timing Estimated (offset)";
+    }
+    SUB.sync.verifiedBy = verified ? "audio-verified" : "audio-estimated";
+    SUB.sync.evidence = r.confidence;
+    SUBSYNC3.state = verified ? "verified" : "estimated";
+    SUBSYNC3.windowsDone = 0; // drift monitor uses short windows from here
+    SUBSYNC3.nextCheckAt = r.t0 + r.dur + SUBSYNC3.recheckEvery;
+    subSync3Log(verified ? "Subtitles synchronized." : "Estimated synchronization.");
+    try { paintCaps(true); } catch(e){}
+    try { subSyncSave(); } catch(e){}
+  } catch(e){}
+}
+/* ---------- lifecycle ticker (1 job at a time, adaptive windows) ---------- */
+function subSync3Tick(){
+  try {
+    if (!subSync3WantRun() && !SUBSYNC3.forced) {
+      if (SUBSYNC3.state === "capturing" || SUBSYNC3.state === "waiting") { SUBSYNC3.state = "idle"; SUBSYNC3.blocks = []; SUBSYNC3.blocksSec = 0; }
+      return;
+    }
+    if (SUBSYNC3.state === "unavailable" || SUBSYNC3.state === "refused") {
+      if (!SUBSYNC3.forced) return; // Sync Now may retry once after changes
+    }
+    // stall watchdog: a lost worker response must never pin the engine
+    if (SUBSYNC3.state === "analyzing" && SUBSYNC3.analyzeAt && Date.now() - SUBSYNC3.analyzeAt > 20000) {
+      SUBSYNC3.analyzeAt = 0;
+      SUBSYNC3.state = "capturing";
+    }
+    if (!subSync3EnsureTap()) { SUBSYNC3.state = "unavailable"; subSync3Log("Audio unavailable from this provider."); return; }
+    if (SUBSYNC3.ctx && SUBSYNC3.ctx.state === "suspended") { try { SUBSYNC3.ctx.resume(); } catch(e){} }
+    const v = document.getElementById("hlsVideo");
+    if (!v || v.paused || v.seeking || !v.currentSrc) { if (SUBSYNC3.state === "capturing") SUBSYNC3.state = "waiting"; return; }
+    const already = SUB.sync.verifiedBy === "audio-verified" || SUB.sync.verifiedBy === "audio-estimated";
+    // drift monitor: once audio-verified, re-check on short windows periodically
+    if (already && (SUBSYNC3.state === "verified" || SUBSYNC3.state === "estimated")) {
+      if ((v.currentTime || 0) < SUBSYNC3.nextCheckAt) return;
+      SUBSYNC3.state = "capturing"; // re-arm for the drift re-check window
+    }
+    if (SUBSYNC3.state === "idle" || SUBSYNC3.state === "waiting") {
+      if (SUBSYNC3.forced) subSync3Log("Checking dialogue timing...");
+      SUBSYNC3.state = "capturing";
+    }
+    if (SUBSYNC3.state !== "capturing") return;
+    const plan = SUBSYNC3.windowPlan;
+    const target = already
+      ? Math.min(45, plan[0])                    // drift re-check: short window
+      : plan[Math.min(SUBSYNC3.windowsDone, plan.length - 1)];
+    subSync3Analyze(target);
+  } catch(e){}
+}
+setInterval(() => { try { subSync3Tick(); } catch(e){} }, 1000);
+/* ---------- user entry points ---------- */
+function subSyncAudioNow(){
+  // "Sync Now (listen)": force a fresh window on the CURRENT media identity
+  try {
+    if (!subSync3Available()) { subStatus("Audio unavailable from this provider - use the manual sync controls."); return; }
+    if (!(subFile && subFile.cues && subFile.cues.length >= 6)) { subStatus("Load a subtitle file first."); return; }
+    SUBSYNC3.forced = true;
+    SUBSYNC3.state = "waiting";
+    SUBSYNC3.blocks = []; SUBSYNC3.blocksSec = 0;
+    SUBSYNC3.windowsDone = 0;
+    subStatus("Checking dialogue timing...");
+    subSync3Tick();
+  } catch(e){ subStatus("Unable to start audio analysis."); }
+}
+function subSyncAudioStatus(){ return SUBSYNC3.state; } // diag hook
+/* hooks: identity changes retire in-flight work; new subs kick the engine */
+(function subSync3Hooks(){
+  try {
+    const _reevaluate = subSyncReevaluate;
+    subSyncReevaluate = function(){ try { subSync3Invalidate(); } catch(e){} try { _reevaluate(); } catch(e){} };
+    const _setSubs = setSubs;
+    setSubs = function(o, remember){ try { subSync3Invalidate(); } catch(e){} _setSubs(o, remember); };
+  } catch(e){}
+})();
 /* ================== end Smart Subtitle Engine ================== */
 
 
