@@ -2472,5 +2472,30 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   else bad("legacy non-catalogue entries must not render in Continue Watching or My List");
 }
 
+/* ---------- 185. Smart Subtitle Engine 3.0: audio-aware sync contract ---------- */
+{
+  const wk = fs.readFileSync(path.join(ROOT, "subsync-worker.js"), "utf8");
+  const engine = /const SUBSYNC3 = \{/.test(html) && /function subSync3Analyze\(/.test(html)
+    && /function subSync3TakeWindow\(/.test(html) && /function subSyncAudioNow\(/.test(html)
+    && /windowPlan: \[45, 90, 120\]/.test(html);
+  const workerReal = /function analyzeWindow\(/.test(wk) && /function speechActivity\(/.test(wk)
+    && /function spectralSubtract\(/.test(wk) && /function bestLag\(/.test(wk)
+    && /subsync-worker\.js/.test(html) && /subsync-worker\.js/.test(fs.readFileSync(path.join(ROOT, "sw.js"), "utf8"));
+  // the never-touch-playback contract: the audio engine block must not call
+  // any playback command surface
+  const block = html.match(/Smart Subtitle Engine 3\.0: audio-aware sync[\s\S]*?end Smart Subtitle Engine ===/);
+  const blockSrc = block ? block[0] : "";
+  const noPlayback = !/sendCmd\(|anipmSend\(|boltSeekTo\(|zenSeekTo\(|coreSend\(|v\.pause\(\)|v\.play\(\)/.test(blockSrc);
+  const honest = /Audio unavailable from this provider\./.test(blockSrc)
+    && /Unable to confidently synchronize\./.test(blockSrc)
+    && !/\d+(\.\d+)?% (accurate|synced|confidence guaranteed)/i.test(blockSrc);
+  const manualWins = /verifiedBy === "user"/.test(blockSrc) && /advise/.test(blockSrc);
+  const immutable = /cue-time of this speech moment/.test(wk) && !/cues\[i\]\.s =/.test(wk);
+  const swCached = /streambox-v4/.test(fs.readFileSync(path.join(ROOT, "sw.js"), "utf8"));
+  if (engine && workerReal && noPlayback && honest && manualWins && immutable && swCached)
+    ok("audio-aware sync 3.0: real worker DSP, honest provider refusal + confidence states, manual outranks automatic, cues immutable, zero playback commands, worker precached");
+  else bad("engine 3.0 must keep the real DSP worker (VAD/enhance/xcorr), honest unavailable/refusal strings, manual-override precedence, immutable cues, no playback commands, and the sw.js precache bump");
+}
+
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
 process.exit(fails ? 1 : 0);

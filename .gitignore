@@ -7,3 +7,4 @@ node_modules/
 android/.idea/
 build-log.txt
 build-err.txt
+_scratch/

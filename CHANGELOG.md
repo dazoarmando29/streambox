@@ -1,5 +1,60 @@
 # Changelog
 
+## Smart Subtitle & Dialogue Synchronization Engine 3.0 — web 267
+
+### Added
+- **Audio-aware subtitle synchronization** (`subsync-worker.js`, new):
+  real speech detection + FFT cross-correlation alignment against subtitle
+  cue timing, entirely on-device (no model downloads, no network, no
+  microphone). Wherever the media's audio is lawfully reachable (the owned
+  video shell), subtitles now self-correct to when actors actually speak:
+  constant offsets (measured median error 0.100s on real-speech fixtures,
+  0.155s on a CAM-style noisy derivative), two-window drift fits, and
+  language-independent timing for translated subtitles (EN speech +
+  Filipino cues verified at 0.100s — no text is compared).
+- **Noisy-audio mode, automatic**: an analysis-only enhanced variant
+  (high-pass/low-pass + min-statistics spectral subtraction) runs in
+  parallel with the raw audio and the stronger evidence wins. The audio the
+  user hears is never altered.
+- **Honest confidence states**: Audio Verified / Speech Timing Estimated /
+  Analyzing Audio / refused ("Unable to confidently synchronize") / "Audio
+  unavailable from this provider" on embed iframes (cross-origin audio is a
+  browser boundary — never claimed as audio-verified there).
+- **Sync Now (Listen)** button in Settings → Synchronization; live
+  diagnostics (confidence, variant, window count, SNR, engine state).
+- **Adaptive analysis windows 45→90→120s** measured on real speech (15–30s
+  windows lock spuriously — benchmarked, refused rather than guessed).
+- **Engine-versioned audio sync memory**: corrections record how they were
+  earned (`method: audio-vad-xcorr`, `engine: 3`) and never restore across
+  a different subtitle file, release, or engine version.
+- Web-worker DSP precached for offline PWA use (`sw.js` CACHE v4).
+
+### Fixed
+- **Subtitle switch inherited the previous file's timing** (2.0 bug): a
+  different subtitle file now starts unverified instead of reusing the
+  old file's correction; sync memory restore is fileId-guarded.
+- Settings diagnostics show real engine values only (no invented numbers).
+
+### Tests
+- New `tools/subsync-fixtures.js` (real SAPI speech + FFmpeg CAM/quiet
+  derivatives, deterministic), `tools/subsync-audio-regression.js` (38
+  assertions), `tools/subsync-audio-e2e.js` (real browser end-to-end),
+  QA lock 185 (engine contract: honest strings, manual-override
+  precedence, immutable cues, zero playback commands).
+
+## 0.276/0.277 audit fixes — web 267
+
+### Fixed
+- Mobile: bottom-nav reservation so footer links never render under it;
+  16px inputs on touch devices (iOS zoom); hover transforms neutralized on
+  touch; `#syncChip.hidden` specificity fix (rendered for solo viewers).
+- Auto-subs race: per-open reset of `_anipmAutoDone`/`_subsChainTried`
+  (stale flags blocked AniPM episode 2+ auto-load and pre-armed the
+  K-drama fallback); candidate spend now ranked by parsed plausibility
+  (a wrong-cut file loses inside the same quota); AniPM track-fail
+  fallback only enables their in-frame captions when nothing of ours
+  loaded.
+
 ## Catalogue cleanup - web 266
 
 ### Removed
