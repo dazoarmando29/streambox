@@ -1872,7 +1872,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 269; // bump every release alongside version.txt
+  const BUILD_NUM = 270; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -2912,6 +2912,14 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
           <button onclick="sub4AsrClear()" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Delete Downloaded Model</button>
         </div>
         <div id="sub4AsrStatus" class="mt-2 text-[11px] text-gray-400">Speech model not loaded (optional - ordinary playback never downloads it).</div>
+        <p class="text-xs text-gray-400 font-bold mt-5 mb-2">EMBEDMASTER (OPTIONAL PROVIDER)</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="emPlayerId" type="text" placeholder="EmbedMaster player id (optional)" class="px-3 h-9 rounded-full bg-white/10 border border-white/20 text-xs w-56">
+          <button onclick="sub4SaveEmPlayerId()" title="Save your EmbedMaster player id (account feature). Leave empty to use the documented anonymous embed." class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Save</button>
+          <button onclick="sub4ProbeEm()" title="Ask EmbedMaster's public JSON API how many sources this title actually has" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Check Sources</button>
+          <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer" title="Let EmbedMaster's player render our subtitle file instead of our own overlay. Off by default - enabling it hides our overlay to avoid double captions."><input type="checkbox" id="emInjectToggle" class="switch" onchange="sub4ToggleEmInject(this.checked)"> Use their subtitle renderer</label>
+        </div>
+        <div id="emStatus" class="mt-2 text-[11px] text-gray-400">EmbedMaster: not checked yet. It is a cross-origin embed, so audio stays unreachable - but it reports real source counts and gives a documented playback clock.</div>
         <details class="mt-3" open>
           <summary class="text-[11px] text-gray-500 cursor-pointer select-none">Subtitle Diagnostics (real values only)</summary>
           <div id="subDiag" class="mt-2 text-[11px] text-gray-400 space-y-0.5"></div>
@@ -10235,6 +10243,11 @@ function forgetServer(){
    its embed ships no pop-up code of its own. */
 const MIRRORS = [
   { id: "cinesrc", name: "CineSrc" },
+  // EmbedMaster (embedmaster.com): documented iframe embed, TMDB/IMDb ids,
+  // documented postMessage command+event API, and our subtitle file can be
+  // injected via sub_url[]. Placed right after CineSrc because it is the
+  // intended alternative to it. Docs: https://embedmaster.com/docs
+  { id: "embedmaster", name: "EmbedMaster" },
   { id: "vidlink", name: "VidLink" },
   { id: "vidfast", name: "VidFast" },
   { id: "vidsrcto", name: "VidSrc" },
@@ -10254,7 +10267,7 @@ const MIRRORS = [
    frame). Everything else — INCLUDING our own CineSrc/VidZen, which sail
    through sandbox — carries the sandbox popup-block whenever Ad Shield is
    on: that is the website-side ad shield that killed the resume popups. */
-const NO_SANDBOX = new Set(["vidlink", "vidfast", "yapgrid", "anipm", "vidrift", "vidbolt"]);
+const NO_SANDBOX = new Set(["vidlink", "vidfast", "yapgrid", "anipm", "vidrift", "vidbolt", "embedmaster"]);
 /* TV-safe lineup helpers (TV_REMOTE_OK / IS_TV_DEVICE live in CONFIG above):
    only players a TV remote can actually drive. Genuine TV boxes get this
    automatically; anyone can flip it by hand in Playback Settings. */
@@ -10505,6 +10518,46 @@ try {
 function mirrorUrl(id){
   const tmdb = watchState.id, s = watchState.s, e = watchState.e, tv = watchState.type === "tv";
   switch (id) {
+    case "embedmaster": {
+      /* EmbedMaster (embedmaster.com/docs) - documented iframe embed.
+         Movie: https://embedmaster.link/[{player_id}/]movie/{tmdb|imdb}
+         TV:    https://embedmaster.link/[{player_id}/]tv/{tmdb|imdb}/{s}/{e}
+         - TMDB and IMDb ids are BOTH accepted (IMDb needs the tt prefix);
+           watchState.id is a TMDB id, which their docs list first-class.
+         - sub_url[]/sub_label[] inject OUR corrected subtitle file into their
+           player as the default track. Their docs require the subtitle host to
+           send access-control-allow-origin: * - our Wyzie files already ride
+           the Cloudflare Worker for exactly that reason.
+         - player_id is optional (account feature). Stored locally, never
+           required: without it the documented anonymous embed is used.
+         - autoplay=on / welcome_page=off are documented optional params and
+           match what this app already asks of every other provider.
+         NO sandbox attribute - their docs state the player will not work
+         inside one, so "embedmaster" is in NO_SANDBOX. */
+      const base = "https://embedmaster.link";
+      const pid = (function(){ try { return (localStorage.getItem("streambox_em_playerid") || "").trim(); } catch(e){ return ""; } })();
+      const pre = pid ? (base + "/" + encodeURIComponent(pid)) : base;
+      const q = new URLSearchParams();
+      q.set("autoplay", "on");
+      q.set("welcome_page", "off");
+      try {
+        // Injecting sub_url[] makes THEIR player render our file as its
+        // default track. That would double up with our own overlay, so it is
+        // OPT-IN (SUB.emInject, off by default). Their docs say it applies
+        // "on every premium player", so without a player_id it may not
+        // render at all - our overlay is the reliable path either way.
+        const inject = (typeof SUB !== "undefined" && SUB && SUB.emInject === true);
+        if (inject && typeof subFile !== "undefined" && subFile && subFile.corsUrl) {
+          q.append("sub_url[]", subFile.corsUrl);
+          q.append("sub_label[]", subFile.name || "StreamBox subs");
+        }
+      } catch(e){}
+      const qs = q.toString();
+      const idSeg = encodeURIComponent(String(tmdb));
+      return tv
+        ? `${pre}/tv/${idSeg}/${encodeURIComponent(String(s))}/${encodeURIComponent(String(e))}?${qs}`
+        : `${pre}/movie/${idSeg}?${qs}`;
+    }
     case "vidlink":
       return tv
         ? `https://vidlink.pro/tv/${tmdb}/${s}/${e}`
@@ -12083,7 +12136,10 @@ function paintCaps(force){
   let html = "";
   if (ourSubsActive()
       && !document.getElementById("watchView").classList.contains("hidden")
-      && (mirror === "cinesrc" || mirror === "vidbolt" || mirror === "anipm")) {
+      && (mirror === "cinesrc" || mirror === "vidbolt" || mirror === "anipm" || mirror === "embedmaster")
+      // EmbedMaster can render our subtitle file itself (sub_url[]). When the
+      // user opts into that, ours must stand down or every line doubles up.
+      && !(mirror === "embedmaster" && typeof SUB !== "undefined" && SUB && SUB.emInject === true)) {
     const t = subMapTime(capNow()); // smart sync transform (cues stay immutable)
     const cues = subFile.cues;
     // O(log n + k) lookup: binary search for the last start <= t, then a
@@ -14150,6 +14206,104 @@ document.getElementById("player").addEventListener("load", ()=>{
     if (!document.getElementById("watchView").classList.contains("hidden")) armStuckWatchdogs();
   } catch(e){}
 });
+/* ---------- EmbedMaster player bridge (embedmaster.com/docs) ----------
+   Their docs describe PlayerJS-style events on the parent window with
+   `source: "embedmaster_player"` and a documented command API we can drive
+   with `source: "embedmaster_player_command"`.
+
+   MEASURED 2026-12-29 by actually loading the embed (not assumed):
+     - https://embedmaster.link/movie/{id} 302-redirects to
+       https://embdmstrplayer.com/v2/<opaque-token>
+     - so the player's ORIGIN is embdmstrplayer.com, NOT embedmaster.link.
+       Pinning only the documented host would have rejected every real event.
+     - the player loads fine inside an iframe (its JS assets all served 200)
+     - the documented events were NOT observed in a ~60s run from a real
+       http origin: zero messages arrived at all.
+
+   Therefore this bridge is implemented DEFENSIVELY and reported HONESTLY:
+     - both origins are accepted (documented entry host + the real player host)
+     - the documented shape and the common PlayerJS shapes are both accepted
+     - an unrecognised message is ignored rather than guessed at
+     - SUB4.emBridge records whether anything has EVER actually arrived, and
+       the diagnostics panel reports that raw count. Nothing here claims an
+       "authoritative clock" until real traffic proves it.
+
+   Origin is still pinned and the mirror must still be "embedmaster" (a stale
+   frame from a switched-away source must never steer the clock). */
+const EM_HOSTS = new Set(["https://embedmaster.link", "https://embdmstrplayer.com"]);
+window.addEventListener("message", (event)=>{
+  try {
+    if (!EM_HOSTS.has(event.origin)) return;
+    if (mirror !== "embedmaster") return;
+    const d = event.data || {};
+    if (!d || typeof d !== "object") return;
+
+    // documented shape, or a PlayerJS-ish shape that carries an event name
+    const src = d.source || "";
+    const isDocumented = src === "embedmaster_player";
+    const ev = String(d.event || d.type || "");
+    if (!isDocumented && !ev) return;
+    // unrelated messages from the player page (analytics etc.) are counted
+    // but never interpreted
+    SUB4.emBridge.messages++;
+    if (isDocumented) SUB4.emBridge.documented++;
+    if (!ev) return;
+    SUB4.emBridge.events[ev] = (SUB4.emBridge.events[ev] || 0) + 1;
+    if (!SUB4.emBridge.firstAt) SUB4.emBridge.firstAt = Date.now();
+
+    const info = d.info || d.data || {};
+    // play/pause/ended adopt the same play-state conventions as every other
+    // provider so PBC (playback-behaviour guard) stays in charge.
+    if (ev === "play") {
+      pState.paused = false;
+      try { PBC.adoptPlay(); } catch(e){}
+      window._emPlaying = true;
+      try { hideSpin(); clearStuckTip(); clearTapHint(); } catch(e){}
+      try { ctlPaint(); } catch(e){}
+    }
+    if (ev === "pause") {
+      pState.paused = true;
+      try { PBC.adoptPause(); } catch(e){}
+      try { ctlPaint(); } catch(e){}
+    }
+    if (ev === "ended") {
+      pState.paused = true;
+      try { window._endedHandled = true; } catch(e){}
+      try { ctlPaint(); } catch(e){}
+    }
+
+    // --- time: accept the documented event plus the plausible shapes
+    const num = (v) => (typeof v === "number" && isFinite(v)) ? v : null;
+    const t = num(info.currentTime) ?? num(info.time) ?? num(info.position) ?? num(info.current)
+      ?? num(d.currentTime) ?? num(d.time) ?? num(d.position);
+    const dur = num(info.duration) ?? num(d.duration);
+    if (t != null) {
+      SUB4.emBridge.timed++;
+      const prevCur = pState.cur || 0;
+      pState.cur = t;
+      if (t > prevCur + 0.25) { try { window._unexpectedPauseAt = 0; } catch(e){} }
+      try { window._provMsgAt = Date.now(); window._emClockAt = Date.now(); } catch(e){}
+    }
+    if (dur != null && dur > 0) pState.dur = dur;
+    if (t != null && t > 0.5) window._emPlaying = true;
+    if (ev === "timeupdate" || ev === "time" || ev === "seeked" || ev === "play") {
+      try { hideSpin(); clearStuckTip(); clearTapHint(); } catch(e){}
+      try { ctlPaint(); } catch(e){}
+      try { autoSkipIntro(); } catch(e){}
+    }
+  } catch(e){}
+});
+/* Send a documented EmbedMaster player command. Never used to steer the
+   viewer without a user action - same contract as every other provider. */
+function emCmd(command, value){
+  try {
+    const f = document.getElementById("player");
+    if (!f || !f.contentWindow) return false;
+    f.contentWindow.postMessage({ source: "embedmaster_player_command", command: command, value: value }, "*");
+    return true;
+  } catch(e){ return false; }
+}
+
 window.addEventListener("message", (event)=>{
   if(event.origin !== "https://cinesrc.st") return;
   if (mirror !== "cinesrc") return; // stale frame from a switched-away mirror
@@ -18768,7 +18922,13 @@ const SUB4 = {
   captureSec: 0,
   asrEnabled: false,
   asrModelKey: "tiny-en",
-  diagLog: []
+  diagLog: [],
+  /* Raw counters for the EmbedMaster player bridge. These exist because the
+     documented event API could NOT be verified when the embed was actually
+     loaded (2026-12-29: the player loaded fine, zero messages arrived). So
+     instead of claiming an authoritative clock, we COUNT what really arrives
+     and report the count. A real session settles it. */
+  emBridge: { messages: 0, documented: 0, timed: 0, events: {}, firstAt: 0 }
 };
 function sub4A(){ try { return (typeof SubAlign4 !== "undefined" && SubAlign4) ? SubAlign4 : null; } catch(e){ return null; } }
 function sub4Asr(){ try { return (typeof SUBASR !== "undefined" && SUBASR) ? SUBASR : null; } catch(e){ return null; } }
@@ -18840,6 +19000,26 @@ function sub4Diagnostics(){
     "Timestamp": new Date().toISOString(),
     // --- playback
     "Active provider": (typeof mirror !== "undefined" ? mirror : "?") + (typeof watchState !== "undefined" && watchState ? " (" + watchState.type + " " + watchState.id + ")" : ""),
+    "Provider clock": (function(){
+      try {
+        if (typeof mirror !== "undefined" && mirror === "embedmaster") {
+          const b = SUB4.emBridge || { messages: 0, documented: 0, timed: 0 };
+          if (b.timed > 0) return "EmbedMaster player events - " + b.timed + " timed message(s) received";
+          if (b.messages > 0) return "EmbedMaster bridge alive but no timed events (" + b.messages + " other message(s))";
+          return "provider postMessage pulses (ESTIMATED - no EmbedMaster events received yet)";
+        }
+      } catch(e){}
+      return "provider postMessage pulses (estimated)";
+    })(),
+    "EmbedMaster bridge": (function(){
+      try {
+        const b = SUB4.emBridge || { messages: 0, documented: 0, timed: 0, events: {} };
+        if (!b.messages) return "no messages received (event API documented but not verified)";
+        return b.messages + " msgs / " + b.documented + " documented / " + b.timed + " timed - events: "
+          + JSON.stringify(b.events);
+      } catch(e){ return "unavailable"; }
+    })(),
+    "EmbedMaster availability": sub4EmAvailability(),
     "Player type": owned ? "owned <video> (audio reachable)" : "cross-origin iframe (audio NOT reachable)",
     "Media timestamp": (function(){ try { return capNow().toFixed(3) + "s"; } catch(e){ return "unavailable"; } })(),
     "Clock source": "monotonic media estimator v5 (provider postMessage pulses)",
@@ -19150,6 +19330,129 @@ function sub4VerifyDialogue(syncResult){
       return null;
     });
 }
+
+/* ---- EmbedMaster public JSON API (no key, permissive CORS) --------------
+   https://embedmaster.com/json-docs - documented, read-only, public.
+     GET /json/movie/check/{id}        id = IMDb tt... or numeric TMDb
+     GET /json/tv/check/{id}/{s}/{e}
+   Returns real availability data: sources_count and premium_sources_count
+   (their docs define "premium" as DIRECT HLS sources).
+
+   This is used ONLY to report real availability - never to obtain a stream
+   URL. Their player resolves playback internally and there is no documented
+   endpoint that returns a playable URL, so the owned-<video> path stays
+   dormant. Nothing here circumvents their delivery mechanism.
+
+   Why it is still worth wiring: mirror selection in this app is otherwise
+   blind - we try sources and hope. Real source counts let us tell the user
+   "17 sources available, 11 with direct HLS" instead of guessing. */
+const EMAPI = {
+  base: "https://embedmaster.com/json",
+  cache: new Map(),          // key -> {at, item}
+  ttl: 10 * 60 * 1000,       // their own documented /latest cache window
+  last: null,
+  lastErr: null
+};
+function emKey(id, s, e){ return (s != null && e != null) ? (id + "/" + s + "/" + e) : String(id); }
+/* Probe availability for the title currently open in the player. */
+async function emProbeCurrent(force){
+  try {
+    if (typeof watchState === "undefined" || !watchState || !watchState.id) return null;
+    const id = watchState.id;
+    const isTv = watchState.type === "tv";
+    const s = watchState.s, e = watchState.e;
+    const key = emKey(id, isTv ? s : null, isTv ? e : null);
+    const hit = EMAPI.cache.get(key);
+    if (hit && !force && (Date.now() - hit.at) < EMAPI.ttl) { EMAPI.last = hit.item; return hit.item; }
+    const path = isTv
+      ? (EMAPI.base + "/tv/check/" + encodeURIComponent(String(id)) + "/" + encodeURIComponent(String(s)) + "/" + encodeURIComponent(String(e)))
+      : (EMAPI.base + "/movie/check/" + encodeURIComponent(String(id)));
+    const res = await fetch(path, { method: "GET" });
+    if (!res.ok) { EMAPI.lastErr = "HTTP " + res.status; return null; }
+    const j = await res.json();
+    if (!j || j.ok !== true || !j.item) { EMAPI.lastErr = (j && j.error) || "bad response"; return null; }
+    EMAPI.cache.set(key, { at: Date.now(), item: j.item });
+    EMAPI.last = j.item; EMAPI.lastErr = null;
+    return j.item;
+  } catch(err) {
+    EMAPI.lastErr = String(err && err.message || err);
+    return null;
+  }
+}
+/* One honest line for the diagnostics panel. */
+function sub4EmAvailability(){
+  try {
+    const it = EMAPI.last;
+    if (!it) return EMAPI.lastErr ? ("unavailable (" + EMAPI.lastErr + ")") : "not probed yet";
+    return (it.sources_count || 0) + " sources, " + (it.premium_sources_count || 0) + " premium (direct HLS)";
+  } catch(e){ return "unavailable"; }
+}
+
+/* ---- EmbedMaster settings + availability UI ------------------------------ */
+function sub4SaveEmPlayerId(){
+  try {
+    const el = document.getElementById("emPlayerId");
+    const v = (el && el.value || "").trim();
+    if (v) localStorage.setItem("streambox_em_playerid", v);
+    else localStorage.removeItem("streambox_em_playerid");
+    const st = document.getElementById("emStatus");
+    if (st) st.textContent = v
+      ? "EmbedMaster player id saved - the documented player embed will be used on the next source load."
+      : "Player id cleared - the documented anonymous embed will be used.";
+    subStatus(v ? "EmbedMaster player id saved." : "EmbedMaster player id cleared.");
+  } catch(e){ subStatus("Couldn't save the EmbedMaster player id."); }
+}
+function sub4ToggleEmInject(on){
+  try {
+    if (typeof SUB === "undefined" || !SUB) return;
+    SUB.emInject = !!on;
+    try { if (typeof subSaveSettings === "function") subSaveSettings(); } catch(e){}
+    try { paintCaps(true); } catch(e){}
+    subStatus(on
+      ? "EmbedMaster will render our subtitle file - our overlay stands down to avoid double captions."
+      : "Our subtitle overlay is back in charge.");
+  } catch(e){}
+}
+async function sub4ProbeEm(){
+  const st = document.getElementById("emStatus");
+  if (st) st.textContent = "Checking EmbedMaster for this title...";
+  const it = await emProbeCurrent(true);
+  if (!st) return;
+  if (!it) {
+    st.textContent = "EmbedMaster: no data for this title (" + (EMAPI.lastErr || "no response") + ").";
+    return;
+  }
+  st.textContent = "EmbedMaster: " + (it.title || "") + " - " + (it.sources_count || 0) + " sources, "
+    + (it.premium_sources_count || 0) + " premium (direct HLS) available. "
+    + "Playback still runs in their cross-origin embed, so audio remains unreachable.";
+  subStatus("EmbedMaster reports " + (it.sources_count || 0) + " sources for this title.");
+}
+
+/* lifecycle hooks: probing happens when EmbedMaster is actually selected,
+   and the saved player id is restored into the field on boot */
+(function sub4EmHooks(){
+  try {
+    if (typeof setMirror === "function") {
+      const _setMirror = setMirror;
+      setMirror = function(m, auto){
+        _setMirror(m, auto);
+        try {
+          if (m === "embedmaster") {
+            emProbeCurrent(false).then(() => { try { subSyncPaint(); } catch(e){} });
+          }
+        } catch(e){}
+      };
+    }
+    const restore = () => {
+      try {
+        const el = document.getElementById("emPlayerId");
+        if (el) el.value = localStorage.getItem("streambox_em_playerid") || "";
+      } catch(e){}
+    };
+    if (document.readyState === "complete") restore();
+    else window.addEventListener("load", restore);
+  } catch(e){}
+})();
 
 /* Level 4: generate AI captions from recognized speech. Clearly labelled,
    never invents dialogue during silence (words without timestamps are

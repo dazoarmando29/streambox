@@ -2554,5 +2554,53 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
     + " diag=" + diag + " modes=" + modes + " suppression=" + suppression + " asrReal=" + asrReal + " noPlayback4=" + noPlayback4);
 }
 
+/* ---------- 186. EmbedMaster provider integration (documented API only) ---------- */
+{
+  const em = /id: "embedmaster", name: "EmbedMaster"/.test(html);
+  // their docs: "Sandbox attribute on our iframe is not allowed. If you try
+  // to add sandbox attribute our player will not work."
+  const noSandbox = /NO_SANDBOX = new Set\(\[[^\]]*"embedmaster"[^\]]*\]\)/.test(html);
+  // documented URL shapes, movie + tv, with the optional account player id
+  const urlShape = /case "embedmaster":/.test(html)
+    && /https:\/\/embedmaster\.link/.test(html)
+    && /\/tv\/\$\{idSeg\}\//.test(html) && /\/movie\/\$\{idSeg\}/.test(html)
+    && /streambox_em_playerid/.test(html);
+  // the player bridge must pin the ORIGIN and refuse stale frames - a
+  // switched-away source must never steer the media clock. Measured
+  // 2026-12-29: the embed 302s to embdmstrplayer.com, so BOTH hosts must be
+  // accepted or every real event is rejected.
+  const bridge = /EM_HOSTS = new Set\(\["https:\/\/embedmaster\.link", "https:\/\/embdmstrplayer\.com"\]\)/.test(html)
+    && /EM_HOSTS\.has\(event\.origin\)/.test(html)
+    && /mirror !== "embedmaster"/.test(html)
+    && /function emCmd\(/.test(html)
+    && /embedmaster_player_command/.test(html);
+  // HONESTY: the documented event API could not be verified when the embed was
+  // actually loaded, so the bridge must COUNT what really arrives and report
+  // the raw count - never claim an authoritative clock it has not seen.
+  const honestBridge = /emBridge: \{ messages: 0, documented: 0, timed: 0/.test(html)
+    && /EmbedMaster bridge alive but no timed events/.test(html)
+    && /event API documented but not verified/.test(html)
+    && !/EmbedMaster documented player events \(authoritative\)/.test(html);
+  // our overlay renders over it, and their subtitle renderer is OPT-IN so the
+  // two can never double up
+  const subs = /mirror === "embedmaster"/.test(html)
+    && /SUB\.emInject/.test(html)
+    && /sub_url\[\]/.test(html);
+  // the JSON API: public + documented, availability only. It must NOT pull a
+  // stream URL out of their player - their delivery mechanism is theirs.
+  const api = /const EMAPI = \{/.test(html)
+    && /https:\/\/embedmaster\.com\/json/.test(html)
+    && /\/movie\/check\//.test(html) && /\/tv\/check\//.test(html)
+    && /premium_sources_count/.test(html)
+    && !/embedmaster\.link[^"' ]*\.(m3u8|mp4)/i.test(html);
+  // and the UI must stay honest about what this provider cannot do
+  const honest = /cross-origin embed, so audio remains unreachable/.test(html)
+    && /EmbedMaster availability/.test(html);
+  if (em && noSandbox && urlShape && bridge && honestBridge && subs && api && honest)
+    ok("EmbedMaster provider: registered + sandbox-free (their docs require it), documented movie/tv embed shapes with optional player id, dual-origin + stale-frame-safe player bridge with the documented command API, bridge instrumented and honestly reported (no unverified 'authoritative clock' claim), opt-in subtitle injection that cannot double our overlay, public JSON API used for real source counts only (no stream-URL extraction), honest about unreachable audio");
+  else bad("EmbedMaster contract broken: em=" + em + " noSandbox=" + noSandbox + " urlShape=" + urlShape
+    + " bridge=" + bridge + " honestBridge=" + honestBridge + " subs=" + subs + " api=" + api + " honest=" + honest);
+}
+
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
 process.exit(fails ? 1 : 0);

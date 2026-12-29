@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>EmbedMaster bridge test</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; background: #0b111e; color: #dbe4f0; padding: 16px; }
+  iframe { width: 100%; height: 380px; border: 1px solid #243044; background: #000; }
+  #log { white-space: pre-wrap; font: 12px/1.5 ui-monospace, monospace; background: #121a28; padding: 10px; border-radius: 8px; margin-top: 10px; max-height: 260px; overflow: auto; }
+  .ok { color: #6ee7b7; } .warn { color: #fbbf24; } .bad { color: #f87171; }
+</style>
+<h1>EmbedMaster player bridge — live test</h1>
+<p>Embeds the documented URL and logs every <code>message</code> event, with its <code>origin</code>. This tests exactly the handler StreamBox uses.</p>
+<iframe id="player" src="https://embedmaster.link/movie/tt31193180?autoplay=on&welcome_page=off"
+        allow="autoplay *; fullscreen *; picture-in-picture *; encrypted-media *" allowfullscreen></iframe>
+<div>
+  <button onclick="sendCmd('play')">play</button>
+  <button onclick="sendCmd('pause')">pause</button>
+  <button onclick="sendCmd('seek', 60)">seek 60</button>
+  <button onclick="sendCmd('getDuration')">getDuration</button>
+</div>
+<div id="log"></div>
+<script>
+  const log = (m, cls) => {
+    const el = document.getElementById('log');
+    const d = document.createElement('div');
+    if (cls) d.className = cls;
+    d.textContent = new Date().toISOString().slice(11, 23) + '  ' + m;
+    el.appendChild(d); el.scrollTop = el.scrollHeight;
+  };
+  const seen = { origins: {}, sources: {}, events: {}, timed: 0, dur: null, lastTime: null };
+
+  window.addEventListener('message', (event) => {
+    const o = event.origin;
+    seen.origins[o] = (seen.origins[o] || 0) + 1;
+    const d = event.data;
+    if (!d || typeof d !== 'object') {
+      log('message from ' + o + ' (non-object) ' + String(d).slice(0, 80));
+      return;
+    }
+    const src = d.source || '(no source field)';
+    seen.sources[src] = (seen.sources[src] || 0) + 1;
+    if (d.source === 'embedmaster_player') {
+      const ev = String(d.event || '');
+      seen.events[ev] = (seen.events[ev] || 0) + 1;
+      const info = d.info || {};
+      const t = (typeof info.currentTime === 'number') ? info.currentTime
+        : (typeof info.time === 'number') ? info.time
+        : (typeof d.currentTime === 'number') ? d.currentTime : null;
+      const dur = (typeof info.duration === 'number') ? info.duration
+        : (typeof d.duration === 'number') ? d.duration : null;
+      if (t != null) { seen.timed++; seen.lastTime = t; }
+      if (dur != null && dur > 0) seen.dur = dur;
+      log('EMBEDMASTER EVENT from ' + o + ' -> event=' + ev + ' info=' + JSON.stringify(info).slice(0, 200),
+        (t != null || dur != null) ? 'ok' : 'warn');
+    } else {
+      log('other message from ' + o + ' -> source=' + src + ' keys=' + Object.keys(d).join(','));
+    }
+  });
+
+  function sendCmd(command, value) {
+    const f = document.getElementById('player');
+    f.contentWindow.postMessage({ source: 'embedmaster_player_command', command: command, value: value }, '*');
+    log('>> sent command ' + command + (value !== undefined ? ' ' + value : ''));
+  }
+
+  setTimeout(() => {
+    log('--- SUMMARY after 25s ---');
+    log('origins seen: ' + JSON.stringify(seen.origins), 'warn');
+    log('sources seen: ' + JSON.stringify(seen.sources), 'warn');
+    log('embedmaster events: ' + JSON.stringify(seen.events), 'warn');
+    log('timed events: ' + seen.timed + '   lastTime=' + seen.lastTime + '   duration=' + seen.dur,
+      (seen.timed > 0) ? 'ok' : 'bad');
+    log('VERDICT: ' + (seen.timed > 0
+      ? 'documented clock WORKS from origin(s) above'
+      : 'NO timed events received from embedmaster_player'), (seen.timed > 0) ? 'ok' : 'bad');
+  }, 25000);
+</script>
