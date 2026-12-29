@@ -1872,7 +1872,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 275; // bump every release alongside version.txt
+  const BUILD_NUM = 276; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -14432,7 +14432,14 @@ window.addEventListener("message", (event)=>{
           if (SUB4.userWantsSound && SUB4.soundRetries < 6) {
             SUB4.soundRetries++;
             setTimeout(function(){
-              try { if (SUB4.userWantsSound) sendCmd("unmute"); } catch(e){}
+              try {
+                if (!SUB4.userWantsSound) return;
+                // BOTH, every attempt: their setMuted() may be a silent
+                // no-op behind their catch(err){}, and setting volume is the
+                // other lever their engine exposes.
+                sendCmd("unmute");
+                sendCmd("volume", 1);
+              } catch(e){}
             }, 250);
           }
         } catch(e){}
@@ -14468,8 +14475,7 @@ window.addEventListener("message", (event)=>{
               try {
                 if (!SUB4.userWantsSound) return;
                 sendCmd("unmute");
-                const rep = SUB4.emBridge ? SUB4.emBridge.reportedVol : null;
-                if (rep == null || rep <= 0.001) sendCmd("volume", 1);
+                sendCmd("volume", 1);
               } catch(e){}
             }, 400);
           }
@@ -14715,13 +14721,17 @@ const PARTY = (() => {
           SUB4.userWantsSound = true;
           SUB4.soundRetries = 0;
           try { sendCmd("unmute"); } catch(e){}
-          /* "No sound" had two possible causes: muted, or volume 0. We sent
-             unmute but NEVER sent volume - and their player can be sitting at
-             volume 0, in which case unmuting changes nothing. */
-          try {
-            const rep = (typeof SUB4 !== "undefined" && SUB4 && SUB4.emBridge) ? SUB4.emBridge.reportedVol : null;
-            if (rep == null || rep <= 0.001) sendCmd("volume", 1);
-          } catch(e){}
+          /* ALWAYS send volume too - not conditionally.
+             MEASURED: their player reports volume 1.00, so the previous
+             conditional skipped the volume command entirely, leaving `unmute`
+             as the only thing we ever tried. Their command handler wraps
+             everything in `catch(err){}`, so if `e.setMuted()` throws (missing
+             or renamed in their engine) the unmute is a SILENT NO-OP and the
+             player stays muted in its own UI - exactly what the user
+             photographed. Many players clear mute when volume is set, and
+             setting volume to 1 when it is already 1 is harmless. So send
+             both, every time the viewer asks for sound. */
+          try { sendCmd("volume", 1); } catch(e){}
         }
       },
       pause(){ PBC.noteIntent(false); sendCmd("pause"); }, seek(t){ sendCmd("seek", [Math.floor(t)]); },
@@ -19253,6 +19263,7 @@ function sub4Diagnostics(){
           return (pState.muted ? "app thinks muted" : "app thinks unmuted") + " / " + rm + " / " + rep
             + " / viewer wants sound: " + (SUB4.userWantsSound ? "YES" : "no")
             + " / re-asserts: " + (SUB4.soundRetries || 0)
+            + " / unmute events from their player: " + (b.events && b.events.unmute ? b.events.unmute : 0)
             + " / commands sent: " + (SUB4.emCmds || 0);
         }
       } catch(e){}
