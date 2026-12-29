@@ -69,6 +69,9 @@ object Store {
     private const val K_STAB_GUARD = "stability_guard"
     private const val K_STAB_AUDIO = "stability_audio"
     private const val K_STAB_SUBSYNC = "stability_sub_resync"
+    private const val K_PIC_ON = "picture_enhance_on"
+    private const val K_PIC_PRESET = "picture_enhance_preset"
+    private const val K_PIC_STRENGTH = "picture_enhance_strength"
 
     private fun prefs(ctx: Context) =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -339,6 +342,29 @@ object Store {
 
     fun setStabilitySubResync(ctx: Context, on: Boolean) {
         prefs(ctx).edit().putBoolean(K_STAB_SUBSYNC, on).apply()
+    }
+
+    /* ---- Smart Video Enhancement 1.0 (picture, NOT device brightness) ----
+       These gate a real effect applied to the video surface. They are stored
+       separately from anything to do with screen brightness on purpose: the
+       brief requires the displayed video to improve, not the panel. */
+    fun pictureOn(ctx: Context): Boolean = prefs(ctx).getBoolean(K_PIC_ON, false)
+
+    fun setPictureOn(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean(K_PIC_ON, on).apply()
+    }
+
+    fun picturePreset(ctx: Context): String =
+        prefs(ctx).getString(K_PIC_PRESET, "original") ?: "original"
+
+    fun setPicturePreset(ctx: Context, key: String) {
+        prefs(ctx).edit().putString(K_PIC_PRESET, key).apply()
+    }
+
+    fun pictureStrength(ctx: Context): Float = prefs(ctx).getFloat(K_PIC_STRENGTH, 1f)
+
+    fun setPictureStrength(ctx: Context, v: Float) {
+        prefs(ctx).edit().putFloat(K_PIC_STRENGTH, v.coerceIn(0f, 1f)).apply()
     }
 
     /** Watch Party session (rejoin after app restart). App-private prefs only;

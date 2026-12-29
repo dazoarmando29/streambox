@@ -1,4 +1,4 @@
-plugins {
+﻿plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -19,7 +19,7 @@ android {
         // fresh debug key AND versionCode only moved up, so 'update' errored
         // and older builds could never be reinstalled.)
         versionCode = 50
-        versionName = "0.276"
+        versionName = "0.277"
         // Backend: Cloudflare Worker (catalog proxy + anime mapping).
         // Provider keys live in the Worker as Wrangler secrets - never here.
         buildConfigField("String", "API_BASE", "\"https://streambox-api.dazoarmando.workers.dev\"")
@@ -65,7 +65,7 @@ android {
 
     buildTypes {
         release {
-            // §22: R8 + resource shrinking for the release channel - smaller
+            // Â§22: R8 + resource shrinking for the release channel - smaller
             // dex, faster class loading on 1-2GB TVs. proguard-rules.pro keeps
             // the JS bridge and BuildConfig safe under minification.
             isMinifyEnabled = true
@@ -100,7 +100,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
-    // JVM unit tests (CaptionClock + playback regression suite, §22)
+    // JVM unit tests (CaptionClock + playback regression suite, Â§22)
     testImplementation("junit:junit:4.13.2")
     testImplementation(kotlin("test"))
 }

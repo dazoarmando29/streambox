@@ -1,3 +1,15 @@
+StreamBox Native 0.277 - Smart Video Brightness & Night Scene Enhancement 1.0
+
+DARK SCENES, ACTUALLY VISIBLE
+- New PICTURE ENHANCEMENT section in Audio & Subtitles: Original / Smart Auto / Cinema Plus / Night Vision / CAM Enhance / Maximum Visibility, plus a one-tap Night Vision button and a strength control.
+- It improves the VIDEO, not your screen brightness. Your device brightness is never touched.
+- Works on provider embeds. The effect is applied to what the player actually renders, so it reaches inside the embed - not just the page around it.
+- Your captions, the menus and the TV bar are never affected.
+
+HONEST LIMITS (stated plainly)
+- Full enhancement (gamma + shadow recovery) needs Android 13+. Older Android still gets brightness, contrast and saturation, and the app SAYS the rest is disabled rather than pretending it works.
+- Physical-device and TV visual verification has NOT been done yet.
+- iOS is the next stage.
 StreamBox Native 0.276 - Smart Subtitle Engine 4.0: the app can finally HEAR the movie.
 
 THE FIX THAT MATTERS

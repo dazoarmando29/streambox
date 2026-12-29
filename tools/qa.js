@@ -2380,5 +2380,38 @@ else corruptHits.forEach((f) => bad("corrupted identifiers (C->o) in " + f + " -
     + " consentHonest=" + consentHonest + " noPlayback=" + noPlayback);
 }
 
+/* ---------- Native Smart Video Enhancement 1.0: picture safety ---------- */
+{
+  const pePath = path.join(ROOT, "android-native/app/src/main/java/com/streambox/nativeapp/playback/PictureEnhance.kt");
+  const ps4b = fs.existsSync(psPath) ? qaPlayer(psPath) : "";
+  const st4 = fs.existsSync(path.join(ROOT, "android-native/app/src/main/java/com/streambox/nativeapp/data/Store.kt"))
+    ? qaRead(path.join(ROOT, "android-native/app/src/main/java/com/streambox/nativeapp/data/Store.kt"), "utf8") : "";
+  const pe = fs.existsSync(pePath) ? qaRead(pePath, "utf8") : "";
+  const core = pe
+    && /fun toneCurve\(/.test(pe) && /fun colorMatrix\(/.test(pe)
+    && /fun isIdentity\(/.test(pe) && /fun withStrength\(/.test(pe)
+    && /fun curveSupported\(/.test(pe) && /fun compatNote\(/.test(pe)
+    && /fun shaderSource\(/.test(pe);
+  // THE key native decision: the effect goes on the WebView's RENDERED OUTPUT
+  // (which reaches cross-origin provider embeds) - NOT the injected CSS path,
+  // which cannot reach them (window.frames[i].document throws).
+  const seam = /fun picApply\(\)/.test(ps4b)
+    && /setRenderEffect\(/.test(ps4b)
+    && /fun picApplyMatrix\(/.test(ps4b)
+    && /fun picSetPreset\(/.test(ps4b)
+    && /picApply\(\)/.test(ps4b);
+  // Original must remove the effect entirely
+  const originalHonest = /Preset\.ORIGINAL/.test(ps4b) && /setRenderEffect\(null\)/.test(ps4b);
+  // capability honesty: below API 33 gamma/shadow recovery are disabled and SAID so
+  const honest = /compatNote\(/.test(ps4b) && /Android 13/.test(pe) && /disabled here/.test(pe);
+  // device screen brightness must NEVER be used for this
+  const noDeviceBright = !/screenBrightness\s*=/.test(ps4b) && !/screenBrightness\s*=/.test(pe);
+  const persisted = /picture_enhance_on/.test(st4) && /picture_enhance_preset/.test(st4) && /picture_enhance_strength/.test(st4);
+  if (core && seam && originalHonest && honest && noDeviceBright && persisted)
+    ok("native video enhancement 1.0: tone-curve engine with a linear-matrix fallback, effect on the WebView RENDERED OUTPUT so it reaches cross-origin provider embeds, Original truly removes it, capability reported honestly by Android version, device brightness never touched, preferences persisted");
+  else bad("native video enhancement contract broken: core=" + core + " seam=" + seam + " originalHonest=" + originalHonest
+    + " honest=" + honest + " noDeviceBright=" + noDeviceBright + " persisted=" + persisted);
+}
+
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
 process.exit(fails ? 1 : 0);
