@@ -1872,7 +1872,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 270; // bump every release alongside version.txt
+  const BUILD_NUM = 271; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -9292,6 +9292,39 @@ function renderList(){
 const pState = { paused: true, muted: false, rate: 1, cur: 0, dur: 0, seeking: false };
 window._cmdQ = []; window._cineReady = false; window._qSeekD = 0;
 function sendCmd(command, args = []) {
+  if (mirror === "embedmaster") {
+    /* EmbedMaster documents a player command API
+       ({source:"embedmaster_player_command", command, value}).
+       BUG FIXED 2026-12-29: this function used to `return` for every mirror
+       except cinesrc, so on EmbedMaster the play/pause button, the seek bar
+       and the mute toggle were ALL dead - and since their player can start
+       muted, the viewer got "no audio" AND "can't pause or play". Both
+       reported in real TV-show testing, both caused by this one early
+       return. Route the SAME transport controls to their documented API. */
+    const v = (args && args.length) ? args[0] : undefined;
+    let cmd = null, val = undefined;
+    if (command === "play" || command === "pause") { cmd = command; }
+    else if (command === "seek") { cmd = "seek"; val = Math.max(0, Math.floor(Number(v) || 0)); }
+    else if (command === "mute") { cmd = "mute"; }
+    else if (command === "unmute") { cmd = "unmute"; }
+    else if (command === "volume") { cmd = "volume"; val = Math.round(Math.max(0, Math.min(1, Number(v == null ? 1 : v))) * 100); }
+    else if (command === "fullscreen") { cmd = "fullscreen"; }
+    // never invent a command their docs do not list
+    if (!cmd) return;
+    const ok = emCmd(cmd, val);
+    if (ok) {
+      // Their event bridge is NOT verified to deliver (measured: zero
+      // messages), so our own bar must still reflect the user's intent
+      // instead of freezing on the last known state.
+      if (cmd === "play") { pState.paused = false; try { PBC.adoptPlay(); } catch(e){} }
+      else if (cmd === "pause") { pState.paused = true; try { PBC.adoptPause(); } catch(e){} }
+      else if (cmd === "mute") pState.muted = true;
+      else if (cmd === "unmute") pState.muted = false;
+      else if (cmd === "seek") pState.cur = val;
+      try { ctlPaint(); } catch(e){}
+    }
+    return;
+  }
   if (mirror !== "cinesrc") return; // YouTube/alternate players have no command API
   // slow boxes (TV WebView especially) smash keys before the player's own
   // command listener is up — park seeks/play/pause until ready, then flush
@@ -14300,6 +14333,7 @@ function emCmd(command, value){
     const f = document.getElementById("player");
     if (!f || !f.contentWindow) return false;
     f.contentWindow.postMessage({ source: "embedmaster_player_command", command: command, value: value }, "*");
+    try { if (typeof SUB4 !== "undefined" && SUB4) SUB4.emCmds++; } catch(e){}
     return true;
   } catch(e){ return false; }
 }
@@ -14508,7 +14542,20 @@ const PARTY = (() => {
     const dur = () => (typeof pState !== "undefined" ? (pState.dur || 0) : 0);
     const paused = () => (typeof pState !== "undefined" ? !!pState.paused : true);
     if (m === "cinesrc") return { id: m, cap: "full", pos, dur, paused,
-      play(){ PBC.noteIntent(true); sendCmd("play"); }, pause(){ PBC.noteIntent(false); sendCmd("pause"); }, seek(t){ sendCmd("seek", [Math.floor(t)]); },
+      play(){
+        PBC.noteIntent(true);
+        sendCmd("play");
+        // EmbedMaster's player can start MUTED (browser autoplay policy plus
+        // its own default), and until this build our mute toggle was dead -
+        // which is exactly the "no audio" report. An explicit user PLAY is a
+        // real user gesture, so restoring sound here is both allowed and what
+        // the viewer asked for. Never used to force audio on someone who
+        // deliberately muted: this only runs on an explicit play press.
+        if (mirror === "embedmaster") {
+          try { sendCmd("unmute"); } catch(e){}
+        }
+      },
+      pause(){ PBC.noteIntent(false); sendCmd("pause"); }, seek(t){ sendCmd("seek", [Math.floor(t)]); },
       rate(r){ try { sendCmd("setPlaybackRate", [r]); } catch(e){} } };
     if (m === "anipm") return { id: m, cap: "full", pos, dur, paused,
       play(){ PBC.noteIntent(true); anipmSend("play"); }, pause(){ PBC.noteIntent(false); anipmSend("pause"); }, seek(t){ anipmSend("seek", { time: Math.floor(t) }); },
@@ -18928,7 +18975,8 @@ const SUB4 = {
      loaded (2026-12-29: the player loaded fine, zero messages arrived). So
      instead of claiming an authoritative clock, we COUNT what really arrives
      and report the count. A real session settles it. */
-  emBridge: { messages: 0, documented: 0, timed: 0, events: {}, firstAt: 0 }
+  emBridge: { messages: 0, documented: 0, timed: 0, events: {}, firstAt: 0 },
+  emCmds: 0
 };
 function sub4A(){ try { return (typeof SubAlign4 !== "undefined" && SubAlign4) ? SubAlign4 : null; } catch(e){ return null; } }
 function sub4Asr(){ try { return (typeof SUBASR !== "undefined" && SUBASR) ? SUBASR : null; } catch(e){ return null; } }
@@ -19018,6 +19066,15 @@ function sub4Diagnostics(){
         return b.messages + " msgs / " + b.documented + " documented / " + b.timed + " timed - events: "
           + JSON.stringify(b.events);
       } catch(e){ return "unavailable"; }
+    })(),
+    "Provider audio": (function(){
+      try {
+        if (mirror !== "undefined" && mirror === "embedmaster") {
+          return (pState.muted ? "muted" : "not muted") + " / commands routed to their API"
+            + (SUB4.emCmds ? " (" + SUB4.emCmds + " sent)" : "");
+        }
+      } catch(e){}
+      return (typeof pState !== "undefined" && pState.muted) ? "muted" : "not muted";
     })(),
     "EmbedMaster availability": sub4EmAvailability(),
     "Player type": owned ? "owned <video> (audio reachable)" : "cross-origin iframe (audio NOT reachable)",
