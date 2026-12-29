@@ -80,6 +80,56 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Toggle("Enhance dark scenes", isOn: Binding(
+                        get: { model.settings.pictureEnhanceOn },
+                        set: { on in
+                            model.settings.pictureEnhanceOn = on
+                            if on, model.settings.pictureEnhancePreset == "original" {
+                                model.settings.pictureEnhancePreset = "cinema"
+                            }
+                            if !on { model.settings.pictureEnhancePreset = "original" }
+                            model.web.applyPictureEnhancement()
+                            Haptics.tap()
+                        }))
+                    if model.settings.pictureEnhanceOn {
+                        Picker("Mode", selection: Binding(
+                            get: { model.settings.pictureEnhancePreset },
+                            set: { key in
+                                model.settings.pictureEnhancePreset = key
+                                model.settings.pictureEnhanceOn = (key != "original")
+                                model.web.applyPictureEnhancement()
+                                Haptics.tap()
+                            })) {
+                            ForEach(PictureEnhance.Preset.allCases.filter { $0 != .custom }, id: \.rawValue) { p in
+                                Text(p.label).tag(p.rawValue)
+                            }
+                        }
+                        Stepper(value: Binding(
+                            get: { model.settings.pictureEnhanceStrength },
+                            set: { model.settings.pictureEnhanceStrength = $0; model.web.applyPictureEnhancement() }),
+                                in: 0...1, step: 0.1) {
+                            Text("Strength: \(Int(model.settings.pictureEnhanceStrength * 100))%")
+                        }
+                    }
+                    Button("Night Vision (quick toggle)") {
+                        let nv = PictureEnhance.Preset.nightvision.rawValue
+                        if model.settings.pictureEnhanceOn && model.settings.pictureEnhancePreset == nv {
+                            model.settings.pictureEnhancePreset = "original"
+                            model.settings.pictureEnhanceOn = false
+                        } else {
+                            model.settings.pictureEnhancePreset = nv
+                            model.settings.pictureEnhanceOn = true
+                        }
+                        model.web.applyPictureEnhancement()
+                        Haptics.tap()
+                    }
+                } header: {
+                    Text("Picture Enhancement")
+                } footer: {
+                    Text(PictureEnhance.compatNote())
+                }
+
+                Section {
                     Toggle("App Lock (Face ID / Passcode)", isOn: lockBinding)
                     if model.settings.appLockEnabled {
                         Toggle("Lock after leaving the app", isOn: Binding(

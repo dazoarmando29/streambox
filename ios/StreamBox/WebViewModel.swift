@@ -118,6 +118,24 @@ final class WebViewModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         webView.evaluateJavaScript(js, completionHandler: nil)
     }
 
+    // MARK: - Smart Video Enhancement 1.0
+
+    /// Install (or remove) the picture enhancement inside the page.
+    ///
+    /// The CSS targets `#player` / `#hlsVideo` / `#hlsCanvas` — the VIDEO
+    /// SURFACE — and never `#playerBox`, because our subtitle overlay and the
+    /// control bar are siblings of `#player` and must stay untouched. Filtering
+    /// the iframe element reaches inside cross-origin provider embeds, exactly
+    /// as the web build does. Device brightness is never touched.
+    func applyPictureEnhancement() {
+        guard let s = model?.settings else { return }
+        let preset = PictureEnhance.Preset(rawValue: s.pictureEnhancePreset) ?? .original
+        var params = PictureEnhance.preset(preset)
+        params = PictureEnhance.withStrength(params, s.pictureEnhanceStrength)
+        let on = s.pictureEnhanceOn && preset != .original
+        evaluate(PictureEnhance.injectedJS(params, on: on))
+    }
+
     func openParty(_ code: String) {
         pendingPartyAfterLoad = code
         let safe = AppConfig.sanitizedPartyCode(code) ?? ""
@@ -192,6 +210,10 @@ final class WebViewModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
             guard let self = self else { return }
             self.webView.scrollView.refreshControl?.endRefreshing()
             self.injectAccessibilityModes()
+            // Smart Video Enhancement 1.0: a new document means new elements,
+            // so the picture filter must be re-installed or it silently
+            // disappears on every navigation / server switch.
+            self.applyPictureEnhancement()
             self.model?.webError = nil
             self.model?.dismissSplashIfNeeded()
         }

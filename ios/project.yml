@@ -1,4 +1,4 @@
-# StreamBox for iPhone + iPad - XcodeGen project definition.
+﻿# StreamBox for iPhone + iPad - XcodeGen project definition.
 #
 # This file IS the Xcode project source of truth (the .xcodeproj is
 # generated, never hand-edited):
@@ -17,8 +17,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "2.37"
-    CURRENT_PROJECT_VERSION: "267"
+    MARKETING_VERSION: "2.38"
+    CURRENT_PROJECT_VERSION: "274"
     SWIFT_VERSION: "5.9"
     ENABLE_USER_SCRIPT_SANDBOXING: "NO"
     CLANG_ENABLE_MODULES: "YES"
@@ -46,7 +46,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: "NO"
         CODE_SIGN_STYLE: Automatic
-        CURRENT_PROJECT_VERSION: "267"
+        CURRENT_PROJECT_VERSION: "274"
   StreamBoxTests:
     type: bundle.unit-test
     platform: iOS
