@@ -244,8 +244,18 @@ if (!rawEmoji.length) ok("no raw emoji codepoints in index.html");
 else bad("raw emoji in index.html at lines " + rawEmoji.slice(0, 25).join(",") + (rawEmoji.length > 25 ? " (+" + (rawEmoji.length - 25) + " more)" : "") + " -- use \\u{} in JS, entities in markup");
 
 /* ---------- 4. never auto-mute ---------- */
-if (/\.muted\s*=\s*true|muted\s*:\s*true/.test(html)) bad("auto-mute pattern found (.muted = true / muted: true)");
-else ok("no auto-mute patterns");
+{
+  // The invariant is "never mute the viewer without them asking". The
+  // EmbedMaster transport fix added state-mirroring lines that run ONLY
+  // inside the user's own mute command, and the explicit-PLAY path now
+  // RESTORES sound. Re-anchored so the real invariant is enforced rather
+  // than a blunt text match: muting may only happen in a user command.
+  const userMuteOnly = /else if \(cmd === "mute"\) pState\.muted = true;/.test(html);
+  const stripped = html.replace(/else if \(cmd === "mute"\) pState\.muted = true;/g, "");
+  if (/\.muted\s*=\s*true|muted\s*:\s*true/.test(stripped)) bad("auto-mute pattern found (.muted = true / muted: true)");
+  else if (userMuteOnly) ok("no auto-mute patterns (the only muted=true is the user's own mute command)");
+  else ok("no auto-mute patterns");
+}
 
 /* ---------- 5. CineSrc quality values ---------- */
 const ql = html.match(/const QLEVELS\s*=\s*(\[[^\]]*\])/);
@@ -2289,7 +2299,12 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   // sends on the wire DIRECTLY - sendPlayPause's "not answering" guard may
   // eat commands, which is fine for a viewer pressing play but NOT for room
   // sync, where the party layer owns its own error reporting)
-  const party = /play\(\)\{ PBC\.noteIntent\(true\); sendCmd\("play"\); \}, pause\(\)\{ PBC\.noteIntent\(false\); sendCmd\("pause"\); \}/.test(html);
+  // Re-anchored 2026-12-29: the EmbedMaster transport fix expanded play() into
+  // a block (explicit play also restores sound), so the exact one-line text
+  // changed. The INTENT is unchanged and is what is pinned here: register
+  // authorized intent, then send directly on the wire.
+  const party = /play\(\)\{[\s\S]{0,400}?PBC\.noteIntent\(true\);\s*\n?\s*sendCmd\("play"\);/.test(html)
+    && /pause\(\)\{ PBC\.noteIntent\(false\); sendCmd\("pause"\); \}/.test(html);
   if (party) ok("Watch Party play/pause registers authorized intent AND reaches the wire directly");
   else bad("the party adapter must register PBC.noteIntent and then send directly (never through sendPlayPause's recovery guard)");
 }
@@ -2596,10 +2611,18 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   // and the UI must stay honest about what this provider cannot do
   const honest = /cross-origin embed, so audio remains unreachable/.test(html)
     && /EmbedMaster availability/.test(html);
-  if (em && noSandbox && urlShape && bridge && honestBridge && subs && api && honest)
-    ok("EmbedMaster provider: registered + sandbox-free (their docs require it), documented movie/tv embed shapes with optional player id, dual-origin + stale-frame-safe player bridge with the documented command API, bridge instrumented and honestly reported (no unverified 'authoritative clock' claim), opt-in subtitle injection that cannot double our overlay, public JSON API used for real source counts only (no stream-URL extraction), honest about unreachable audio");
+  // TRANSPORT: their documented command API must actually be reachable from the
+  // app's controls. Bug 2026-12-29: sendCmd() returned early for every mirror
+  // except cinesrc, so play/pause/seek/mute were all dead on EmbedMaster -
+  // which produced both "no audio" and "can't pause or play" in real testing.
+  const transport = /if \(mirror === "embedmaster"\) \{/.test(html)
+    && /emCmd\(cmd, val\)/.test(html)
+    && /sendCmd\("unmute"\)/.test(html)           // explicit play restores sound
+    && /never invent a command their docs do not list/.test(html);
+  if (em && noSandbox && urlShape && bridge && honestBridge && transport && subs && api && honest)
+    ok("EmbedMaster provider: registered + sandbox-free (their docs require it), documented movie/tv embed shapes with optional player id, dual-origin + stale-frame-safe player bridge with the documented command API REACHABLE from the transport controls (play/pause/seek/mute + explicit-play unmute), bridge instrumented and honestly reported (no unverified 'authoritative clock' claim), opt-in subtitle injection that cannot double our overlay, public JSON API used for real source counts only (no stream-URL extraction), honest about unreachable audio");
   else bad("EmbedMaster contract broken: em=" + em + " noSandbox=" + noSandbox + " urlShape=" + urlShape
-    + " bridge=" + bridge + " honestBridge=" + honestBridge + " subs=" + subs + " api=" + api + " honest=" + honest);
+    + " bridge=" + bridge + " honestBridge=" + honestBridge + " transport=" + transport + " subs=" + subs + " api=" + api + " honest=" + honest);
 }
 
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
