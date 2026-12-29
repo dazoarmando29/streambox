@@ -1473,6 +1473,11 @@ private class PlayerMem(
     var sub4LastMatch by mutableStateOf("")
     var sub4LastSuccess by mutableStateOf("")
     var subSyncMode by mutableStateOf("auto") // auto | manual | auto-manual
+    // Smart Video Enhancement 1.0 - picture only, never device brightness
+    var picOn by mutableStateOf(Store.pictureOn(ctx))
+    var picPreset by mutableStateOf(com.streambox.nativeapp.playback.PictureEnhance.Preset.fromKey(Store.picturePreset(ctx)))
+    var picStrength by mutableFloatStateOf(Store.pictureStrength(ctx))
+    var picCompat by mutableStateOf("")
     var subStyle by mutableStateOf(Store.subStyle(ctx))
     var anipmQs by mutableStateOf(listOf<Int>())
     var anipmQ by mutableStateOf<Int?>(null)
@@ -1825,6 +1830,102 @@ fun PlayerScreen(
         pm.subUser = true
         val fp = subSync3Fingerprint(pm.subs?.name ?: "")
         Store.saveSubsPref(ctx, title.type, title.id, pm.subPos, pm.subOffset, pm.subScale, fp, pm.subs?.name ?: "", "user", 0)
+    }
+
+    /** Linear fallback: brightness / contrast / saturation / temperature.
+     *  Gamma and shadow recovery are NOT expressible in a colour matrix, so
+     *  they are honestly reported as unavailable rather than shipped as
+     *  decoration. Declared BEFORE picApply because Kotlin local functions do
+     *  not forward-reference. */
+    fun picApplyMatrix(w: android.webkit.WebView, params: com.streambox.nativeapp.playback.PictureEnhance.Params) {
+        try {
+            val p0 = com.streambox.nativeapp.playback.PictureEnhance
+            val m = p0.colorMatrix(params) ?: return
+            val cm = android.graphics.ColorMatrix(m)
+            val paint = android.graphics.Paint()
+            paint.colorFilter = android.graphics.ColorMatrixColorFilter(cm)
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                w.setRenderEffect(
+                    android.graphics.RenderEffect.createColorFilterEffect(
+                        android.graphics.ColorMatrixColorFilter(cm)
+                    )
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                w.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, paint)
+            }
+        } catch (e: Throwable) {}
+    }
+
+    /** Smart Video Enhancement 1.0 - apply the picture filter.
+     *
+     *  Applied to the WebView's RENDERED OUTPUT, which covers cross-origin
+     *  provider embeds, their controls and their captions alike. Our own
+     *  Compose UI (menus, the TV bar, our subtitle pill) is separate Views
+     *  and is never touched - the same rule the web build enforces by
+     *  filtering the iframe rather than its wrapper.
+     *
+     *  Never touches device screen brightness: the brief requires the
+     *  displayed VIDEO to improve, not the panel backlight. */
+    fun picApply() {
+        try {
+            val PE = com.streambox.nativeapp.playback.PictureEnhance
+            if (!pm.picOn || pm.picPreset == com.streambox.nativeapp.playback.PictureEnhance.Preset.ORIGINAL) {
+                // Original must restore UNMODIFIED rendering - remove the
+                // effect entirely rather than applying an identity filter
+                pm.web?.let { w ->
+                    try {
+                        if (android.os.Build.VERSION.SDK_INT >= 31) w.setRenderEffect(null)
+                        else w.setLayerType(android.view.View.LAYER_TYPE_NONE, null)
+                    } catch (e: Throwable) {}
+                }
+                pm.picCompat = PE.compatNote(android.os.Build.VERSION.SDK_INT)
+                return
+            }
+            var params = PE.preset(pm.picPreset)
+            params = PE.withStrength(params, pm.picStrength)
+            val sdk = android.os.Build.VERSION.SDK_INT
+            val w = pm.web
+            if (w == null) { pm.picCompat = PE.compatNote(sdk); return }
+            if (PE.curveSupported(sdk)) {
+                // API 33+: the real tone curve (gamma + shadow lift) via AGSL
+                try {
+                    val src = PE.shaderSource(params)
+                    val curve = PE.toneCurve(params, 32)
+                    val shader = android.graphics.RuntimeShader(src)
+                    shader.setFloatUniform("curve", curve)
+                    shader.setFloatUniform("brightness", params.brightness)
+                    shader.setFloatUniform("contrast", params.contrast)
+                    shader.setFloatUniform("saturation", params.saturation)
+                    val eff = android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "inputShader")
+                    w.setRenderEffect(eff)
+                } catch (e: Throwable) {
+                    // fall back to the linear matrix rather than lose the control
+                    picApplyMatrix(w, params)
+                }
+            } else {
+                // API 31-32 and below: colour matrix (linear controls only)
+                picApplyMatrix(w, params)
+            }
+            pm.picCompat = PE.compatNote(sdk)
+        } catch (e: Throwable) {}
+    }
+
+    /** Change the enhancement mode (persisted). */
+    fun picSetPreset(pr: com.streambox.nativeapp.playback.PictureEnhance.Preset) {
+        pm.picPreset = pr
+        pm.picOn = pr != com.streambox.nativeapp.playback.PictureEnhance.Preset.ORIGINAL
+        Store.setPictureOn(ctx, pm.picOn)
+        Store.setPicturePreset(ctx, pr.key)
+        picApply()
+        pm.subMsg = if (pm.picOn) "Picture: " + pr.label else "Original picture restored."
+    }
+
+    /** One-tap Night Vision, same as the web build. */
+    fun picQuickNight() {
+        val nv = com.streambox.nativeapp.playback.PictureEnhance.Preset.NIGHTVISION
+        if (pm.picOn && pm.picPreset == nv) picSetPreset(com.streambox.nativeapp.playback.PictureEnhance.Preset.ORIGINAL)
+        else picSetPreset(nv)
     }
 
     /** Section 14: one tap copies the real state so a bad session becomes
@@ -2620,6 +2721,10 @@ fun PlayerScreen(
         // 0.272: same deterministic policy as the injected default -
         // convolve is BOOST-only on phones, never on TV (PicturePass).
         cmd("window.__sb && window.__sb.crispMode(" + com.streambox.nativeapp.playback.PicturePass.level(big, pm.fluidMode, com.streambox.nativeapp.perf.Turbo.current(), pm.slowSession) + ")")
+        // Smart Video Enhancement 1.0: a source switch rebuilds the page and
+        // its render target, so the picture filter must be re-applied -
+        // otherwise the enhancement silently disappears on every server hop.
+        picApply()
         if (pm.slowSession) cmd("window.__sb && window.__sb.slow(true)")
         if (pm.playing) cmd("window.__sb && window.__sb.play()")
         delay(5000)
@@ -3806,6 +3911,12 @@ fun PlayerScreen(
                                     big, pm.fluidMode, com.streambox.nativeapp.perf.Turbo.current(), pm.slowSession,
                                 )
                                 view?.evaluateJavascript("window.__sbCrispLvl=" + lvl + ";" + SB_HOOK, null)
+                                // Smart Video Enhancement 1.0: the WebView's
+                                // render target is new after every load, so
+                                // the picture filter has to be re-applied here
+                                // too (this is the seam that fires on every
+                                // server/episode change).
+                                pm.main.post { picApply() }
                             } catch (e: Exception) {
                             }
                         }
@@ -5852,6 +5963,90 @@ fun PlayerScreen(
                                     "anchors and saved corrections still work."
                             },
                             color = if (audioReachable) Color(0xFF6EE7B7) else Color(0xFFFBBF24),
+                            fontSize = 10.sp,
+                        )
+                        // ---- Smart Video Enhancement 1.0 (picture).
+                        // Applied to the WebView's rendered output, so it
+                        // reaches cross-origin provider embeds - unlike the
+                        // existing Crisp CSS pass, which cannot. Never
+                        // touches device brightness, and never our own UI.
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("PICTURE ENHANCEMENT", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Spacer(modifier = Modifier.weight(1f))
+                            Text(
+                                if (pm.picOn) pm.picPreset.label else "Original",
+                                color = Accent,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 12.sp,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            com.streambox.nativeapp.playback.PictureEnhance.Preset.entries
+                                .filter { it != com.streambox.nativeapp.playback.PictureEnhance.Preset.CUSTOM }
+                                .forEach { pr ->
+                                    StyleChip(pr.label, on = pm.picOn && pm.picPreset == pr, big = big) {
+                                        picSetPreset(pr)
+                                    }
+                                }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            StyleChip(
+                                if (pm.picOn && pm.picPreset == com.streambox.nativeapp.playback.PictureEnhance.Preset.NIGHTVISION)
+                                    "Night Vision: On" else "Night Vision",
+                                on = pm.picOn && pm.picPreset == com.streambox.nativeapp.playback.PictureEnhance.Preset.NIGHTVISION,
+                                big = big,
+                            ) { picQuickNight() }
+                            StyleChip("Original", on = !pm.picOn, big = big) {
+                                picSetPreset(com.streambox.nativeapp.playback.PictureEnhance.Preset.ORIGINAL)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Strength", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Spacer(modifier = Modifier.weight(1f))
+                            Text(
+                                (pm.picStrength * 100).toInt().toString() + "%",
+                                color = Accent, fontWeight = FontWeight.Black, fontSize = 12.sp,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            StyleChip("-", on = false, big = big) {
+                                pm.picStrength = (pm.picStrength - 0.1f).coerceIn(0f, 1f)
+                                Store.setPictureStrength(ctx, pm.picStrength)
+                                picApply()
+                            }
+                            StyleChip("+", on = false, big = big) {
+                                pm.picStrength = (pm.picStrength + 0.1f).coerceIn(0f, 1f)
+                                Store.setPictureStrength(ctx, pm.picStrength)
+                                picApply()
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        // Honest capability note: never claim a control works
+                        // when this Android version cannot express it.
+                        Text(
+                            pm.picCompat.ifEmpty {
+                                com.streambox.nativeapp.playback.PictureEnhance.compatNote(android.os.Build.VERSION.SDK_INT)
+                            },
+                            color = Dim,
+                            fontSize = 10.sp,
+                        )
+                        Text(
+                            "Picture only - captions, menus and the TV bar are never affected, and device brightness is never changed.",
+                            color = Dim,
                             fontSize = 10.sp,
                         )
                         Spacer(modifier = Modifier.height(12.dp))
