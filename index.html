@@ -1872,7 +1872,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 271; // bump every release alongside version.txt
+  const BUILD_NUM = 272; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -2821,6 +2821,76 @@ const IS_TV_DEVICE = /Android TV|Smart TV|SmartTV|Tizen|WebOS|TV;|GoogleTV|BRAVI
       <div id="sleepRow" class="flex flex-wrap gap-2 mb-3"></div>
       <button id="sleepEndBtn" onclick="sleepEndToggle()" class="w-full py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-sm mb-1">Sleep when video ends: Off</button>
       <p class="text-[11px] text-gray-500">Timer pauses playback after the set time. TV-safe: survives channel surfing within this page.</p>
+
+      <!-- ============ PICTURE ENHANCEMENT (Engine 1.0) ============
+           Dark-scene visibility. The filter is applied to the VIDEO SURFACE
+           ONLY (#player / #hlsVideo / #hlsCanvas) - never to #playerBox,
+           because #capOverlay and the control bar are its siblings and must
+           stay untouched. Gamma convention is stated on the control itself:
+           higher = brighter. -->
+      <p class="text-xs text-gray-400 font-bold mt-5 mb-2">PICTURE ENHANCEMENT
+        <span id="picChip" class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/10 border border-white/15 text-gray-200">Original</span>
+      </p>
+      <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+            <input type="checkbox" id="picOn" class="switch" onchange="picToggle(this.checked)"> Enhancement
+          </label>
+          <select id="picPreset" onchange="picSetPreset(this.value)" class="px-3 h-9 rounded-full bg-white/10 border border-white/20 text-xs font-bold">
+            <option value="original">Original</option>
+            <option value="auto">Smart Auto</option>
+            <option value="cinema">Cinema Plus</option>
+            <option value="nightvision">Night Vision</option>
+            <option value="cam">CAM Enhance</option>
+            <option value="maxvis">Maximum Visibility</option>
+            <option value="custom">Custom</option>
+          </select>
+          <button id="picNvQuick" onclick="picQuickNight()" title="Toggle Night Vision on the current source" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Night Vision</button>
+          <button onclick="picReset()" title="Restore the unmodified original picture" class="px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Reset to Original</button>
+        </div>
+        <p id="picCompat" class="text-[11px] text-gray-500 mt-2">Original picture - no enhancement applied.</p>
+
+        <p class="text-xs text-gray-400 font-bold mt-4 mb-2">QUICK ADJUST</p>
+        <div class="space-y-2">
+          <label class="block text-[11px] text-gray-400">Strength <span id="picStrengthV" class="text-gray-200 ml-1">100%</span>
+            <input id="picStrength" type="range" min="0" max="100" value="100" class="w-full mt-1" oninput="picSlide('strength', this.value)">
+          </label>
+          <label class="block text-[11px] text-gray-400">Brightness <span id="picBrightnessV" class="text-gray-200 ml-1">100%</span>
+            <input id="picBrightness" type="range" min="50" max="250" value="100" class="w-full mt-1" oninput="picSlide('brightness', this.value)">
+          </label>
+          <label class="block text-[11px] text-gray-400">Gamma <span id="picGammaV" class="text-gray-200 ml-1">1.00</span> <span class="text-gray-500">(higher = brighter)</span>
+            <input id="picGamma" type="range" min="50" max="250" value="100" class="w-full mt-1" oninput="picSlide('gamma', this.value)">
+          </label>
+        </div>
+
+        <details class="mt-3">
+          <summary class="text-[11px] text-gray-500 cursor-pointer select-none">Advanced picture settings</summary>
+          <div class="space-y-2 mt-2">
+            <label class="block text-[11px] text-gray-400">Contrast <span id="picContrastV" class="text-gray-200 ml-1">100%</span>
+              <input id="picContrast" type="range" min="50" max="150" value="100" class="w-full mt-1" oninput="picSlide('contrast', this.value)">
+            </label>
+            <label class="block text-[11px] text-gray-400">Shadow Recovery <span id="picShadowV" class="text-gray-200 ml-1">0%</span>
+              <input id="picShadow" type="range" min="0" max="100" value="0" class="w-full mt-1" oninput="picSlide('shadowRecovery', this.value)">
+            </label>
+            <label class="block text-[11px] text-gray-400">Highlight Protection <span id="picHighlightV" class="text-gray-200 ml-1">0%</span>
+              <input id="picHighlight" type="range" min="0" max="100" value="0" class="w-full mt-1" oninput="picSlide('highlightProtection', this.value)">
+            </label>
+            <label class="block text-[11px] text-gray-400">Saturation <span id="picSaturationV" class="text-gray-200 ml-1">100%</span>
+              <input id="picSaturation" type="range" min="0" max="200" value="100" class="w-full mt-1" oninput="picSlide('saturation', this.value)">
+            </label>
+            <label class="block text-[11px] text-gray-400">Sharpness <span id="picSharpnessV" class="text-gray-200 ml-1">0%</span>
+              <input id="picSharpness" type="range" min="0" max="100" value="0" class="w-full mt-1" oninput="picSlide('sharpness', this.value)">
+            </label>
+            <label class="block text-[11px] text-gray-400">Noise Reduction <span id="picNoiseV" class="text-gray-200 ml-1">0%</span>
+              <input id="picNoise" type="range" min="0" max="100" value="0" class="w-full mt-1" oninput="picSlide('noiseReduction', this.value)">
+            </label>
+            <label class="block text-[11px] text-gray-400">Colour Temperature <span id="picTempV" class="text-gray-200 ml-1">Neutral</span>
+              <input id="picTemp" type="range" min="-100" max="100" value="0" class="w-full mt-1" oninput="picSlide('temperature', this.value)">
+            </label>
+          </div>
+        </details>
+        <p class="text-[11px] text-gray-500 mt-2">Real-time, GPU-composited. Captions and StreamBox menus are never affected. Saved on this device.</p>
+      </div>
       <!-- Smart Watch Order: continuation preferences (§26). Defaults are
            deliberately conservative - movie auto-continue and marathons are
            opt-in; every countdown is cancellable; changing these NEVER sends
@@ -18936,6 +19006,7 @@ function subSyncAudioStatus(){ return SUBSYNC3.state; } // diag hook
 </script>
 <script src="subalign4.js"></script>
 <script src="subsync-asr.js"></script>
+<script src="venhance1.js"></script>
 <script>
 /* ================== Engine 4.0: dialogue evidence + global alignment =============
    WHY THIS EXISTS (see ENGINE-4.0-ROOT-CAUSE.md): Engine 3.0's audio path is
@@ -19510,6 +19581,297 @@ async function sub4ProbeEm(){
     else window.addEventListener("load", restore);
   } catch(e){}
 })();
+
+/* ================== Smart Video Brightness & Night Scene Enhancement 1.0 ==========
+   Dark-scene visibility. The full design rationale and the measured proof
+   that SVG tone curves work on a cross-origin iframe are in venhance1.js and
+   tools/venc-test.html.
+
+   THE ONE RULE THAT MATTERS HERE: the filter is applied to the VIDEO SURFACE
+   - #player (the provider iframe), #hlsVideo and #hlsCanvas. It is NEVER
+   applied to #playerBox. #capOverlay (our subtitles) and #ctlBar (our
+   controls) are SIBLINGS of #player inside #playerBox, so filtering #player
+   leaves them untouched - already proven in production by the existing
+   "Crisp Video" rule at line 137. Putting the filter on #playerBox would
+   dim our captions AND break the fullscreen fallback geometry.
+
+   Adaptive scene detection runs ONLY where frames are genuinely readable
+   (the owned <video> shell). On a provider embed it is honestly reported as
+   unavailable - never faked. */
+const PICTURE = {
+  on: false,
+  preset: "original",
+  strength: 1,
+  overrides: {},
+  tier: 2,
+  scene: "normal",
+  smoother: null,
+  lastCss: "",
+  sceneTimer: null
+};
+function picV(){ try { return (typeof VENHANCE !== "undefined" && VENHANCE) ? VENHANCE : null; } catch(e){ return null; } }
+
+/* Which surfaces may carry the picture filter. NEVER #playerBox. */
+function picTargets(){
+  const out = [];
+  try {
+    const ids = ["player", "hlsVideo", "hlsCanvas"];
+    for (const id of ids) { const el = document.getElementById(id); if (el) out.push(el); }
+  } catch(e){}
+  return out;
+}
+
+/* Capability tier for what is actually playing right now. */
+function picTier(){
+  const V = picV();
+  if (!V) return 3;
+  let owned = false, frameAccess = false, cssFilter = true;
+  try {
+    const v = document.getElementById("hlsVideo");
+    owned = !!(v && v.currentSrc && !v.error);
+    // frames readable only with a CORS-clean owned source (same condition the
+    // existing FluidMotion MEMC engine uses - never assumed)
+    frameAccess = owned && v.readyState >= 2 && !v.error;
+  } catch(e){ frameAccess = false; }
+  try { cssFilter = !!(document.getElementById("player") || document.getElementById("hlsVideo")); } catch(e){ cssFilter = false; }
+  return V.tierFor({ ownedVideo: owned, frameAccess: frameAccess, cssFilter: cssFilter });
+}
+
+/* Effective parameters: preset + user overrides + strength. */
+function picParams(){
+  const V = picV();
+  if (!V) return null;
+  if (!PICTURE.on) return V.params("original", {});
+  const key = (PICTURE.preset === "custom") ? "custom" : PICTURE.preset;
+  let p = V.params(key, PICTURE.overrides);
+  p = V.withStrength(p, PICTURE.strength);
+  return p;
+}
+
+/* Apply the filter. This is the ONLY place that touches the picture. */
+function picApply(){
+  const V = picV();
+  if (!V) return;
+  try {
+    const p = picParams();
+    const tier = picTier();
+    PICTURE.tier = tier;
+    let css = "none";
+    if (PICTURE.on && tier !== 3) {
+      css = V.cssFilter(p, { svg: true, allowSharpen: false });
+    }
+    // ---- SVG defs: replace the previous ones so a slider drag never leaks
+    const defsHost = document.getElementById("picSvgDefs");
+    let host = defsHost;
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "picSvgDefs";
+      host.setAttribute("aria-hidden", "true");
+      host.style.cssText = "position:absolute;width:0;height:0;overflow:hidden;pointer-events:none";
+      document.body.appendChild(host);
+    }
+    if (css !== "none") {
+      host.innerHTML = '<svg width="0" height="0" style="position:absolute" aria-hidden="true">'
+        + V.svgDefs(p, { allowSharpen: false }) + '</svg>';
+    } else {
+      host.innerHTML = "";
+    }
+    // ---- apply to the video surface only
+    for (const el of picTargets()) {
+      if (css === "none") {
+        // "Original" must restore UNMODIFIED rendering - remove the inline
+        // filter entirely rather than applying an identity filter
+        el.style.removeProperty("filter");
+      } else {
+        el.style.filter = css;
+      }
+    }
+    PICTURE.lastCss = css;
+    // owned shell: the canvas is what actually shows the picture when MEMC
+    // is running, so it must carry the same filter (it is in picTargets).
+  } catch(e){}
+  try { picPaint(); } catch(e){}
+}
+
+/* ---- UI ---------------------------------------------------------------- */
+function picLabelFor(k, v){
+  if (k === "gamma") return v.toFixed(2);
+  if (k === "brightness" || k === "contrast" || k === "saturation") return Math.round(v * 100) + "%";
+  if (k === "temperature") return (Math.abs(v) < 0.02 ? "Neutral" : (v > 0 ? "Warm +" : "Cool ") + Math.round(Math.abs(v) * 100));
+  if (k === "strength") return Math.round(v * 100) + "%";
+  return Math.round(v * 100) + "%";
+}
+function picPaint(){
+  const V = picV();
+  if (!V) return;
+  try {
+    const p = picParams() || V.params("original", {});
+    const set = (id, val) => { const e = document.getElementById(id); if (e) e.value = String(val); };
+    const txt = (id, s) => { const e = document.getElementById(id); if (e) e.textContent = s; };
+
+    const on = document.getElementById("picOn");
+    if (on) on.checked = !!PICTURE.on;
+    const sel = document.getElementById("picPreset");
+    if (sel) sel.value = PICTURE.preset;
+    const nv = document.getElementById("picNvQuick");
+    if (nv) {
+      const active = PICTURE.on && PICTURE.preset === "nightvision";
+      nv.textContent = active ? "Night Vision: On" : "Night Vision";
+      nv.className = active
+        ? "px-3 h-9 rounded-full bg-teal-500 hover:bg-teal-300 text-xs font-bold text-[#0B111E]"
+        : "px-3 h-9 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold";
+    }
+    txt("picChip", PICTURE.on ? (V.PRESETS[PICTURE.preset] ? V.PRESETS[PICTURE.preset].label : "Custom") : "Original");
+    txt("picCompat", PICTURE.on ? V.compatNote(PICTURE.tier) : "Original picture - no enhancement applied.");
+
+    // sliders mirror the effective values so the UI never lies
+    set("picStrength", Math.round(PICTURE.strength * 100));
+    txt("picStrengthV", picLabelFor("strength", PICTURE.strength));
+    const map = [
+      ["picBrightness", "brightness", "picBrightnessV"], ["picGamma", "gamma", "picGammaV"],
+      ["picContrast", "contrast", "picContrastV"], ["picShadow", "shadowRecovery", "picShadowV"],
+      ["picHighlight", "highlightProtection", "picHighlightV"], ["picSaturation", "saturation", "picSaturationV"],
+      ["picSharpness", "sharpness", "picSharpnessV"], ["picNoise", "noiseReduction", "picNoiseV"],
+      ["picTemp", "temperature", "picTempV"]
+    ];
+    for (const [sid, key, vid] of map) {
+      const r = V.RANGES[key];
+      if (!r) continue;
+      const v = p[key];
+      const el = document.getElementById(sid);
+      if (el) el.value = String(Math.round((v - r.min) / (r.max - r.min) * 100));
+      txt(vid, picLabelFor(key, v));
+    }
+  } catch(e){}
+}
+
+/* ---- controls ---------------------------------------------------------- */
+function picToggle(on){
+  PICTURE.on = !!on;
+  if (PICTURE.on && PICTURE.preset === "original") PICTURE.preset = "cinema";
+  picApply(); picSave();
+  subStatus(PICTURE.on ? "Picture enhancement on." : "Picture enhancement off - original picture restored.");
+}
+function picSetPreset(key){
+  const V = picV(); if (!V) return;
+  if (key === "original") { PICTURE.on = false; PICTURE.preset = "original"; PICTURE.overrides = {}; }
+  else if (key === "custom") { PICTURE.on = true; PICTURE.preset = "custom"; }
+  else { PICTURE.on = true; PICTURE.preset = key; PICTURE.overrides = {}; }
+  picApply(); picSave();
+  const lbl = V.PRESETS[key] ? V.PRESETS[key].label : "Custom";
+  subStatus(PICTURE.on ? ("Picture: " + lbl) : "Original picture restored.");
+}
+function picQuickNight(){
+  if (PICTURE.on && PICTURE.preset === "nightvision") { picSetPreset("original"); return; }
+  PICTURE.on = true; PICTURE.preset = "nightvision"; PICTURE.overrides = {};
+  picApply(); picSave();
+  subStatus("Night Vision on - shadows lifted, highlights protected.");
+}
+function picReset(){
+  PICTURE.on = false; PICTURE.preset = "original"; PICTURE.overrides = {}; PICTURE.strength = 1;
+  picApply(); picSave();
+  subStatus("Original picture restored.");
+}
+function picSlide(key, raw){
+  const V = picV(); if (!V) return;
+  const t = Number(raw) / 100;
+  if (key === "strength") { PICTURE.strength = Math.max(0, Math.min(1, t)); picApply(); picSave(); return; }
+  const r = V.RANGES[key]; if (!r) return;
+  const v = r.min + (r.max - r.min) * Math.max(0, Math.min(1, t));
+  PICTURE.on = true;
+  if (PICTURE.preset !== "custom") {
+    // moving a slider customises the current preset from its own values
+    const base = V.params(PICTURE.preset, PICTURE.overrides);
+    PICTURE.overrides = {};
+    for (const k of Object.keys(V.RANGES)) PICTURE.overrides[k] = base[k];
+    PICTURE.preset = "custom";
+  }
+  PICTURE.overrides[key] = v;
+  picApply(); picSave();
+}
+
+/* ---- persistence (house style: same shape as streambox_fluid) ---------- */
+function picSave(){
+  try {
+    localStorage.setItem("streambox_picture", JSON.stringify({
+      on: PICTURE.on, preset: PICTURE.preset, strength: PICTURE.strength, overrides: PICTURE.overrides
+    }));
+  } catch(e){}
+}
+(function picBoot(){
+  try {
+    const s = JSON.parse(localStorage.getItem("streambox_picture") || "null");
+    if (s) {
+      PICTURE.on = !!s.on;
+      PICTURE.preset = s.preset || "original";
+      PICTURE.strength = (s.strength == null ? 1 : Number(s.strength));
+      PICTURE.overrides = s.overrides || {};
+    }
+  } catch(e){}
+  const go = () => { try { picApply(); } catch(e){} };
+  if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+})();
+
+/* ---- Tier-1 adaptive scene detection -----------------------------------
+   Runs ONLY on the owned <video> with genuinely readable frames. Everything
+   here is honest: if the frames cannot be read, the engine says so and does
+   nothing rather than pretending to detect darkness. */
+function picSceneTick(){
+  const V = picV();
+  if (!V || !PICTURE.on || PICTURE.preset !== "auto") return;
+  try {
+    const v = document.getElementById("hlsVideo");
+    if (!v || !v.currentSrc || v.error || v.readyState < 2) return;
+    if (!v.videoWidth || !v.videoHeight) return;
+    if (!PICTURE.smoother) PICTURE.smoother = V.smoother({});
+    // reduced-resolution sample (never the full frame) - a 64x36 canvas is
+    // plenty for luminance statistics and costs almost nothing
+    const c = document.createElement("canvas");
+    c.width = 64; c.height = 36;
+    const cx = c.getContext("2d", { willReadFrequently: true });
+    if (!cx) return;
+    try { cx.drawImage(v, 0, 0, 64, 36); } catch(e){ return; }   // tainted: bail honestly
+    let d;
+    try { d = cx.getImageData(0, 0, 64, 36); } catch(e){ return; } // tainted: bail honestly
+    const st = V.analyzeFrame(d.data, 64, 36, {});
+    if (!st) return;
+    const scene = PICTURE.smoother.push(st, null);
+    PICTURE.scene = scene;
+    if (!PICTURE.sceneBase) PICTURE.sceneBase = V.PRESETS.auto;
+    const target = V.autoParamsFor(scene, PICTURE.sceneBase);
+    const eased = PICTURE.smoother.easeTo(target, picParams());
+    PICTURE.overrides = {
+      brightness: eased.brightness, contrast: eased.contrast, gamma: eased.gamma,
+      shadowRecovery: eased.shadowRecovery, highlightProtection: eased.highlightProtection
+    };
+    picApply();
+  } catch(e){}
+}
+try {
+  if (!PICTURE.sceneTimer) {
+    PICTURE.sceneTimer = setInterval(() => { try { picSceneTick(); } catch(e){} }, 1200);
+  }
+} catch(e){}
+
+/* re-apply whenever the source changes (mirror switch, episode, reload) */
+(function picHooks(){
+  try {
+    if (typeof setMirror === "function") {
+      const _sm = setMirror;
+      setMirror = function(m, a){ _sm(m, a); try { setTimeout(picApply, 60); } catch(e){} };
+    }
+    if (typeof loadPlayer === "function") {
+      const _lp = loadPlayer;
+      loadPlayer = function(){ const r = _lp.apply(this, arguments); try { setTimeout(picApply, 80); } catch(e){} return r; };
+    }
+    // the picture controls must show the real state every time Settings opens
+    if (typeof openSettings === "function") {
+      const _os = openSettings;
+      openSettings = function(){ const r = _os.apply(this, arguments); try { picPaint(); } catch(e){} return r; };
+    }
+  } catch(e){}
+})();
+/* ================== end Smart Video Enhancement 1.0 ============================ */
 
 /* Level 4: generate AI captions from recognized speech. Clearly labelled,
    never invents dialogue during silence (words without timestamps are

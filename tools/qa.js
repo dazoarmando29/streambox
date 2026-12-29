@@ -2507,8 +2507,10 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
   const manualWins = /verifiedBy === "user"/.test(blockSrc) && /advise/.test(blockSrc);
   const immutable = /cue-time of this speech moment/.test(wk) && !/cues\[i\]\.s =/.test(wk);
   const swSrc = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-  const swCached = /streambox-v5/.test(swSrc)
-    && /subalign4\.js/.test(swSrc) && /subsync-asr\.js/.test(swSrc);
+  // cache name moves every release; what must hold is that the engine modules
+  // are all precached so a stale service worker can never serve old code
+  const swCached = /streambox-v\d+/.test(swSrc)
+    && /subalign4\.js/.test(swSrc) && /subsync-asr\.js/.test(swSrc) && /venhance1\.js/.test(swSrc);
 
   /* ---- Engine 4.0 contract (added 2026-12-25) -------------------------
      The production failure was that 3.0's audio gate never opens for a
@@ -2623,6 +2625,46 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
     ok("EmbedMaster provider: registered + sandbox-free (their docs require it), documented movie/tv embed shapes with optional player id, dual-origin + stale-frame-safe player bridge with the documented command API REACHABLE from the transport controls (play/pause/seek/mute + explicit-play unmute), bridge instrumented and honestly reported (no unverified 'authoritative clock' claim), opt-in subtitle injection that cannot double our overlay, public JSON API used for real source counts only (no stream-URL extraction), honest about unreachable audio");
   else bad("EmbedMaster contract broken: em=" + em + " noSandbox=" + noSandbox + " urlShape=" + urlShape
     + " bridge=" + bridge + " honestBridge=" + honestBridge + " transport=" + transport + " subs=" + subs + " api=" + api + " honest=" + honest);
+}
+
+/* ---------- 187. Smart Video Enhancement 1.0: picture safety contract ---------- */
+{
+  const vp = path.join(ROOT, "venhance1.js");
+  const vj = fs.existsSync(vp) ? fs.readFileSync(vp, "utf8") : "";
+  const core = vj
+    && /V\.toneCurve = function/.test(vj) && /V\.sceneClass = function/.test(vj)
+    && /V\.smoother = function/.test(vj) && /V\.analyzeFrame = function/.test(vj)
+    && /V\.tierFor = function/.test(vj) && /V\.compatNote = function/.test(vj);
+  // the picture must touch the VIDEO SURFACE ONLY. #capOverlay (our
+  // subtitles) and #ctlBar are SIBLINGS of #player inside #playerBox, so a
+  // filter on #player leaves them alone - but a filter on #playerBox would
+  // dim our captions and break the fullscreen fallback.
+  const tfn = html.match(/function picTargets\(\)\{[\s\S]*?\n\}/);
+  const afn = html.match(/function picApply\(\)\{[\s\S]*?\n\}/);
+  const safeTargets = !!tfn && tfn[0].indexOf('"playerBox"') < 0
+    && tfn[0].indexOf('"player"') >= 0 && tfn[0].indexOf('"hlsVideo"') >= 0;
+  const safeApply = !!afn && afn[0].indexOf("playerBox") < 0;
+  const noBoxFilter = !/#playerBox\s*\{\s*filter/.test(html);
+  // Original must restore unmodified rendering, not apply an identity filter.
+  // The identity test lives in venhance1.js (cssFilter returns "none"); the
+  // page must ACT on that by removing the inline filter entirely.
+  const vjIdentity = /V\.isIdentity = function/.test(vj) && /if \(!p \|\| V\.isIdentity\(p\)\) return "none"/.test(vj);
+  const originalHonest = vjIdentity && /css === "none"/.test(html) && /el\.style\.removeProperty\("filter"\)/.test(html);
+  // no invented capability: scene detection is only claimed where frames are
+  // genuinely readable
+  const honest = /V\.compatNote\(PICTURE\.tier\)/.test(html)
+    && /frames not accessible|NOT available here/i.test(vj);
+  // black must stay black (the "excessive gray blacks" requirement)
+  const blackStays = /Math\.pow\(x, 0\.45\) \* Math\.pow\(1 - x, 2\.5\)/.test(vj);
+  // anti-flicker: a single frame must never be treated as a scene cut
+  const noFlashPump = /cutConfirmN/.test(vj) && /CONFIRMED cut only/.test(vj);
+  // persistence follows house style and never touches device brightness
+  const persisted = /streambox_picture/.test(html) && !/screenBrightness|window\.attributes\.screenBrightness/.test(html);
+  if (core && safeTargets && safeApply && noBoxFilter && originalHonest && honest && blackStays && noFlashPump && persisted)
+    ok("video enhancement 1.0: real tone-curve engine, picture applied to the VIDEO SURFACE ONLY (never #playerBox - captions and controls stay untouched), Original truly restores the source, black stays black, flashes cannot pump the brightness, honest tier reporting, persisted preferences, device brightness never touched");
+  else bad("video enhancement contract broken: core=" + core + " safeTargets=" + safeTargets + " safeApply=" + safeApply
+    + " noBoxFilter=" + noBoxFilter + " originalHonest=" + originalHonest + " honest=" + honest
+    + " blackStays=" + blackStays + " noFlashPump=" + noFlashPump + " persisted=" + persisted);
 }
 
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
