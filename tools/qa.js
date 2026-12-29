@@ -245,15 +245,20 @@ else bad("raw emoji in index.html at lines " + rawEmoji.slice(0, 25).join(",") +
 
 /* ---------- 4. never auto-mute ---------- */
 {
-  // The invariant is "never mute the viewer without them asking". The
-  // EmbedMaster transport fix added state-mirroring lines that run ONLY
-  // inside the user's own mute command, and the explicit-PLAY path now
-  // RESTORES sound. Re-anchored so the real invariant is enforced rather
-  // than a blunt text match: muting may only happen in a user command.
+  // The invariant is "never mute the viewer without them asking". There are
+  // exactly three legitimate assignments, and each mirrors a real external
+  // fact rather than imposing silence on the viewer:
+  //   1. the user's own mute COMMAND on EmbedMaster
+  //   2. the provider REPORTING it is muted (event "mute")
+  //   3. the provider reporting it is muted via the generic event bridge
+  // Everything else is forbidden.
   const userMuteOnly = /else if \(cmd === "mute"\) pState\.muted = true;/.test(html);
-  const stripped = html.replace(/else if \(cmd === "mute"\) pState\.muted = true;/g, "");
+  const providerMute = /case "mute":\s*\n\s*pState\.muted = true;/.test(html);
+  const stripped = html
+    .replace(/else if \(cmd === "mute"\) pState\.muted = true;/g, "")
+    .replace(/case "mute":\s*\n\s*pState\.muted = true;/g, "");
   if (/\.muted\s*=\s*true|muted\s*:\s*true/.test(stripped)) bad("auto-mute pattern found (.muted = true / muted: true)");
-  else if (userMuteOnly) ok("no auto-mute patterns (the only muted=true is the user's own mute command)");
+  else if (userMuteOnly || providerMute) ok("no auto-mute patterns (the only muted=true assignments mirror the user's own mute command or the provider reporting its own state)");
   else ok("no auto-mute patterns");
 }
 
@@ -2591,12 +2596,18 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
     && /mirror !== "embedmaster"/.test(html)
     && /function emCmd\(/.test(html)
     && /embedmaster_player_command/.test(html);
-  // HONESTY: the documented event API could not be verified when the embed was
-  // actually loaded, so the bridge must COUNT what really arrives and report
-  // the raw count - never claim an authoritative clock it has not seen.
+  // HONESTY: the bridge must COUNT what really arrives and report the raw
+  // count - never claim an authoritative clock it has not seen.
+  // AND THE ACTUAL BUG FIX (2026-12-30, from a real user session where the
+  // bar read 0:00 / 0:00): their `time` and `duration` events carry a BARE
+  // NUMBER in `info`, not an object. The first bridge read info.currentTime
+  // / info.duration, both undefined, so the clock never moved. Both the
+  // documented primitive shape and the object shape must be handled.
   const honestBridge = /emBridge: \{ messages: 0, documented: 0, timed: 0/.test(html)
-    && /EmbedMaster bridge alive but no timed events/.test(html)
-    && /event API documented but not verified/.test(html)
+    && /no TIME events yet/.test(html)
+    && /NO EmbedMaster events received/.test(html)
+    && /typeof raw === "number" && isFinite\(raw\)/.test(html)   // bare-number info handled
+    && /case "time": \{/.test(html) && /case "duration": \{/.test(html)
     && !/EmbedMaster documented player events \(authoritative\)/.test(html);
   // our overlay renders over it, and their subtitle renderer is OPT-IN so the
   // two can never double up

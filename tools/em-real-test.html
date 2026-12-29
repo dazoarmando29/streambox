@@ -1,0 +1,72 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>EmbedMaster real-protocol test</title>
+<style>
+  body { font: 13px/1.5 system-ui, sans-serif; background: #0b111e; color: #dbe4f0; padding: 14px; }
+  iframe { width: 100%; height: 340px; border: 1px solid #243044; background: #000; }
+  #log { white-space: pre-wrap; font: 11px/1.45 ui-monospace, monospace; background: #121a28; padding: 10px; border-radius: 8px; margin-top: 10px; max-height: 320px; overflow: auto; }
+  .ok { color: #6ee7b7; } .warn { color: #fbbf24; } .bad { color: #f87171; } .dim { color: #8b9bb0; }
+  button { font: inherit; padding: 6px 12px; margin: 2px; }
+</style>
+<h2>EmbedMaster real-protocol test (read from their em-boot.min.js)</h2>
+<p>Embeds a real title, logs <b>every</b> message with its exact <code>info</code> type and value, then drives commands.</p>
+<iframe id="player" src="https://embedmaster.link/movie/tt31193180?autoplay=on&welcome_page=off"
+        allow="autoplay *; fullscreen *; picture-in-picture *; encrypted-media *" allowfullscreen></iframe>
+<div>
+  <button onclick="cmd('play')">play</button>
+  <button onclick="cmd('pause')">pause</button>
+  <button onclick="cmd('unmute')">unmute</button>
+  <button onclick="cmd('mute')">mute</button>
+  <button onclick="cmd('volume',0.8)">volume 0.8</button>
+  <button onclick="cmd('seek',120)">seek 120</button>
+  <button onclick="cmd('toggle')">toggle</button>
+</div>
+<div id="log"></div>
+<script>
+  const log = (m, cls) => {
+    const el = document.getElementById('log');
+    const d = document.createElement('div');
+    if (cls) d.className = cls;
+    d.textContent = m;
+    el.appendChild(d); el.scrollTop = el.scrollHeight;
+  };
+  const S = { origins: {}, events: {}, times: 0, durs: 0, lastTime: null, lastDur: null, cmdSent: 0, cmdEcho: 0 };
+
+  window.addEventListener('message', (ev) => {
+    S.origins[ev.origin] = (S.origins[ev.origin] || 0) + 1;
+    const d = ev.data;
+    if (!d || typeof d !== 'object') { log('[' + ev.origin + '] non-object: ' + String(d).slice(0, 60), 'dim'); return; }
+    const keys = Object.keys(d).join(',');
+    const evName = d.event || '(none)';
+    S.events[evName] = (S.events[evName] || 0) + 1;
+    const infoType = typeof d.info;
+    const infoVal = (d.info === null || d.info === undefined) ? 'null'
+      : (typeof d.info === 'object' ? JSON.stringify(d.info) : String(d.info));
+    log('[' + ev.origin + '] keys=' + keys + ' source=' + d.source + ' event=' + evName
+      + ' infoType=' + infoType + ' info=' + infoVal.slice(0, 120),
+      (evName === 'time' || evName === 'duration') ? 'ok' : 'dim');
+    if (d.source === 'embedmaster_player') {
+      if (evName === 'time') { S.times++; S.lastTime = (typeof d.info === 'number') ? d.info : (d.info && d.info.currentTime); }
+      if (evName === 'duration') { S.durs++; S.lastDur = (typeof d.info === 'number') ? d.info : (d.info && d.info.duration); }
+    }
+  });
+
+  function cmd(command, value) {
+    const f = document.getElementById('player');
+    const msg = { source: 'embedmaster_player_command', command: command, value: value };
+    f.contentWindow.postMessage(msg, '*');
+    S.cmdSent++;
+    log('>> sent ' + command + (value !== undefined ? ' ' + value : ''), 'warn');
+  }
+
+  // let the viewer start playback explicitly (autoplay is often blocked)
+  setTimeout(() => { cmd('play'); cmd('unmute'); }, 6000);
+
+  setInterval(() => {
+    log('--- STATUS --- origins=' + JSON.stringify(S.origins), 'dim');
+    log('events=' + JSON.stringify(S.events), 'dim');
+    log('time events=' + S.times + ' lastTime=' + S.lastTime + ' | duration events=' + S.durs + ' lastDur=' + S.lastDur,
+      (S.times > 0 || S.durs > 0) ? 'ok' : 'bad');
+    log('commands sent=' + S.cmdSent, 'dim');
+  }, 5000);
+</script>

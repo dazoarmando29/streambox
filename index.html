@@ -1872,7 +1872,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 272; // bump every release alongside version.txt
+  const BUILD_NUM = 273; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -14309,30 +14309,40 @@ document.getElementById("player").addEventListener("load", ()=>{
     if (!document.getElementById("watchView").classList.contains("hidden")) armStuckWatchdogs();
   } catch(e){}
 });
-/* ---------- EmbedMaster player bridge (embedmaster.com/docs) ----------
-   Their docs describe PlayerJS-style events on the parent window with
-   `source: "embedmaster_player"` and a documented command API we can drive
-   with `source: "embedmaster_player_command"`.
+/* ---------- EmbedMaster player bridge (embedmaster.com) ----------
+   THE REAL PROTOCOL, read out of their shipped player code
+   (embdmstrplayer.com/v2/assets/js/em-boot.min.js) on 2026-12-30 - NOT
+   from their documentation, which is wrong about the payload shape:
 
-   MEASURED 2026-12-29 by actually loading the embed (not assumed):
-     - https://embedmaster.link/movie/{id} 302-redirects to
-       https://embdmstrplayer.com/v2/<opaque-token>
-     - so the player's ORIGIN is embdmstrplayer.com, NOT embedmaster.link.
-       Pinning only the documented host would have rejected every real event.
-     - the player loads fine inside an iframe (its JS assets all served 200)
-     - the documented events were NOT observed in a ~60s run from a real
-       http origin: zero messages arrived at all.
+     function pmSend(event, info){
+       var msg = { source: "embedmaster_player", event: event, info: info };
+       global.parent.postMessage(msg, "*");
+     }
 
-   Therefore this bridge is implemented DEFENSIVELY and reported HONESTLY:
-     - both origins are accepted (documented entry host + the real player host)
-     - the documented shape and the common PlayerJS shapes are both accepted
-     - an unrecognised message is ignored rather than guessed at
-     - SUB4.emBridge records whether anything has EVER actually arrived, and
-       the diagnostics panel reports that raw count. Nothing here claims an
-       "authoritative clock" until real traffic proves it.
+   EVENTS they actually emit, and the shape of `info`:
+     play / pause / ended / mute / unmute / fullscreen / exitfullscreen -> null
+     error        -> string
+     serverchange -> string
+     buffering    -> boolean
+     volume       -> number
+     seek         -> number (currentTime)
+     duration     -> number                       <-- BARE NUMBER
+     time         -> number (d.currentTime)       <-- BARE NUMBER, event is
+                                                      "time", NOT "timeupdate"
 
-   Origin is still pinned and the mirror must still be "embedmaster" (a stale
-   frame from a switched-away source must never steer the clock). */
+   That last line is the bug this comment exists for: `info` IS the number,
+   not an object containing one. The first version of this bridge read
+   info.currentTime / info.duration, both of which are undefined, so
+   pState.cur and pState.dur never moved and the control bar sat at
+   0:00 / 0:00 during real playback (reported from a real TV-show session).
+
+   COMMANDS they accept ({source:"embedmaster_player_command", command, value}):
+     play / pause / toggle / seek(sec) / mute / unmute / volume(0-1 or 0-100)
+     / fullscreen / exitfullscreen
+   So `unmute` IS supported - it was our parsing and state that were broken.
+
+   ORIGIN: the embed 302-redirects to embdmstrplayer.com, so that is the
+   real player origin. Both hosts are accepted. */
 const EM_HOSTS = new Set(["https://embedmaster.link", "https://embdmstrplayer.com"]);
 window.addEventListener("message", (event)=>{
   try {
@@ -14340,59 +14350,89 @@ window.addEventListener("message", (event)=>{
     if (mirror !== "embedmaster") return;
     const d = event.data || {};
     if (!d || typeof d !== "object") return;
-
-    // documented shape, or a PlayerJS-ish shape that carries an event name
     const src = d.source || "";
-    const isDocumented = src === "embedmaster_player";
-    const ev = String(d.event || d.type || "");
-    if (!isDocumented && !ev) return;
-    // unrelated messages from the player page (analytics etc.) are counted
-    // but never interpreted
+    const ev = String(d.event || "");
+    // only their documented envelope, and only when it carries an event name
+    if (src !== "embedmaster_player" || !ev) return;
+
     SUB4.emBridge.messages++;
-    if (isDocumented) SUB4.emBridge.documented++;
-    if (!ev) return;
+    SUB4.emBridge.documented++;
     SUB4.emBridge.events[ev] = (SUB4.emBridge.events[ev] || 0) + 1;
     if (!SUB4.emBridge.firstAt) SUB4.emBridge.firstAt = Date.now();
 
-    const info = d.info || d.data || {};
-    // play/pause/ended adopt the same play-state conventions as every other
-    // provider so PBC (playback-behaviour guard) stays in charge.
-    if (ev === "play") {
-      pState.paused = false;
-      try { PBC.adoptPlay(); } catch(e){}
-      window._emPlaying = true;
-      try { hideSpin(); clearStuckTip(); clearTapHint(); } catch(e){}
-      try { ctlPaint(); } catch(e){}
-    }
-    if (ev === "pause") {
-      pState.paused = true;
-      try { PBC.adoptPause(); } catch(e){}
-      try { ctlPaint(); } catch(e){}
-    }
-    if (ev === "ended") {
-      pState.paused = true;
-      try { window._endedHandled = true; } catch(e){}
-      try { ctlPaint(); } catch(e){}
-    }
-
-    // --- time: accept the documented event plus the plausible shapes
+    // `info` is a BARE PRIMITIVE for time / duration / seek / volume, and an
+    // object for the rest. Accept both so this cannot break again either way.
+    const raw = d.info;
+    const numInfo = (typeof raw === "number" && isFinite(raw)) ? raw : null;
+    const objInfo = (raw && typeof raw === "object") ? raw : {};
     const num = (v) => (typeof v === "number" && isFinite(v)) ? v : null;
-    const t = num(info.currentTime) ?? num(info.time) ?? num(info.position) ?? num(info.current)
-      ?? num(d.currentTime) ?? num(d.time) ?? num(d.position);
-    const dur = num(info.duration) ?? num(d.duration);
-    if (t != null) {
-      SUB4.emBridge.timed++;
-      const prevCur = pState.cur || 0;
-      pState.cur = t;
-      if (t > prevCur + 0.25) { try { window._unexpectedPauseAt = 0; } catch(e){} }
-      try { window._provMsgAt = Date.now(); window._emClockAt = Date.now(); } catch(e){}
-    }
-    if (dur != null && dur > 0) pState.dur = dur;
-    if (t != null && t > 0.5) window._emPlaying = true;
-    if (ev === "timeupdate" || ev === "time" || ev === "seeked" || ev === "play") {
-      try { hideSpin(); clearStuckTip(); clearTapHint(); } catch(e){}
-      try { ctlPaint(); } catch(e){}
-      try { autoSkipIntro(); } catch(e){}
+
+    switch (ev) {
+      case "play":
+        pState.paused = false; window._emPlaying = true;
+        try { PBC.adoptPlay(); } catch(e){}
+        try { hideSpin(); clearStuckTip(); clearTapHint(); ctlPaint(); } catch(e){}
+        break;
+      case "pause":
+        pState.paused = true;
+        try { PBC.adoptPause(); } catch(e){}
+        try { ctlPaint(); } catch(e){}
+        break;
+      case "ended":
+        pState.paused = true;
+        try { window._endedHandled = true; ctlPaint(); } catch(e){}
+        break;
+      case "buffering":
+        try { if (raw) showSpin(); else hideSpin(); } catch(e){}
+        break;
+      case "time": {
+        // THE CLOCK. `info` is the number itself.
+        const t = numInfo != null ? numInfo : (num(objInfo.currentTime) ?? num(objInfo.time));
+        if (t != null) {
+          const prev = pState.cur || 0;
+          pState.cur = t;
+          if (t > prev + 0.25) { try { window._unexpectedPauseAt = 0; } catch(e){} }
+          try { window._provMsgAt = Date.now(); window._emClockAt = Date.now(); } catch(e){}
+          SUB4.emBridge.timed++;
+          SUB4.emBridge.lastTime = t;
+        }
+        try { hideSpin(); clearStuckTip(); clearTapHint(); ctlPaint(); autoSkipIntro(); } catch(e){}
+        break;
+      }
+      case "duration": {
+        const dur = numInfo != null ? numInfo : num(objInfo.duration);
+        if (dur != null && dur > 0) {
+          pState.dur = dur;
+          SUB4.emBridge.duration = dur;
+          try { ctlPaint(); } catch(e){}
+        }
+        break;
+      }
+      case "seek": {
+        const t = numInfo != null ? numInfo : num(objInfo.currentTime);
+        if (t != null) { pState.cur = t; try { ctlPaint(); } catch(e){} }
+        break;
+      }
+      case "mute":
+        pState.muted = true; try { ctlPaint(); } catch(e){}
+        break;
+      case "unmute":
+        pState.muted = false; try { ctlPaint(); } catch(e){}
+        break;
+      case "volume": {
+        const v = numInfo != null ? numInfo : num(objInfo.volume);
+        if (v != null) {
+          pState.vol = Math.max(0, Math.min(1, v > 1 ? v / 100 : v));
+          try { ctlPaint(); paintVol(); } catch(e){}
+        }
+        break;
+      }
+      case "error":
+        SUB4.emBridge.lastError = (typeof raw === "string") ? raw : "player error";
+        try { hideSpin(); } catch(e){}
+        break;
+      default:
+        break;
     }
   } catch(e){}
 });
@@ -14402,7 +14442,10 @@ function emCmd(command, value){
   try {
     const f = document.getElementById("player");
     if (!f || !f.contentWindow) return false;
-    f.contentWindow.postMessage({ source: "embedmaster_player_command", command: command, value: value }, "*");
+    // their player accepts volume as 0-1 OR 0-100; send 0-1, unambiguous
+    let v = value;
+    if (command === "volume" && v != null && v > 1) v = v / 100;
+    f.contentWindow.postMessage({ source: "embedmaster_player_command", command: command, value: v }, "*");
     try { if (typeof SUB4 !== "undefined" && SUB4) SUB4.emCmds++; } catch(e){}
     return true;
   } catch(e){ return false; }
@@ -19046,7 +19089,7 @@ const SUB4 = {
      loaded (2026-12-29: the player loaded fine, zero messages arrived). So
      instead of claiming an authoritative clock, we COUNT what really arrives
      and report the count. A real session settles it. */
-  emBridge: { messages: 0, documented: 0, timed: 0, events: {}, firstAt: 0 },
+  emBridge: { messages: 0, documented: 0, timed: 0, events: {}, firstAt: 0, lastTime: null, duration: null, lastError: null },
   emCmds: 0
 };
 function sub4A(){ try { return (typeof SubAlign4 !== "undefined" && SubAlign4) ? SubAlign4 : null; } catch(e){ return null; } }
@@ -19122,10 +19165,10 @@ function sub4Diagnostics(){
     "Provider clock": (function(){
       try {
         if (typeof mirror !== "undefined" && mirror === "embedmaster") {
-          const b = SUB4.emBridge || { messages: 0, documented: 0, timed: 0 };
-          if (b.timed > 0) return "EmbedMaster player events - " + b.timed + " timed message(s) received";
-          if (b.messages > 0) return "EmbedMaster bridge alive but no timed events (" + b.messages + " other message(s))";
-          return "provider postMessage pulses (ESTIMATED - no EmbedMaster events received yet)";
+          const b = SUB4.emBridge || {};
+          if (b.timed > 0) return "EmbedMaster player events - " + b.timed + " time events, position " + (b.lastTime == null ? "?" : b.lastTime.toFixed(1) + "s") + (b.duration ? " / " + b.duration.toFixed(1) + "s" : "");
+          if (b.messages > 0) return "EmbedMaster bridge alive (" + b.messages + " msgs) but no TIME events yet";
+          return "NO EmbedMaster events received - clock cannot advance";
         }
       } catch(e){}
       return "provider postMessage pulses (estimated)";
@@ -19133,9 +19176,9 @@ function sub4Diagnostics(){
     "EmbedMaster bridge": (function(){
       try {
         const b = SUB4.emBridge || { messages: 0, documented: 0, timed: 0, events: {} };
-        if (!b.messages) return "no messages received (event API documented but not verified)";
+        if (!b.messages) return "no messages received (embedmaster_player events)";
         return b.messages + " msgs / " + b.documented + " documented / " + b.timed + " timed - events: "
-          + JSON.stringify(b.events);
+          + JSON.stringify(b.events) + (b.lastError ? " / last error: " + b.lastError : "");
       } catch(e){ return "unavailable"; }
     })(),
     "Provider audio": (function(){
