@@ -1872,7 +1872,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 274; // bump every release alongside version.txt
+  const BUILD_NUM = 275; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -9383,6 +9383,10 @@ function sendCmd(command, args = []) {
     if (!cmd) return;
     const ok = emCmd(cmd, val);
     if (ok) {
+      // The viewer's own mute/unmute presses define whether they want sound.
+      // This is what stops the correction from ever fighting a deliberate mute.
+      if (cmd === "mute") { SUB4.userWantsSound = false; SUB4.soundRetries = 0; }
+      if (cmd === "unmute") { SUB4.userWantsSound = true; SUB4.soundRetries = 0; }
       // Their event bridge is NOT verified to deliver (measured: zero
       // messages), so our own bar must still reflect the user's intent
       // instead of freezing on the last known state.
@@ -14414,10 +14418,30 @@ window.addEventListener("message", (event)=>{
         break;
       }
       case "mute":
-        pState.muted = true; SUB4.emBridge.reportedMuted = true; try { ctlPaint(); } catch(e){}
+        pState.muted = true; SUB4.emBridge.reportedMuted = true;
+        /* MEASURED (real user session, build 274): their player emitted
+           `mute` three times and `unmute` ZERO times, in lockstep with three
+           `serverchange` events. So their player re-mutes itself every time
+           a source loads - our one-shot unmute on play is undone immediately,
+           which is exactly "no audio even if i unmute and mute".
+
+           If the VIEWER has asked for sound, re-assert it. Bounded, so a
+           misbehaving player can never start a command storm, and it never
+           runs when the viewer deliberately muted (userWantsSound is false). */
+        try {
+          if (SUB4.userWantsSound && SUB4.soundRetries < 6) {
+            SUB4.soundRetries++;
+            setTimeout(function(){
+              try { if (SUB4.userWantsSound) sendCmd("unmute"); } catch(e){}
+            }, 250);
+          }
+        } catch(e){}
+        try { ctlPaint(); } catch(e){}
         break;
       case "unmute":
-        pState.muted = false; SUB4.emBridge.reportedMuted = false; try { ctlPaint(); } catch(e){}
+        pState.muted = false; SUB4.emBridge.reportedMuted = false;
+        SUB4.soundRetries = 0;   // it worked; reset the budget
+        try { ctlPaint(); } catch(e){}
         break;
       case "volume": {
         const v = numInfo != null ? numInfo : num(objInfo.volume);
@@ -14432,6 +14456,25 @@ window.addEventListener("message", (event)=>{
         }
         break;
       }
+      case "serverchange":
+        /* A new source is loading. MEASURED: their player mutes itself at
+           this moment (mute:3 in lockstep with serverchange:3), so if the
+           viewer wants sound it has to be re-asserted AFTER the new source
+           settles - not just once at play time. */
+        try {
+          if (SUB4.userWantsSound) {
+            SUB4.soundRetries = 0;
+            setTimeout(function(){
+              try {
+                if (!SUB4.userWantsSound) return;
+                sendCmd("unmute");
+                const rep = SUB4.emBridge ? SUB4.emBridge.reportedVol : null;
+                if (rep == null || rep <= 0.001) sendCmd("volume", 1);
+              } catch(e){}
+            }, 400);
+          }
+        } catch(e){}
+        break;
       case "error":
         SUB4.emBridge.lastError = (typeof raw === "string") ? raw : "player error";
         try { hideSpin(); } catch(e){}
@@ -14663,22 +14706,18 @@ const PARTY = (() => {
       play(){
         PBC.noteIntent(true);
         sendCmd("play");
-        // EmbedMaster's player can start MUTED (browser autoplay policy plus
-        // its own default), and until this build our mute toggle was dead -
-        // which is exactly the "no audio" report. An explicit user PLAY is a
-        // real user gesture, so restoring sound here is both allowed and what
-        // the viewer asked for. Never used to force audio on someone who
-        // deliberately muted: this only runs on an explicit play press.
+        // EmbedMaster's player can start MUTED and re-mutes itself on every
+        // source change (measured: mute:3, unmute:0, serverchange:3). An
+        // explicit user PLAY is a real user gesture, so restoring sound here
+        // is both allowed and what the viewer asked for. Never used to force
+        // audio on someone who deliberately muted.
         if (mirror === "embedmaster") {
+          SUB4.userWantsSound = true;
+          SUB4.soundRetries = 0;
           try { sendCmd("unmute"); } catch(e){}
           /* "No sound" had two possible causes: muted, or volume 0. We sent
              unmute but NEVER sent volume - and their player can be sitting at
-             volume 0, in which case unmuting changes nothing (reported from a
-             real session: unmute/mute toggles did nothing and there was still
-             no audio). An explicit user PLAY is a real user gesture and means
-             the viewer wants to hear it, so restore an audible level WHEN
-             their player reports silence. If they have a volume of their own,
-             we leave it alone. */
+             volume 0, in which case unmuting changes nothing. */
           try {
             const rep = (typeof SUB4 !== "undefined" && SUB4 && SUB4.emBridge) ? SUB4.emBridge.reportedVol : null;
             if (rep == null || rep <= 0.001) sendCmd("volume", 1);
@@ -19106,8 +19145,13 @@ const SUB4 = {
      loaded (2026-12-29: the player loaded fine, zero messages arrived). So
      instead of claiming an authoritative clock, we COUNT what really arrives
      and report the count. A real session settles it. */
-  emBridge: { messages: 0, documented: 0, timed: 0, events: {}, firstAt: 0, lastTime: null, duration: null, lastError: null },
-  emCmds: 0
+  emBridge: { messages: 0, documented: 0, timed: 0, events: {}, firstAt: 0, lastTime: null, duration: null, lastError: null, reportedVol: null, reportedMuted: null },
+  emCmds: 0,
+  /* Does the VIEWER want sound? Set by an explicit user play / unmute, cleared
+     by an explicit user mute. This is what lets us correct the provider
+     without ever fighting a deliberate mute. */
+  userWantsSound: false,
+  soundRetries: 0
 };
 function sub4A(){ try { return (typeof SubAlign4 !== "undefined" && SubAlign4) ? SubAlign4 : null; } catch(e){ return null; } }
 function sub4Asr(){ try { return (typeof SUBASR !== "undefined" && SUBASR) ? SUBASR : null; } catch(e){ return null; } }
@@ -19207,6 +19251,8 @@ function sub4Diagnostics(){
           const rm = (b.reportedMuted == null) ? "mute state NOT reported"
             : (b.reportedMuted ? "MUTED (their report)" : "not muted (their report)");
           return (pState.muted ? "app thinks muted" : "app thinks unmuted") + " / " + rm + " / " + rep
+            + " / viewer wants sound: " + (SUB4.userWantsSound ? "YES" : "no")
+            + " / re-asserts: " + (SUB4.soundRetries || 0)
             + " / commands sent: " + (SUB4.emCmds || 0);
         }
       } catch(e){}
