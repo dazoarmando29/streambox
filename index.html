@@ -1872,7 +1872,7 @@ body.calm .p20-spin{ animation-duration:1.8s; }
 
 <!-- ============ CONFIG: APIs ride our Cloudflare Worker ============ -->
 <script>
-  const BUILD_NUM = 273; // bump every release alongside version.txt
+  const BUILD_NUM = 274; // bump every release alongside version.txt
   /* boot breadcrumb (honest diagnostics): capture the FIRST uncaught error of
      the main script block so a silent boot death is never invisible. */
   try {
@@ -14414,15 +14414,20 @@ window.addEventListener("message", (event)=>{
         break;
       }
       case "mute":
-        pState.muted = true; try { ctlPaint(); } catch(e){}
+        pState.muted = true; SUB4.emBridge.reportedMuted = true; try { ctlPaint(); } catch(e){}
         break;
       case "unmute":
-        pState.muted = false; try { ctlPaint(); } catch(e){}
+        pState.muted = false; SUB4.emBridge.reportedMuted = false; try { ctlPaint(); } catch(e){}
         break;
       case "volume": {
         const v = numInfo != null ? numInfo : num(objInfo.volume);
         if (v != null) {
-          pState.vol = Math.max(0, Math.min(1, v > 1 ? v / 100 : v));
+          const nv = Math.max(0, Math.min(1, v > 1 ? v / 100 : v));
+          pState.vol = nv;
+          // REMEMBER what their player reports. This is the evidence that
+          // settles "no sound": if they report volume 0, unmuting cannot
+          // help and we must restore an audible level.
+          SUB4.emBridge.reportedVol = nv;
           try { ctlPaint(); paintVol(); } catch(e){}
         }
         break;
@@ -14666,6 +14671,18 @@ const PARTY = (() => {
         // deliberately muted: this only runs on an explicit play press.
         if (mirror === "embedmaster") {
           try { sendCmd("unmute"); } catch(e){}
+          /* "No sound" had two possible causes: muted, or volume 0. We sent
+             unmute but NEVER sent volume - and their player can be sitting at
+             volume 0, in which case unmuting changes nothing (reported from a
+             real session: unmute/mute toggles did nothing and there was still
+             no audio). An explicit user PLAY is a real user gesture and means
+             the viewer wants to hear it, so restore an audible level WHEN
+             their player reports silence. If they have a volume of their own,
+             we leave it alone. */
+          try {
+            const rep = (typeof SUB4 !== "undefined" && SUB4 && SUB4.emBridge) ? SUB4.emBridge.reportedVol : null;
+            if (rep == null || rep <= 0.001) sendCmd("volume", 1);
+          } catch(e){}
         }
       },
       pause(){ PBC.noteIntent(false); sendCmd("pause"); }, seek(t){ sendCmd("seek", [Math.floor(t)]); },
@@ -19184,8 +19201,13 @@ function sub4Diagnostics(){
     "Provider audio": (function(){
       try {
         if (mirror !== "undefined" && mirror === "embedmaster") {
-          return (pState.muted ? "muted" : "not muted") + " / commands routed to their API"
-            + (SUB4.emCmds ? " (" + SUB4.emCmds + " sent)" : "");
+          const b = SUB4.emBridge || {};
+          const rep = (b.reportedVol == null) ? "volume NOT reported by their player"
+            : ("their player reports volume " + b.reportedVol.toFixed(2));
+          const rm = (b.reportedMuted == null) ? "mute state NOT reported"
+            : (b.reportedMuted ? "MUTED (their report)" : "not muted (their report)");
+          return (pState.muted ? "app thinks muted" : "app thinks unmuted") + " / " + rm + " / " + rep
+            + " / commands sent: " + (SUB4.emCmds || 0);
         }
       } catch(e){}
       return (typeof pState !== "undefined" && pState.muted) ? "muted" : "not muted";
