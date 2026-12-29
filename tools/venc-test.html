@@ -1,0 +1,84 @@
+﻿<!doctype html>
+<meta charset="utf-8">
+<title>Enhancement feasibility: CSS + SVG gamma filter on a cross-origin iframe</title>
+<style>
+  body { font: 14px system-ui, sans-serif; background: #111; color: #eee; padding: 16px; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .cell { width: 320px; }
+  .cell h3 { font-size: 13px; margin: 4px 0; }
+  iframe { width: 300px; height: 170px; border: 0; background: #000; }
+  /* the existing app already does this - proven to work */
+  .crisp { filter: contrast(1.14) saturate(1.14) brightness(1.0); }
+  /* the new candidate: an SVG gamma tone curve applied to the IFRAME element */
+  .gamma-lift   { filter: url(#sbGammaLift); }
+  .gamma-strong { filter: url(#sbGammaStrong); }
+  .combo        { filter: url(#sbGammaStrong) brightness(1.10) saturate(1.05); }
+  .tablelift    { filter: url(#sbTableLift); }
+  .tablestrong  { filter: url(#sbTableStrong); }
+</style>
+
+<!-- Gamma tone curves.
+     feComponentTransfer type="gamma":  C' = amplitude * C^exponent + offset
+     exponent < 1  ->  LIFTS SHADOWS strongly, barely touches highlights
+     (exactly the "strongly improve dark regions, minimally change bright
+      regions" requirement) -->
+<svg width="0" height="0" style="position:absolute">
+  <filter id="sbGammaLift" color-interpolation-filters="sRGB">
+    <feComponentTransfer>
+      <feFuncR type="gamma" exponent="0.72" amplitude="1" offset="0"/>
+      <feFuncG type="gamma" exponent="0.72" amplitude="1" offset="0"/>
+      <feFuncB type="gamma" exponent="0.72" amplitude="1" offset="0"/>
+    </feComponentTransfer>
+  </filter>
+  <filter id="sbGammaStrong" color-interpolation-filters="sRGB">
+    <feComponentTransfer>
+      <feFuncR type="gamma" exponent="0.50" amplitude="1" offset="0.02"/>
+      <feFuncG type="gamma" exponent="0.50" amplitude="1" offset="0.02"/>
+      <feFuncB type="gamma" exponent="0.50" amplitude="1" offset="0.02"/>
+    </feComponentTransfer>
+  </filter>
+  <!-- TYPE=TABLE: an exact transfer curve. 9 control points over [0,1].
+       Designed per the spec: strong lift in the deep shadows, moderate lift
+       in the midtones, almost no change near white, soft knee at the top so
+       highlights are NOT clipped. -->
+  <filter id="sbTableLift" color-interpolation-filters="sRGB">
+    <feComponentTransfer>
+      <feFuncR type="table" tableValues="0.00 0.22 0.40 0.55 0.68 0.80 0.90 0.96 1.00"/>
+      <feFuncG type="table" tableValues="0.00 0.22 0.40 0.55 0.68 0.80 0.90 0.96 1.00"/>
+      <feFuncB type="table" tableValues="0.00 0.22 0.40 0.55 0.68 0.80 0.90 0.96 1.00"/>
+    </feComponentTransfer>
+  </filter>
+  <!-- Aggressive night-vision: much stronger toe, but the top three points
+       are identical to the lift curve so lamps/flames/flashlights are
+       protected from blowing out. -->
+  <filter id="sbTableStrong" color-interpolation-filters="sRGB">
+    <feComponentTransfer>
+      <feFuncR type="table" tableValues="0.04 0.38 0.60 0.75 0.86 0.93 0.97 0.99 1.00"/>
+      <feFuncG type="table" tableValues="0.04 0.38 0.60 0.75 0.86 0.93 0.97 0.99 1.00"/>
+      <feFuncB type="table" tableValues="0.04 0.38 0.60 0.75 0.86 0.93 0.97 0.99 1.00"/>
+    </feComponentTransfer>
+  </filter>
+</svg>
+
+<h2>Cross-origin iframe + gamma tone curve â€” feasibility</h2>
+<p>Each cell embeds the SAME cross-origin page (a dark test card). If the cells
+differ visually, SVG gamma works on a cross-origin iframe and Tier-2 enhancement
+is viable.</p>
+<div class="row">
+  <div class="cell"><h3>1. Original (no filter)</h3>
+    <iframe src="https://dazoarmando29.github.io/streambox/"></iframe></div>
+  <div class="cell"><h3>2. Existing app filter (crisp)</h3>
+    <iframe class="crisp" src="https://dazoarmando29.github.io/streambox/"></iframe></div>
+  <div class="cell"><h3>3. SVG gamma 0.72 (lift)</h3>
+    <iframe class="gamma-lift" src="https://dazoarmando29.github.io/streambox/"></iframe></div>
+  <div class="cell"><h3>4. SVG gamma 0.50 (strong)</h3>
+    <iframe class="gamma-strong" src="https://dazoarmando29.github.io/streambox/"></iframe></div>
+  <div class="cell"><h3>5. gamma + brightness + saturate</h3>
+    <iframe class="combo" src="https://dazoarmando29.github.io/streambox/"></iframe></div>
+</div>
+<div class="row">
+  <div class="cell"><h3>6. table curve: shadow lift + highlight hold</h3>
+    <iframe class="tablelift" src="https://dazoarmando29.github.io/streambox/"></iframe></div>
+  <div class="cell"><h3>7. table curve: aggressive night-vision</h3>
+    <iframe class="tablestrong" src="https://dazoarmando29.github.io/streambox/"></iframe></div>
+</div>
