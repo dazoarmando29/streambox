@@ -17,6 +17,9 @@ final class SettingsStore {
         static let appLock = "sb.appLockEnabled"
         static let appLockBackground = "sb.appLockOnBackground"
         static let performanceMode = "sb.performanceMode"
+        static let pictureOn = "sb.pictureEnhanceOn"
+        static let picturePreset = "sb.pictureEnhancePreset"
+        static let pictureStrength = "sb.pictureEnhanceStrength"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -77,5 +80,27 @@ final class SettingsStore {
     var performanceMode: String {
         get { defaults.string(forKey: Keys.performanceMode) ?? "adaptive" }
         set { defaults.set(newValue, forKey: Keys.performanceMode) }
+    }
+
+    // MARK: - Smart Video Enhancement 1.0 (picture, NOT device brightness)
+    // Deliberately separate from anything to do with screen brightness: the
+    // brief requires the displayed video to improve, not the panel backlight.
+
+    var pictureEnhanceOn: Bool {
+        get { defaults.bool(forKey: Keys.pictureOn) }
+        set { defaults.set(newValue, forKey: Keys.pictureOn) }
+    }
+
+    var pictureEnhancePreset: String {
+        get { defaults.string(forKey: Keys.picturePreset) ?? "original" }
+        set { defaults.set(newValue, forKey: Keys.picturePreset) }
+    }
+
+    var pictureEnhanceStrength: Double {
+        get {
+            guard defaults.object(forKey: Keys.pictureStrength) != nil else { return 1 }
+            return min(max(defaults.double(forKey: Keys.pictureStrength), 0), 1)
+        }
+        set { defaults.set(min(max(newValue, 0), 1), forKey: Keys.pictureStrength) }
     }
 }

@@ -2678,5 +2678,43 @@ catch (e) { bad("manifest.webmanifest invalid JSON: " + e.message); }
     + " blackStays=" + blackStays + " noFlashPump=" + noFlashPump + " persisted=" + persisted);
 }
 
+/* ---------- 188. iOS Smart Video Enhancement 1.0: picture safety ---------- */
+{
+  const pePath = path.join(ROOT, "ios/StreamBox/PictureEnhance.swift");
+  const wvmPath = path.join(ROOT, "ios/StreamBox/WebViewModel.swift");
+  const svPath = path.join(ROOT, "ios/StreamBox/SettingsView.swift");
+  const stPath = path.join(ROOT, "ios/StreamBox/SettingsStore.swift");
+  const tvPath = path.join(ROOT, "ios/StreamBoxTests/PictureEnhanceTests.swift");
+  const pe = fs.existsSync(pePath) ? fs.readFileSync(pePath, "utf8") : "";
+  const wvm = fs.existsSync(wvmPath) ? fs.readFileSync(wvmPath, "utf8") : "";
+  const sv = fs.existsSync(svPath) ? fs.readFileSync(svPath, "utf8") : "";
+  const st = fs.existsSync(stPath) ? fs.readFileSync(stPath, "utf8") : "";
+  const tv = fs.existsSync(tvPath) ? fs.readFileSync(tvPath, "utf8") : "";
+  const core = pe
+    && /static func toneCurve\(/.test(pe) && /static func cssFilter\(/.test(pe)
+    && /static func isIdentity\(/.test(pe) && /static func injectedJS\(/.test(pe);
+  // THE key iOS decision: inject into the page so the CSS can target the
+  // provider IFRAME element - that is what reaches cross-origin embeds.
+  const injected = /func applyPictureEnhancement\(\)/.test(wvm)
+    && /PictureEnhance\.injectedJS\(/.test(wvm)
+    && /applyPictureEnhancement\(\)/.test(wvm);
+  // SAFETY: target the video surface, never #playerBox (captions + controls
+  // are siblings of #player and would be dimmed / break fullscreen).
+  const safe = /var ids=\['player','hlsVideo','hlsCanvas'\]/.test(pe)
+    && !/'playerBox'/.test(pe);
+  // Original must REMOVE the filter, not apply an identity one
+  const originalHonest = /removeProperty\('filter'\)/.test(pe) && /isIdentity\(c\)/.test(pe);
+  // device brightness must never be used
+  const noDeviceBright = !/UIScreen\.main\.brightness\s*=/.test(pe) && !/UIScreen\.main\.brightness\s*=/.test(wvm);
+  const persisted = /pictureEnhanceOn/.test(st) && /pictureEnhancePreset/.test(st) && /pictureEnhanceStrength/.test(st);
+  const ui = /Picture Enhancement/.test(sv) && /applyPictureEnhancement\(\)/.test(sv);
+  const tests = /final class PictureEnhanceTests/.test(tv) && /SAFETY: never filter #playerBox/.test(tv);
+  if (core && injected && safe && originalHonest && noDeviceBright && persisted && ui && tests)
+    ok("iOS video enhancement 1.0: tone-curve engine + injected CSS that targets the VIDEO SURFACE (never #playerBox - captions and controls stay untouched), Original truly removes the filter, device brightness never used, settings persisted, UI present, tests written");
+  else bad("iOS video enhancement contract broken: core=" + core + " injected=" + injected + " safe=" + safe
+    + " originalHonest=" + originalHonest + " noDeviceBright=" + noDeviceBright + " persisted=" + persisted
+    + " ui=" + ui + " tests=" + tests);
+}
+
 console.log("\n==== StreamBox QA: " + fails + " failures, " + warns + " warnings ====");
 process.exit(fails ? 1 : 0);
